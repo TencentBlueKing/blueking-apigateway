@@ -27,7 +27,7 @@
 </template>
 
 <script lang="ts" setup>
-import AIBluekingLogo from '@/images/ai-blueking.svg';
+import aiBluekingLogo from '@/images/ai-blueking.svg';
 import { t } from '@/locales';
 import type { BkTooltipOptions } from '@/types/bkui-extensions';
 
@@ -38,7 +38,7 @@ interface IProps {
 
 const { tooltipOptions = t('问问AI'), disabled = false } = defineProps<IProps>();
 
-const logo = AIBluekingLogo;
+const logo = aiBluekingLogo;
 </script>
 
 <style lang="scss" scoped>

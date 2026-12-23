@@ -34,7 +34,9 @@
         :src="bannerImg"
         alt="banner"
         class="banner"
-        loading="lazy"
+        width="5248"
+        height="640"
+        decoding="async"
       >
     </template>
 
@@ -122,8 +124,8 @@ import type { IMCPMarketplaceCategoriesGetQuery, IMCPMarketplaceServersGetQuery 
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import { useMcpBatchCopyConfig } from '@/hooks/use-mcp-batch-copy-config';
 import { filterSimpleEmpty } from '@/utils/filter-empty-values';
-import mcpBanner from '@/images/mcp-banner.jpg';
-import mcpBannerEn from '@/images/mcp-banner-en.jpg';
+import mcpBannerZh from '@/images/agent/mcp-banner-zh.webp';
+import mcpBannerEn from '@/images/agent/mcp-banner-en.webp';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
 import McpServerToolbar from '@/components/mcp/mcp-server-toolbar/Index.vue';
 import McpAccessConfigDialog from '@/components/mcp/mcp-access-config-dialog/Index.vue';
@@ -156,7 +158,7 @@ const totalCount = ref(0);
 // 批量复制内容
 const selections = ref<Map<number, IMarketplaceItemWithUIState>>(new Map());
 
-const bannerImg = computed(() => (locale.value === 'zh-cn' ? mcpBanner : mcpBannerEn));
+const bannerImg = computed(() => (locale.value === 'zh-cn' ? mcpBannerZh : mcpBannerEn));
 const categoriesCount = computed(() => {
   if (activeCategoryName.value.includes('all')) {
     // 正在切换分类时返回加载占位，避免显示旧值
@@ -316,6 +318,7 @@ onMounted(() => {
 .banner {
   display: block;
   width: 100%;
+  height: auto;
 }
 
 .agent-market-home {

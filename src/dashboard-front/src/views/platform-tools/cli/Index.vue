@@ -143,7 +143,7 @@ import QuickStart from './components/QuickStart.vue';
 import agentLogo from '@/images/bk-cli/agent.png';
 import coverageLogo from '@/images/bk-cli/coverage.png';
 import crossGatewayLogo from '@/images/bk-cli/cross-gateway.png';
-import mainLogo from '@/images/bk-cli/main-logo.png';
+import mainLogo from '@/images/bk-cli/main-logo.webp';
 import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
