@@ -22,6 +22,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { Radio, Tag } from 'bkui-vue';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
+import bkuiPlugin from '@/plugins/bkui';
 import { useEnv } from '@/stores/useEnv';
 import { useGateway } from '@/stores/useGateway';
 import { useUserInfo } from '@/stores/useUserInfo';
@@ -127,6 +128,7 @@ const mountCreateGateway = (options: {
   from?: string
   kind?: number
   repository?: string
+  realForm?: boolean
 } = {}) => {
   const pinia = createPinia();
   setActivePinia(pinia);
@@ -166,12 +168,14 @@ const mountCreateGateway = (options: {
 
   return mount(CreateGateway, {
     global: {
-      plugins: [pinia, i18n],
-      components: {
-        BkRadioGroup: Radio.Group,
-        BkRadioButton: Radio.Button,
-        BkTag: Tag,
-      },
+      plugins: options.realForm ? [pinia, i18n, bkuiPlugin] : [pinia, i18n],
+      components: options.realForm
+        ? {}
+        : {
+          BkRadioGroup: Radio.Group,
+          BkRadioButton: Radio.Button,
+          BkTag: Tag,
+        },
       stubs: {
         AgIcon: { template: '<i />' },
         BkAlert: {
@@ -182,17 +186,21 @@ const mountCreateGateway = (options: {
           emits: ['click'],
           template: '<button type="button" @click="$emit(\'click\', $event)"><slot /></button>',
         },
-        BkForm: BkFormStub,
-        BkFormItem: {
-          props: ['label', 'property', 'required'],
-          template: '<div class="bk-form-item-stub" :data-property="property"><slot /></div>',
-        },
-        BkInput: {
-          inheritAttrs: false,
-          props: ['modelValue', 'disabled', 'prefix', 'type'],
-          emits: ['update:modelValue'],
-          template: '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
-        },
+        ...(options.realForm
+          ? {}
+          : {
+            BkForm: BkFormStub,
+            BkFormItem: {
+              props: ['label', 'property', 'required'],
+              template: '<div class="bk-form-item-stub" :data-property="property"><slot /></div>',
+            },
+            BkInput: {
+              inheritAttrs: false,
+              props: ['modelValue', 'disabled', 'prefix', 'type'],
+              emits: ['update:modelValue'],
+              template: '<input :value="modelValue" :disabled="disabled" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+            },
+          }),
         BkOption: { template: '<div />' },
         BkPopConfirm: { template: '<div><slot /></div>' },
         BkSelect: { template: '<div />' },
@@ -774,6 +782,25 @@ describe('home/CreateGateway 代码仓库授权与轮询', () => {
     await flushPromises();
     expect(checkRepoAuthorizationMock).toHaveBeenCalledTimes(3);
     expect(openSpy).toHaveBeenCalledWith('https://auth.example.com/recovered', '_blank', 'noopener,noreferrer');
+
+    wrapper.unmount();
+  });
+
+  it('新建网关不自动聚焦网关 ID，切换网关类型不触发空值校验错误', async () => {
+    const wrapper = mountCreateGateway({
+      edition: 'ee',
+      realForm: true,
+    });
+    await flushPromises();
+
+    const nameInput = wrapper.get('input[placeholder^="请输入小写字母、数字、连字符(-)"]');
+    expect(nameInput.attributes('autofocus')).toBeUndefined();
+    expect(document.activeElement).not.toBe(nameInput.element);
+
+    await selectGatewayKind(wrapper, 2);
+    await flushPromises();
+    const nameFormItem = nameInput.element.closest('.bk-form-item');
+    expect(nameFormItem!.classList.contains('is-error')).toBe(false);
 
     wrapper.unmount();
   });

@@ -163,7 +163,6 @@
             :disabled="isEdit"
             :maxlength="formData.kind === 1 ? 16 : 30"
             :placeholder="nameInputPlaceholder"
-            autofocus
             clearable
             show-word-limit
             :prefix="formData.kind === 2 ? 'bkai-' : undefined"
