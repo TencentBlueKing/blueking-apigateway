@@ -332,16 +332,13 @@
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
               >
-                <template v-if="item.kind !== 1">
-                  {{ item.resource_count }}
-                <!--                <RouterLink -->
-                <!--                  :to="{ name: 'ResourceSetting', params: { id: item.id } }" -->
-                <!--                  target="_blank" -->
-                <!--                > -->
-                <!--                  <span :style="{ color: item.resource_count === 0 ? '#c4c6cc' : '#3a84ff' }"> -->
-                <!--                    {{ item.resource_count }} -->
-                <!--                  </span> -->
-                <!--                </RouterLink> -->
+                <template v-if="item.kind !== 1 && Number(item.resource_count) > 0">
+                  <span
+                    class="resource-count-link"
+                    @click.stop="() => handleGoPage('ResourceSetting', item)"
+                  >
+                    {{ item.resource_count }}
+                  </span>
                 </template>
                 <template v-else>
                   <span class="none">{{ item.resource_count }}</span>
@@ -785,11 +782,13 @@ const tipsContent = (data: any[]) => {
     data.map((item: any) => h('div', {
       style: 'display: flex; align-items: center; margin-top: 5px',
       class: 'tips-cls',
-    }, [h('i', {
-      class: `ag-dot ${item.released ? 'success' : ''}`,
-      style: 'margin-right: 5px',
-    }),
-    item.name])),
+    }, [
+      h('i', {
+        class: `ag-dot ${item.released ? 'success' : ''}`,
+        style: 'margin-right: 5px',
+      }),
+      item.name,
+    ])),
   ]);
 };
 
@@ -1205,6 +1204,10 @@ onBeforeUnmount(() => {
   .none {
     color: #C4C6CC;
     cursor: auto;
+  }
+
+  .resource-count-link {
+    cursor: pointer;
   }
 }
 
