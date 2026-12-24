@@ -17,18 +17,31 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+from time import monotonic, sleep
+
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import GatewayHandler
+from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.controller.publisher.publish import trigger_gateway_publish
-from apigateway.core.constants import GatewayStatusEnum, PublishSourceEnum
-from apigateway.core.models import Gateway
+from apigateway.core.constants import GatewayStatusEnum, PublishSourceEnum, ReleaseHistoryStatusEnum
+from apigateway.core.models import Gateway, PublishEvent, ReleaseHistory
+
+BATCH_SIZE = 5
+BATCH_INTERVAL = 30
+WAIT_TIMEOUT = 150
+OPERATOR = "system_deactivate"
 
 
 class Command(BaseCommand):
-    help = "Deactivate or remove gateways by name."
+    help = (
+        "Deactivate or remove gateways by name. Wait for APISIX load confirmation after at most "
+        f"{BATCH_SIZE} stage/data-plane publishes. Pause {BATCH_INTERVAL}s for full batches. "
+        f"Stop on failure or after {WAIT_TIMEOUT}s without confirmation."
+    )
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -103,17 +116,99 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR("Aborted by user."))
             return
 
-        for gw in gateways:
-            if do_deactivate or do_remove:  # noqa: SIM102
-                if gw.is_active:
-                    # Trigger publish event for gateway deactivation
-                    trigger_gateway_publish(
-                        PublishSourceEnum.GATEWAY_DISABLE, "system_deactivate", gw.id, is_sync=True
-                    )
-                    self.stdout.write(self.style.SUCCESS(f"Deactivated gateway id={gw.id}, name={gw.name}"))
-                    gw.status = GatewayStatusEnum.INACTIVE.value
-                    gw.save()
-            if do_remove:
-                # Remove gateway from DB
-                GatewayHandler.delete_gateway(gw.id)
-                self.stdout.write(self.style.SUCCESS(f"Removed gateway id={gw.id}, name={gw.name}"))
+        self._revoke_gateways(gateways, do_remove)
+
+    def _revoke_gateways(self, gateways: list[Gateway], remove: bool) -> None:
+        pending: list[ReleaseHistory] = []
+        submitted: list[Gateway] = []
+
+        def flush() -> None:
+            unconfirmed = self._wait_for_load(pending)
+            blocked = {history.gateway_id for history in pending if history.id in unconfirmed}
+            for gateway in submitted:
+                if gateway.id not in blocked:
+                    self._finish_deactivation(gateway, remove)
+            if unconfirmed:
+                raise CommandError("Revoke not confirmed: " + ", ".join(unconfirmed.values()))
+            pending.clear()
+            submitted.clear()
+
+        def before_revoke(history: ReleaseHistory) -> None:
+            # 一个网关可能产生多个环境、多个数据面的下架任务。
+            if len(pending) == BATCH_SIZE:
+                flush()
+            pending.append(history)
+
+        for gateway in gateways:
+            if gateway.is_active and not trigger_gateway_publish(
+                PublishSourceEnum.GATEWAY_DISABLE, OPERATOR, gateway.id, is_sync=True, before_revoke=before_revoke
+            ):
+                failed_ids = [history.id for history in pending if history.gateway_id == gateway.id]
+                pending[:] = [history for history in pending if history.gateway_id != gateway.id]
+                flush()
+                raise CommandError(f"Failed to deactivate gateway: {gateway.name} publish_ids={failed_ids}")
+
+            # 只有该网关的所有任务都已下发，才能在确认加载后停用或删除。
+            if pending and pending[-1].gateway_id == gateway.id:
+                submitted.append(gateway)
+                if len(pending) == BATCH_SIZE:
+                    flush()
+            else:
+                self._finish_deactivation(gateway, remove)
+        flush()
+
+    def _wait_for_load(self, histories: list[ReleaseHistory]) -> dict[int, str]:
+        if not histories:
+            return {}
+
+        pending = {history.id: history for history in histories}
+        self.stdout.write(f"Waiting for load_configuration: publish_ids={list(pending)}")
+        deadline = monotonic() + WAIT_TIMEOUT
+        if len(pending) == BATCH_SIZE:
+            sleep(BATCH_INTERVAL)
+
+        while pending:
+            events = PublishEvent.objects.get_release_history_id_to_latest_publish_event_map(list(pending))
+            failed = set()
+            for publish_id, event in events.items():
+                status = event.get_release_history_status()
+                if status == ReleaseHistoryStatusEnum.FAILURE.value:
+                    failed.add(publish_id)
+                elif status == ReleaseHistoryStatusEnum.SUCCESS.value:
+                    # Operator 探测到更新的发布也会上报成功，此时不能把它当作本次下架。
+                    if event.detail.get("publish_id", publish_id) != publish_id:
+                        failed.add(publish_id)
+                    else:
+                        del pending[publish_id]
+            if not pending:
+                break
+
+            remaining = deadline - monotonic()
+            if failed or remaining <= 0:
+                reason = "pending" if failed else "timeout"
+                return {
+                    pk: f"{history.gateway.name} publish_id={pk} ({'failed' if pk in failed else reason})"
+                    for pk, history in pending.items()
+                }
+            sleep(min(2, remaining))
+        return {}
+
+    def _finish_deactivation(self, gateway: Gateway, remove: bool) -> None:
+        was_active = gateway.is_active
+        # 已停用的网关也可能遗留启用中的 MCP Server。
+        with transaction.atomic():
+            if was_active:
+                gateway.status = GatewayStatusEnum.INACTIVE.value
+                gateway.updated_by = OPERATOR
+                gateway.save(update_fields=["status", "updated_by", "updated_time"])
+            MCPServerHandler.disable_servers(
+                gateway_id=gateway.id,
+                username=OPERATOR,
+                comment=_("网关停用，同步停用其 MCP Server"),
+            )
+
+        if was_active:
+            self.stdout.write(self.style.SUCCESS(f"Deactivated gateway id={gateway.id}, name={gateway.name}"))
+        if remove:
+            GatewayHandler.delete_gateway(gateway.id)
+            self.stdout.write(self.style.SUCCESS(f"Removed gateway id={gateway.id}, name={gateway.name}"))
