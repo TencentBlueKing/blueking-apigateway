@@ -56,7 +56,12 @@
         />
         <div class="plugin-filter">
           <BkCheckbox v-model="filterData.show_plugin_gateway">
-            {{ t('展示插件网关') }}
+            <span
+              v-bk-tooltips="{ content: t('由蓝鲸应用插件自动创建的网关') }"
+              class="plugin-filter-tooltip"
+            >
+              {{ t('展示插件网关') }}
+            </span>
           </BkCheckbox>
         </div>
       </header>
@@ -69,7 +74,6 @@
           <AgTable
             ref="tableRef"
             cache-identifier="ApiDocs"
-            show-settings
             resizable
             default-row-size="large"
             :api-method="getTableData"
@@ -322,56 +326,62 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
               color={gatewayIconConfig.color}
             />
           </div>
-          <div
-            v-bk-tooltips={{
-              content: getGatewayFullName(row),
-              placement: 'top',
-              disabled: !row.isOverflow,
-              extCls: 'max-w-480px',
-            }}
-            class="min-w-0 cursor-pointer mr-4px"
-            onMouseenter={(e: MouseEvent) => tableRef.value?.handleCellEnter({
-              e,
-              row,
-            })}
-            onMouseleave={() => tableRef.value?.handleCellLeave({ row })}
-            onClick={() => gotoDetails(row)}
-          >
-            <div class="truncate color-#3a84ff font-bold">
-              { getGatewayDisplayName(row) }
+          <div class="flex flex-1 flex-nowrap items-start min-w-0">
+            <div
+              v-bk-tooltips={{
+                content: getGatewayFullName(row),
+                placement: 'top',
+                disabled: !row.isOverflow,
+                extCls: 'max-w-480px',
+              }}
+              class="min-w-0 cursor-pointer mr-4px"
+              onMouseenter={(e: MouseEvent) => tableRef.value?.handleCellEnter({
+                e,
+                row,
+              })}
+              onMouseleave={() => tableRef.value?.handleCellLeave({ row })}
+              onClick={() => gotoDetails(row)}
+            >
+              <div class="truncate color-#3a84ff font-bold">
+                { getGatewayDisplayName(row) }
+              </div>
+              {
+                hasDistinctDisplayName(row)
+                  ? <div class="truncate text-12px color-#979ba5 font-normal">{ row.name }</div>
+                  : ''
+              }
             </div>
             {
-              hasDistinctDisplayName(row)
-                ? <div class="truncate text-12px color-#979ba5 font-normal">{ row.name }</div>
+              row.is_official
+                ? (
+                  <bk-tag
+                    class="shrink-0"
+                    theme="success"
+                  >
+                    { t('官方') }
+                  </bk-tag>
+                )
+                : ''
+            }
+            {
+              row.is_deprecated
+                ? (
+                  <bk-tag
+                    class="shrink-0"
+                    v-bk-tooltips={{
+                      content: row.deprecated_note ?? '',
+                      placement: 'top',
+                      disabled: !row.deprecated_note,
+                      extCls: 'max-w-200px',
+                    }}
+                    theme="danger"
+                  >
+                    deprecated
+                  </bk-tag>
+                )
                 : ''
             }
           </div>
-          {
-            row.is_official
-              ? (
-                <bk-tag theme="success">
-                  { t('官方') }
-                </bk-tag>
-              )
-              : ''
-          }
-          {
-            row.is_deprecated
-              ? (
-                <bk-tag
-                  v-bk-tooltips={{
-                    content: row.deprecated_note ?? '',
-                    placement: 'top',
-                    disabled: !row.deprecated_note,
-                    extCls: 'max-w-200px',
-                  }}
-                  theme="danger"
-                >
-                  deprecated
-                </bk-tag>
-              )
-              : ''
-          }
         </div>
       );
     },
@@ -454,26 +464,6 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
       },
     ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
     : []),
-  {
-    colKey: 'is_plugin_gateway',
-    displayTitle: t('插件网关'),
-    width: 100,
-    title: () => {
-      return (
-        <div
-          v-bk-tooltips={{ content: t('由蓝鲸应用插件自动创建的网关') }}
-          class="underline decoration-dashed underline-offset-4"
-        >
-          {t('插件网关')}
-        </div>
-      );
-    },
-    cell: (_h, { row }) => (
-      <span class={row.is_plugin_gateway ? undefined : 'color-#c4c6cc'}>
-        {row.is_plugin_gateway ? t('是') : t('否')}
-      </span>
-    ),
-  },
   ...(featureFlagStore.isEnableGatewaySdk
     ? [
       {
@@ -783,6 +773,11 @@ onUnmounted(() => {
       font-size: var(--ag-font-size-xs);
       line-height: 20px;
       color: var(--ag-text-regular);
+    }
+
+    .plugin-filter-tooltip {
+      text-decoration: underline dashed;
+      text-underline-offset: 4px;
     }
   }
 

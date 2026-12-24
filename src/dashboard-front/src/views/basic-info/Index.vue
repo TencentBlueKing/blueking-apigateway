@@ -168,6 +168,38 @@
         </div>
       </section>
 
+      <BkAlert
+        v-if="basicInfoData.is_deprecated"
+        theme="warning"
+        class="deprecated-alert"
+      >
+        <div class="deprecated-alert-content">
+          <span class="deprecated-alert-label">{{ t('弃用说明') }}</span>
+          <span class="deprecated-alert-note">{{ basicInfoData.deprecated_note || '--' }}</span>
+          <div
+            v-if="canEditBasicInfo && basicInfoData.status"
+            class="deprecated-alert-actions"
+          >
+            <BkButton
+              theme="primary"
+              text
+              class="action-btn"
+              @click="() => handleDeprecatedClick('edit')"
+            >
+              {{ t('编辑说明') }}
+            </BkButton>
+            <BkButton
+              theme="primary"
+              text
+              class="action-btn"
+              @click="() => handleDeprecatedClick('undeprecated')"
+            >
+              {{ t('取消弃用标记') }}
+            </BkButton>
+          </div>
+        </div>
+      </BkAlert>
+
       <BkCollapse
         v-model="activeIndex"
         use-card-theme
@@ -674,7 +706,7 @@
     <BkDialog
       width="540"
       :is-show="deprecatedDialog.isShow"
-      :title="t(`确认标记为弃用？`)"
+      :title="deprecatedDialog.isEdit ? t('编辑弃用说明') : t('确认标记为弃用？')"
       header-align="center"
       theme="primary"
       @closed="deprecatedDialog.isShow = false"
@@ -920,6 +952,7 @@ const basicInfoDetailData = ref(cloneDeep(basicInfoData.value));
 const deprecatedFormRef = useTemplateRef<InstanceType<typeof import('bkui-vue')['Form']>>('deprecatedFormRef');
 const deprecatedDialog = ref({
   isShow: false,
+  isEdit: false,
   loading: false,
   formData: { deprecated_note: '' },
 });
@@ -1088,15 +1121,25 @@ const handleChangeApigwStatus = async () => {
   }
 };
 
+const openDeprecatedDialog = (isEdit: boolean) => {
+  deprecatedDialog.value.isEdit = isEdit;
+  deprecatedDialog.value.isShow = true;
+  deprecatedDialog.value.formData.deprecated_note = isEdit
+    ? basicInfoData.value.deprecated_note ?? ''
+    : '';
+  setTimeout(() => {
+    deprecatedFormRef.value?.clearValidate();
+  }, 0);
+};
+
 const handleDeprecatedClick = (type: string) => {
   if (!basicInfoData.value.status) return;
 
   if (type === 'deprecated' && !basicInfoData.value.is_deprecated) {
-    deprecatedDialog.value.isShow = true;
-    deprecatedDialog.value.formData.deprecated_note = '';
-    setTimeout(() => {
-      deprecatedFormRef.value?.clearValidate();
-    }, 0);
+    openDeprecatedDialog(false);
+  }
+  else if (type === 'edit' && basicInfoData.value.is_deprecated) {
+    openDeprecatedDialog(true);
   }
   else if (type === 'undeprecated' && basicInfoData.value.is_deprecated) {
     popInfoBox({
@@ -1364,6 +1407,52 @@ onUnmounted(() => {
             background-color: #f9fafd;
             border-color: var(--ag-border-color);
           }
+        }
+      }
+    }
+  }
+
+  .deprecated-alert {
+    margin-bottom: 24px;
+
+    :deep(.bk-alert-wraper) {
+      align-items: center;
+      padding: 10px 16px;
+    }
+
+    .deprecated-alert-content {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      line-height: 20px;
+    }
+
+    .deprecated-alert-label {
+      flex: none;
+      margin-right: 8px;
+      font-weight: 700;
+      color: var(--ag-text-primary);
+    }
+
+    .deprecated-alert-note {
+      flex: 1;
+      min-width: 0;
+      color: var(--ag-text-primary);
+      word-break: break-all;
+    }
+
+    .deprecated-alert-actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      margin-left: 12px;
+
+      .action-btn {
+        font-size: var(--ag-font-size-xs);
+
+        & + .action-btn {
+          margin-left: 16px;
         }
       }
     }

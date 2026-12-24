@@ -43,22 +43,43 @@
             }"
             @change="() => handleGoPage(activeMenuKey)"
           >
-            <template #prefix>
-              <div
-                class="gateway-selector-prefix gateway-kind-icon ml-8px my-4px"
-                :class="[getGatewayKind.color, getGatewayKind.bgColor]"
-                :style="{ '--gateway-kind-bg-hover': getGatewayKind.hoverBgColor }"
-              >
-                <AgIcon
-                  v-bk-tooltips="{
-                    content: getGatewayKind.name,
-                    placement: 'right',
-                  }"
-                  size="22"
-                  class="gateway-kind-icon"
-                  :name="getGatewayKind.icon"
+            <template #trigger="{ selected }">
+              <div class="gateway-select-trigger">
+                <div
+                  class="gateway-selector-prefix gateway-kind-icon"
                   :class="[getGatewayKind.color, getGatewayKind.bgColor]"
                   :style="{ '--gateway-kind-bg-hover': getGatewayKind.hoverBgColor }"
+                >
+                  <AgIcon
+                    v-bk-tooltips="{
+                      content: getGatewayKind.name,
+                      placement: 'right',
+                    }"
+                    size="22"
+                    class="gateway-kind-icon"
+                    :name="getGatewayKind.icon"
+                    :class="[getGatewayKind.color, getGatewayKind.bgColor]"
+                    :style="{ '--gateway-kind-bg-hover': getGatewayKind.hoverBgColor }"
+                  />
+                </div>
+                <span class="gateway-select-name">{{ selected[0]?.label }}</span>
+                <BkTag
+                  v-if="selectedGateway?.is_deprecated"
+                  v-bk-tooltips="{
+                    content: selectedGateway.deprecated_note ?? '',
+                    placement: 'top',
+                    disabled: !selectedGateway.deprecated_note,
+                    extCls: 'max-w-360px',
+                  }"
+                  theme="danger"
+                  class="gateway-deprecated-tag"
+                >
+                  deprecated
+                </BkTag>
+                <AgIcon
+                  name="down-small"
+                  class="gateway-select-arrow"
+                  size="14"
                 />
               </div>
             </template>
@@ -89,7 +110,7 @@
               }]"
             >
               <div class="w-full flex items-center justify-between">
-                <div class="flex items-center justify-center">
+                <div class="flex min-w-0 flex-1 items-center">
                   <BkPopover
                     placement="right"
                     :content="getKindInfo(item.kind).name"
@@ -103,22 +124,37 @@
                       :style="{ '--gateway-kind-bg-hover': getKindInfo(item.kind).hoverBgColor }"
                     />
                   </BkPopover>
-                  <div
-                    v-bk-tooltips="{
-                      placement: 'right',
-                      content: getGatewayFullName(item),
-                      disabled: !nameOverflowMap.get(item.id),
-                    }"
-                    class="min-w-0 max-w-178px flex flex-col color-#4d4f56 break-all"
-                    @mouseenter="handleNameMouseEnter($event, item)"
-                  >
-                    <span class="truncate">{{ getGatewayDisplayName(item) }}</span>
-                    <span
-                      v-if="hasDistinctDisplayName(item)"
-                      class="truncate text-12px color-#979ba5"
+                  <div class="flex min-w-0 items-start">
+                    <div
+                      v-bk-tooltips="{
+                        placement: 'right',
+                        content: getGatewayFullName(item),
+                        disabled: !nameOverflowMap.get(item.id),
+                      }"
+                      class="min-w-0 max-w-178px flex flex-col color-#4d4f56 break-all"
+                      @mouseenter="handleNameMouseEnter($event, item)"
                     >
-                      {{ item.name }}
-                    </span>
+                      <span class="truncate">{{ getGatewayDisplayName(item) }}</span>
+                      <span
+                        v-if="hasDistinctDisplayName(item)"
+                        class="truncate text-12px color-#979ba5"
+                      >
+                        {{ item.name }}
+                      </span>
+                    </div>
+                    <BkTag
+                      v-if="item.is_deprecated"
+                      v-bk-tooltips="{
+                        content: item.deprecated_note ?? '',
+                        placement: 'top',
+                        disabled: !item.deprecated_note,
+                        extCls: 'max-w-360px',
+                      }"
+                      theme="danger"
+                      class="ml-4px shrink-0"
+                    >
+                      deprecated
+                    </BkTag>
                   </div>
                 </div>
                 <BkTag
@@ -584,6 +620,8 @@ const getKindInfo = (kind?: number | null) => {
 
 // 左上角前缀图标跟随当前选中网关的类型
 const getGatewayKind = computed(() => getKindInfo(gatewayStore.currentGateway?.kind));
+// 当前选中的网关列表项，用于展示弃用标记及说明
+const selectedGateway = computed(() => gatewayList.value.find(item => item.id === gatewayId.value));
 
 const setBreadcrumbTitle = (payload: typeof route) => {
   const { title, aiTitle = '', standardTitle = '' } = payload?.meta ?? {};
@@ -738,12 +776,15 @@ const getGatewayData = async () => {
   gatewayList.value = response.results || [];
 };
 
-type SyncableGatewayFields = Partial<Pick<GatewayItemType, 'name' | 'display_name' | 'status'>> & {
+type SyncableGatewayFields = Partial<Pick<
+  GatewayItemType,
+  'name' | 'display_name' | 'status' | 'is_deprecated' | 'deprecated_note'
+>> & {
   id?: number
   kind?: number | null
 };
 
-// 网关基础信息（如展示名）修改成功后同步选择器列表，避免仍展示旧名称
+// 网关基础信息（如展示名、弃用标记）修改成功后同步选择器列表，避免仍展示旧状态
 const syncGatewayListItem = (gateway: SyncableGatewayFields) => {
   if (!gateway.id) {
     return;
@@ -767,6 +808,14 @@ const syncGatewayListItem = (gateway: SyncableGatewayFields) => {
   }
   if (gateway.status !== undefined && item.status !== gateway.status) {
     item.status = gateway.status;
+    isChanged = true;
+  }
+  if (gateway.is_deprecated !== undefined && item.is_deprecated !== gateway.is_deprecated) {
+    item.is_deprecated = gateway.is_deprecated;
+    isChanged = true;
+  }
+  if (gateway.deprecated_note !== undefined && item.deprecated_note !== gateway.deprecated_note) {
+    item.deprecated_note = gateway.deprecated_note;
     isChanged = true;
   }
   if (isChanged) {
@@ -1111,29 +1160,51 @@ onMounted(() => {
     height: 100%;
   }
 
-  .bk-input {
+  .gateway-select-trigger {
     box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: 100%;
     height: 100%;
+    padding: 0 8px 0 6px;
     background-color: var(--ag-bg-hover);
-    border: none;
     border-radius: var(--ag-radius-sm);
-    box-shadow: none;
 
-    .bk-input--text {
-      font-size: var(--ag-font-size-xs);
-      color: var(--ag-text-secondary);
-      background-color: transparent;
+    &:hover {
+      background-color: var(--ag-bg-muted);
     }
 
     .gateway-selector-prefix {
       display: flex;
+      flex: none;
       align-items: center;
       justify-content: center;
+      margin-right: 6px;
       border-radius: var(--ag-radius-sm);
     }
 
-    &:hover {
-      background-color: var(--ag-bg-muted);
+    .gateway-select-name {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: var(--ag-font-size-xs);
+      line-height: 20px;
+      color: var(--ag-text-secondary);
+      white-space: nowrap;
+    }
+
+    .gateway-deprecated-tag {
+      flex: none;
+      margin-left: 4px;
+    }
+
+    .gateway-select-arrow {
+      flex: none;
+      padding-left: 4px;
+      margin-left: auto;
+      font-size: 14px;
+      color: var(--ag-text-muted);
     }
   }
 
