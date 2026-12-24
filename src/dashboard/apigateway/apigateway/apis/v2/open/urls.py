@@ -173,7 +173,7 @@ urlpatterns = [
     # GET /api/v2/open/user/mcp-servers/{mcp_server_id}/
     path(
         "user/mcp-servers/<int:mcp_server_id>/",
-        views.MCPServerRetrieveApi.as_view(user_scoped=True),
+        views.UserMCPServerRetrieveApi.as_view(),
         name="openapi.v2.open.user.mcp_server.retrieve",
     ),
     # GET /api/v2/open/skills/
