@@ -16,8 +16,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-from itertools import batched
+import time
+from itertools import batched, zip_longest
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 from django.db import transaction
@@ -26,11 +28,29 @@ from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES, VIRTU
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.common.constants import APP_CODE_PATTERN
 
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from django.db.models import QuerySet
+
+DELETE_BATCH_SIZE = 500
+
+
+def _iter_id_batches(permissions: QuerySet) -> Iterator[list[int]]:
+    ids = permissions.order_by("pk").values_list("pk", flat=True)
+    page = ids
+    while batch := list(page[:DELETE_BATCH_SIZE]):
+        yield batch
+        if len(batch) < DELETE_BATCH_SIZE:
+            return
+        page = ids.filter(pk__gt=batch[-1])
+
 
 class Command(BaseCommand):
     help = (
         "Preview or delete all gateway and resource grants for apps confirmed by PaaS as deleted for over a year. "
-        "Verify the codes have not been reused. This command does not query PaaS or check deletion dates."
+        "Verify the codes have not been reused. This command does not query PaaS or check deletion dates. "
+        "Each batch commits independently. After a failure, verify the list before rerunning."
     )
 
     def add_arguments(self, parser: CommandParser):
@@ -61,12 +81,23 @@ class Command(BaseCommand):
 
         apply = options["apply"]
         gateway_count = resource_count = 0
-        with transaction.atomic():
-            for batch in batched(app_codes, 500, strict=False):
-                gateways = AppGatewayPermission.objects.filter(bk_app_code__in=batch)
-                gateway_count += gateways.delete()[0] if apply else gateways.count()
-                resources = AppResourcePermission.objects.filter(bk_app_code__in=batch)
-                resource_count += resources.delete()[0] if apply else resources.count()
+        for batch in batched(app_codes, 500, strict=False):
+            gateways = AppGatewayPermission.objects.filter(bk_app_code__in=batch)
+            resources = AppResourcePermission.objects.filter(bk_app_code__in=batch)
+            if not apply:
+                gateway_count += gateways.count()
+                resource_count += resources.count()
+                continue
+
+            # One app may have many grants. Bound each transaction by rows in each table.
+            for gateway_ids, resource_ids in zip_longest(_iter_id_batches(gateways), _iter_id_batches(resources)):
+                if gateway_count or resource_count:
+                    time.sleep(0.1)
+                with transaction.atomic():
+                    if gateway_ids:
+                        gateway_count += gateways.filter(pk__in=gateway_ids).delete()[0]
+                    if resource_ids:
+                        resource_count += resources.filter(pk__in=resource_ids).delete()[0]
 
         self.stdout.write(
             f"mode={'apply' if apply else 'dry-run'} requested_apps={len(app_codes)} "
