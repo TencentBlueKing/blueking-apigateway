@@ -174,7 +174,7 @@ export const routes: RouteRecordRaw[] = [
     name: 'Agent',
     component: () => import('@/layout/agent/Index.vue'),
     props,
-    redirect: { name: 'SkillMarket' },
+    redirect: { name: 'McpMarket' },
     children: [...getAgentRoutes()],
   },
   {

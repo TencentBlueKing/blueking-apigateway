@@ -81,6 +81,13 @@ describe('router/routes 契约校验', () => {
     expect(router.currentRoute.value.hash).toBe('#install');
   });
 
+  it('访问 Agent 入口默认进入并选中 MCP 市场', async () => {
+    const router = createContractRouter();
+
+    await router.push('/agent');
+    expect(router.currentRoute.value.name).toBe('McpMarket');
+  });
+
   it('网关内未知路径收口至 GatewayNotFound 并保留网关 id，且静态平台入口路由不被 /:id 吞掉', async () => {
     const router = createContractRouter();
 

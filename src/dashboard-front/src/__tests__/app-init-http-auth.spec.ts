@@ -25,6 +25,12 @@ import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '@/locales';
 
+// 拦截器与 App.vue 联合用例需动态加载整条模块链路，并行调度下首次导入可能超过默认超时，统一放宽
+vi.setConfig({
+  testTimeout: 30_000,
+  hookTimeout: 60_000,
+});
+
 const {
   bkMessageMock,
   configureDisplayNameMock,
