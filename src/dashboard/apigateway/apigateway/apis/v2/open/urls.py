@@ -170,6 +170,12 @@ urlpatterns = [
         views.UserMCPServerListApi.as_view(),
         name="openapi.v2.open.user.mcp_server.list",
     ),
+    # GET /api/v2/open/user/mcp-servers/{mcp_server_id}/
+    path(
+        "user/mcp-servers/<int:mcp_server_id>/",
+        views.UserMCPServerRetrieveApi.as_view(),
+        name="openapi.v2.open.user.mcp_server.retrieve",
+    ),
     # Some tools for official apigateway mcp-server
     path(
         "tools/",
