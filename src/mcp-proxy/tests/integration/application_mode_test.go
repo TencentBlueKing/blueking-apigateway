@@ -44,7 +44,7 @@ var _ = Describe("Application Mode Routes", func() {
 		client, err = NewTestClient()
 		Expect(err).NotTo(HaveOccurred())
 
-		jwtToken, err = client.GenerateJWT("test-app", "test-user")
+		jwtToken, err = client.GenerateJWT("test-app", "")
 		Expect(err).NotTo(HaveOccurred())
 
 		ctx, cancel = context.WithTimeout(context.Background(), 30*time.Second)
@@ -102,20 +102,18 @@ var _ = Describe("Application Mode Routes", func() {
 			Expect(toolNames).To(ContainElement("ping"))
 		})
 
-		It("should call tool via SSE application route", func() {
+		It("should echo the message and forward app-only identity via SSE", func() {
 			session, err := connectSSEApplication(ctx, client.BaseURL, "test-sse-server", jwtToken)
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE Application Mode",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE Application Mode"),
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			headers := expectEchoResponse(result, "Hello SSE Application Mode")
+			client.expectApplicationIdentity(headers, 1)
 		})
 
 		It("should list prompts via SSE application route", func() {
@@ -148,7 +146,7 @@ var _ = Describe("Application Mode Routes", func() {
 		})
 
 		It("should reject SSE application route with expired permission", func() {
-			expiredToken, err := client.GenerateJWT("expired-app", "expired-user")
+			expiredToken, err := client.GenerateJWT("expired-app", "")
 			Expect(err).NotTo(HaveOccurred())
 
 			sseURL := fmt.Sprintf("%s/%s/application/sse", client.BaseURL, "test-sse-server")
@@ -212,7 +210,7 @@ var _ = Describe("Application Mode Routes", func() {
 			Expect(toolNames).To(ContainElement("ping"))
 		})
 
-		It("should call tool via Streamable HTTP application route", func() {
+		It("should echo the message and forward app-only identity via Streamable HTTP", func() {
 			session, err := connectStreamableHTTPApplication(
 				ctx,
 				client.BaseURL,
@@ -223,14 +221,12 @@ var _ = Describe("Application Mode Routes", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello HTTP Application Mode",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello HTTP Application Mode"),
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			headers := expectEchoResponse(result, "Hello HTTP Application Mode")
+			client.expectApplicationIdentity(headers, 2)
 		})
 
 		It("should list prompts via Streamable HTTP application route", func() {
@@ -271,7 +267,7 @@ var _ = Describe("Application Mode Routes", func() {
 		})
 
 		It("should reject Streamable HTTP application route with expired permission", func() {
-			expiredToken, err := client.GenerateJWT("expired-app", "expired-user")
+			expiredToken, err := client.GenerateJWT("expired-app", "")
 			Expect(err).NotTo(HaveOccurred())
 
 			mcpURL := fmt.Sprintf("%s/%s/application/mcp", client.BaseURL, "test-http-server")

@@ -279,10 +279,8 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "metrics integration test",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("metrics integration test"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -331,10 +329,8 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			defer session.Close()
 
 			_, err = session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "duration test",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("duration test"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 
@@ -361,10 +357,8 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			defer session.Close()
 
 			_, err = session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "tool call metric test",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("tool call metric test"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 
@@ -470,10 +464,8 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "SSE metrics test",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("SSE metrics test"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -556,10 +548,8 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			defer session.Close()
 
 			_, err = session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "gateway name test",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("gateway name test"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 

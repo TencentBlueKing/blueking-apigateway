@@ -32,6 +32,9 @@ import (
 	"time"
 
 	jwt "github.com/golang-jwt/jwt/v4"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	. "github.com/onsi/ginkgo/v2"
+	. "github.com/onsi/gomega"
 
 	"mcp_proxy/pkg/constant"
 	"mcp_proxy/pkg/util"
@@ -173,7 +176,7 @@ func (c *TestClient) GenerateJWT(appCode, username string) (string, error) {
 		},
 		User: UserInfo{
 			Username: username,
-			Verified: true,
+			Verified: username != "",
 		},
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    "test-issuer",
@@ -186,6 +189,50 @@ func (c *TestClient) GenerateJWT(appCode, username string) (string, error) {
 
 	token := jwt.NewWithClaims(jwt.SigningMethodRS512, claims)
 	return token.SignedString(c.PrivateKey)
+}
+
+func echoToolArguments(message string) map[string]any {
+	return map[string]any{"body_param": map[string]any{"message": message}}
+}
+
+func expectEchoResponse(result *mcp.CallToolResult, expectedMessage string) http.Header {
+	GinkgoHelper()
+	Expect(result).NotTo(BeNil())
+	Expect(result.IsError).To(BeFalse())
+	Expect(result.Content).NotTo(BeEmpty())
+
+	content, ok := result.Content[0].(*mcp.TextContent)
+	Expect(ok).To(BeTrue())
+	var response struct {
+		ResponseBody struct {
+			Headers http.Header `json:"headers"`
+			JSON    struct {
+				Message string `json:"message"`
+			} `json:"json"`
+		} `json:"response_body"`
+	}
+	Expect(json.Unmarshal([]byte(content.Text), &response)).To(Succeed())
+	Expect(response.ResponseBody.JSON.Message).To(Equal(expectedMessage))
+	return response.ResponseBody.Headers
+}
+
+func (c *TestClient) expectApplicationIdentity(headers http.Header, serverID int) {
+	GinkgoHelper()
+	var authorization struct {
+		InnerJWT string `json:"inner_jwt"`
+	}
+	Expect(json.Unmarshal([]byte(headers.Get(constant.BkApiAuthorizationHeaderKey)), &authorization)).To(Succeed())
+
+	claims := &CustomClaims{}
+	_, err := jwt.ParseWithClaims(authorization.InnerJWT, claims, func(_ *jwt.Token) (any, error) {
+		return &c.PrivateKey.PublicKey, nil
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodRS512.Alg()}))
+	Expect(err).NotTo(HaveOccurred())
+	Expect(claims.App).To(Equal(AppInfo{
+		AppCode:  fmt.Sprintf(constant.BkVirtualAppCodeFormat, serverID, "test-app"),
+		Verified: true,
+	}))
+	Expect(claims.User).To(Equal(UserInfo{}))
 }
 
 // DoStreamableHTTPRequest 发送 Streamable HTTP 请求

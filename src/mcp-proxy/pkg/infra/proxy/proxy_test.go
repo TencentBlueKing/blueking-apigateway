@@ -204,7 +204,7 @@ var _ = Describe("MCPProxy", func() {
 				name:    name,
 				rwLock:  &sync.RWMutex{},
 				tools:   make(map[string]struct{}),
-				prompts: make(map[string]struct{}),
+				prompts: make(map[string]*PromptConfig),
 			}
 		}
 
@@ -261,7 +261,7 @@ var _ = Describe("MCPProxy", func() {
 				name:    name,
 				rwLock:  &sync.RWMutex{},
 				tools:   make(map[string]struct{}),
-				prompts: make(map[string]struct{}),
+				prompts: make(map[string]*PromptConfig),
 			}
 		}
 
@@ -498,7 +498,7 @@ var _ = Describe("MCPProxy", func() {
 				StreamableHTTPHandler: nil, // No Streamable HTTP handler
 				rwLock:                &sync.RWMutex{},
 				tools:                 make(map[string]struct{}),
-				prompts:               make(map[string]struct{}),
+				prompts:               make(map[string]*PromptConfig),
 			}
 			proxy.AddMCPServer("sse-server", sseServer)
 
@@ -1229,6 +1229,81 @@ var _ = Describe("MCPProxy", func() {
 			Expect(func() {
 				proxy.UpdateMCPServerPrompts("non-existent", prompts)
 			}).NotTo(Panic())
+		})
+	})
+
+	Describe("configured prompt notifications", func() {
+		It("only notifies clients when a configured prompt changes", func(ctx SpecContext) {
+			proxy := NewMCPProxy("", "")
+			server := NewMCPServer(mcp.NewServer(&mcp.Implementation{Name: "test-server"}, nil),
+				nil, nil, "test-server", 1, false)
+			proxy.AddMCPServer("test-server", server)
+
+			callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			DeferCleanup(cancel)
+			serverTransport, clientTransport := mcp.NewInMemoryTransports()
+			serverSession, err := server.Server.Connect(callCtx, serverTransport, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = serverSession.Close() })
+			notifications := make(chan struct{}, 8)
+			client := mcp.NewClient(&mcp.Implementation{Name: "test-client"}, &mcp.ClientOptions{
+				PromptListChangedHandler: func(_ context.Context, _ *mcp.PromptListChangedRequest) {
+					notifications <- struct{}{}
+				},
+			})
+			session, err := client.Connect(callCtx, clientTransport, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = session.Close() })
+
+			initial := PromptConfig{Name: "greeting", Description: "Greeting", Content: "Hello"}
+			proxy.RegisterPromptsToMCPServer("test-server", []*PromptConfig{&initial})
+			Eventually(notifications).Should(Receive())
+
+			unchanged := initial
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Consistently(notifications, 100*time.Millisecond).ShouldNot(Receive())
+
+			superseded := PromptConfig{Name: "greeting", Content: "Superseded"}
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&superseded, &unchanged})
+			Consistently(notifications, 100*time.Millisecond).ShouldNot(Receive())
+
+			unchanged.Content = "Welcome"
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			result, err := session.GetPrompt(callCtx, &mcp.GetPromptParams{Name: "greeting"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Description).To(Equal("Greeting"))
+			Expect(result.Messages).To(HaveLen(1))
+			Expect(result.Messages[0].Content).To(Equal(&mcp.TextContent{Text: "Welcome"}))
+
+			unchanged.Description = "Updated greeting"
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			list, err := session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Updated greeting"))
+
+			direct, handler := genPromptAndHandler(&PromptConfig{Name: "greeting", Description: "Direct replacement"})
+			server.AddPrompt(direct, handler)
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Direct replacement"))
+
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Updated greeting"))
+
+			proxy.UpdateMCPServerPrompts("test-server", nil)
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(BeEmpty())
 		})
 	})
 

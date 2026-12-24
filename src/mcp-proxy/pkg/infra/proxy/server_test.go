@@ -220,7 +220,7 @@ var _ = Describe("MCPServer", func() {
 				name:              "test-server",
 				resourceVersionID: 1,
 				tools:             make(map[string]struct{}),
-				prompts:           make(map[string]struct{}),
+				prompts:           make(map[string]*PromptConfig),
 				rwLock:            &sync.RWMutex{},
 			}
 		})
@@ -231,7 +231,7 @@ var _ = Describe("MCPServer", func() {
 			})
 
 			It("should return true for registered prompt", func() {
-				server.prompts["my-prompt"] = struct{}{}
+				server.prompts["my-prompt"] = nil
 				Expect(server.IsRegisteredPrompt("my-prompt")).To(BeTrue())
 			})
 		})
@@ -242,9 +242,9 @@ var _ = Describe("MCPServer", func() {
 			})
 
 			It("should return all registered prompt names", func() {
-				server.prompts["prompt1"] = struct{}{}
-				server.prompts["prompt2"] = struct{}{}
-				server.prompts["prompt3"] = struct{}{}
+				server.prompts["prompt1"] = nil
+				server.prompts["prompt2"] = nil
+				server.prompts["prompt3"] = nil
 
 				prompts := server.GetPromptNames()
 				Expect(prompts).To(HaveLen(3))
@@ -275,7 +275,7 @@ var _ = Describe("MCPServer", func() {
 				// Directly add to internal map (since we can't call AddPrompt without a real
 				// mcp.Server)
 				server.rwLock.Lock()
-				server.prompts["test-prompt"] = struct{}{}
+				server.prompts["test-prompt"] = nil
 				server.rwLock.Unlock()
 
 				Expect(server.IsRegisteredPrompt("test-prompt")).To(BeTrue())
@@ -285,7 +285,7 @@ var _ = Describe("MCPServer", func() {
 			It("should remove prompt from internal map", func() {
 				// Add first
 				server.rwLock.Lock()
-				server.prompts["prompt-to-remove"] = struct{}{}
+				server.prompts["prompt-to-remove"] = nil
 				server.rwLock.Unlock()
 
 				Expect(server.IsRegisteredPrompt("prompt-to-remove")).To(BeTrue())
@@ -300,9 +300,9 @@ var _ = Describe("MCPServer", func() {
 
 			It("should handle multiple prompts", func() {
 				server.rwLock.Lock()
-				server.prompts["prompt-a"] = struct{}{}
-				server.prompts["prompt-b"] = struct{}{}
-				server.prompts["prompt-c"] = struct{}{}
+				server.prompts["prompt-a"] = nil
+				server.prompts["prompt-b"] = nil
+				server.prompts["prompt-c"] = nil
 				server.rwLock.Unlock()
 
 				Expect(server.GetPromptNames()).To(HaveLen(3))
@@ -328,7 +328,7 @@ var _ = Describe("MCPServer", func() {
 					resourceVersionID: 1,
 					protocolType:      constant.MCPServerProtocolTypeSSE,
 					tools:             make(map[string]struct{}),
-					prompts:           make(map[string]struct{}),
+					prompts:           make(map[string]*PromptConfig),
 					rwLock:            &sync.RWMutex{},
 				}
 
@@ -345,7 +345,7 @@ var _ = Describe("MCPServer", func() {
 					resourceVersionID: 2,
 					protocolType:      constant.MCPServerProtocolTypeStreamableHTTP,
 					tools:             make(map[string]struct{}),
-					prompts:           make(map[string]struct{}),
+					prompts:           make(map[string]*PromptConfig),
 					rwLock:            &sync.RWMutex{},
 				}
 
@@ -360,7 +360,7 @@ var _ = Describe("MCPServer", func() {
 					resourceVersionID: 10,
 					protocolType:      constant.MCPServerProtocolTypeStreamableHTTP,
 					tools:             make(map[string]struct{}),
-					prompts:           make(map[string]struct{}),
+					prompts:           make(map[string]*PromptConfig),
 					rwLock:            &sync.RWMutex{},
 				}
 
