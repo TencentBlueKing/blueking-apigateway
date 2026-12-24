@@ -151,6 +151,7 @@
 <script lang="ts" setup>
 import { Message } from 'bkui-vue';
 import { debounce } from 'lodash-es';
+import { useStorage } from '@vueuse/core';
 import type { ITableEmptyType } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type {
@@ -194,10 +195,11 @@ interface IFetcherParams {
 
 const route = useRoute();
 const router = useRouter();
+// 关闭状态本地缓存，刷新或从详情返回后不再重新出现
+const bannerVisible = useStorage('agent-skill-market-banner-visible', true);
 
 const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
 
-const bannerVisible = ref(true);
 const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBannerZh : skillBannerEn));
 // 左侧分类面板的搜索只在本地过滤分类，不影响列表结果，因此不写入 URL
 const tagKeyword = ref('');

@@ -121,6 +121,7 @@
 <script lang="ts" setup>
 import { debounce } from 'lodash-es';
 import { Message } from 'bkui-vue';
+import { useStorage } from '@vueuse/core';
 import {
   getMarketplaceBatchConfigs,
   getMcpMarketplace,
@@ -163,7 +164,9 @@ const {
   fetchApi: getMarketplaceBatchConfigs,
 });
 
-const isBannerVisible = ref(true);
+// 关闭状态本地缓存，刷新或从详情返回后不再重新出现
+const isBannerVisible = useStorage('agent-mcp-market-banner-visible', true);
+
 const categoryKeyword = ref('');
 const activeStatusTab = ref('all');
 const activeCategoryName = ref('all');
