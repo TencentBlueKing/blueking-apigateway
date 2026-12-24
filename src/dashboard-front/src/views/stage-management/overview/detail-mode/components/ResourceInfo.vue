@@ -140,20 +140,11 @@ const initTableData = ref<IVersionResource[]>([]);
 
 const gatewayId = computed<number>(() => gatewayStore.apigwId);
 
-const customMethodsList = computed(() => {
-  const methods = HTTP_METHODS.map(item => ({
+const customMethodsList = computed(() =>
+  HTTP_METHODS.map(item => ({
     label: item.name,
     value: item.id,
-  }));
-
-  return [
-    {
-      label: 'All',
-      checkAll: true,
-    },
-    ...methods,
-  ];
-});
+  })));
 
 const renderStageTag = computed(() => {
   return <span class="inline-block bg-#e4faf0 color-#14a568 rounded-2px text-10px w-18px! h-16px! line-height-16px text-center">{ t('环') }</span>;

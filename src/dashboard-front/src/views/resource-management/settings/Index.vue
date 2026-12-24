@@ -763,20 +763,11 @@ const hiddenColumns = computed(() => {
 
   return hideCols;
 });
-const customMethodsList = computed(() => {
-  const methods = HTTP_METHODS.map(item => ({
+const customMethodsList = computed(() =>
+  HTTP_METHODS.map(item => ({
     label: item.name,
     value: item.id,
-  }));
-
-  return [
-    {
-      label: 'All',
-      checkAll: true,
-    },
-    ...methods,
-  ];
-});
+  })));
 const labelsList = computed(() => {
   if (!labelsData.value.length) {
     return [];
