@@ -18,19 +18,29 @@
 
 
 import datetime
+import json
 
 import pytest
 from ddf import G
 
-from apigateway.apps.mcp_server.constants import MCPServerAppPermissionApplyStatusEnum, MCPServerStatusEnum
+from apigateway.apps.audit.models import AuditEventLog
+from apigateway.apps.bk_itsm.constants import DEFAULT_ITSM_SYSTEM_CODE
+from apigateway.apps.bk_itsm.models import ItsmSystemConfig
+from apigateway.apps.mcp_server.constants import (
+    MCPServerAppPermissionApplyStatusEnum,
+    MCPServerAppPermissionGrantTypeEnum,
+    MCPServerStatusEnum,
+)
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import GrantTypeEnum
+from apigateway.apps.permission.models import AppResourcePermission
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
-from apigateway.biz.mcp_server import MCPServerPermissionHandler
+from apigateway.biz.mcp_server import MCPServerHandler, MCPServerPermissionHandler
 from apigateway.common.error_codes import APIError, error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
-from apigateway.core.models import Gateway, Stage
+from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
 from apigateway.utils.time import NeverExpiresTime, now_datetime
 
 pytestmark = pytest.mark.django_db
@@ -246,7 +256,7 @@ class TestMCPServerPermissionHandler:
 
         mock_dispatch.assert_called_once()
         dispatched_applies = mock_dispatch.call_args[0][0]
-        dispatched_ids = sorted(dispatched_applies.values_list("id", flat=True))
+        dispatched_ids = sorted(apply.id for apply in dispatched_applies)
         assert dispatched_ids == apply_ids
 
     def test_create_apply_allows_gateway_without_approvers(self, mocker, fake_gateway, fake_stage):
@@ -387,9 +397,7 @@ class TestMCPServerPermissionHandlerItsm:
         helper.extract_ticket_id.return_value = "itsm-001"
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
-        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
-        )
+        MCPServerPermissionHandler._create_itsm_tickets_for_applies([apply])
 
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == "itsm-001"
@@ -413,41 +421,13 @@ class TestMCPServerPermissionHandlerItsm:
         helper.is_ready.return_value = False
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
-        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
-        )
+        MCPServerPermissionHandler._create_itsm_tickets_for_applies([apply])
 
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == ""
         helper.create_permission_apply_ticket.assert_not_called()
         assert "Skip creating ITSM tickets for mcp server applies" in caplog.text
         assert "apply_count=1" in caplog.text
-
-    def test_create_itsm_tickets_for_applies_when_feature_disabled(self, mocker, settings, fake_gateway, fake_stage):
-        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
-        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
-        apply = G(
-            MCPServerAppPermissionApply,
-            bk_app_code="test-app",
-            mcp_server=mcp_server,
-            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
-            applied_by="admin",
-            applied_time=now_datetime(),
-            itsm_ticket_id="",
-        )
-
-        helper = mocker.MagicMock()
-        helper.is_ready.return_value = True
-        mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
-
-        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
-        )
-
-        apply.refresh_from_db()
-        assert apply.itsm_ticket_id == ""
-        helper.is_ready.assert_not_called()
-        helper.create_permission_apply_ticket.assert_not_called()
 
     def test_create_itsm_tickets_persists_callback_token_before_ticket_id(self, mocker, fake_gateway, fake_stage):
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
@@ -469,9 +449,7 @@ class TestMCPServerPermissionHandlerItsm:
         helper.extract_ticket_id.return_value = ""
         mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
 
-        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
-            MCPServerAppPermissionApply.objects.filter(id=apply.id)
-        )
+        MCPServerPermissionHandler._create_itsm_tickets_for_applies([apply])
 
         apply.refresh_from_db()
         assert apply.itsm_ticket_id == ""
@@ -573,3 +551,137 @@ class TestMCPServerPermissionHandlerItsm:
         permission = MCPServerAppPermission.objects.get(mcp_server_id=mcp_server.id, bk_app_code="test-app")
         assert permission.created_by is None
         assert permission.updated_by is None
+
+
+class TestMCPServerPermissionAutoApprove:
+    @pytest.fixture
+    def server(self, fake_gateway, fake_stage):
+        return G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=False,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            permission_auto_approve_enabled=True,
+            _resource_names="tool",
+        )
+
+    @pytest.fixture
+    def manual_server(self, fake_gateway, fake_stage):
+        return G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)
+
+    @pytest.fixture
+    def itsm_config(self, settings):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = True
+        config, _ = ItsmSystemConfig.objects.update_or_create(
+            system_code=DEFAULT_ITSM_SYSTEM_CODE,
+            defaults={
+                "itsm_system_id": DEFAULT_ITSM_SYSTEM_CODE,
+                "is_registered": True,
+                "workflow_key_map": {"gateway": "wf-gw", "resource": "wf-resource", "mcp_server": "wf-mcp"},
+            },
+        )
+        return config
+
+    @pytest.mark.parametrize("bk_app_code", ["public", "personal", "v_mcp_1_test"])
+    def test_auto_approve_rejects_system_managed_apps(self, server, bk_app_code):
+        with pytest.raises(RequestValidationError):
+            MCPServerPermissionHandler.create_apply(bk_app_code, [server.id], "test", "alice")
+        assert not MCPServerAppPermissionApply.objects.filter(mcp_server=server).exists()
+
+    def test_mixed_batch_uses_switch_at_submission(self, mocker, server, manual_server, itsm_config):
+        server.gateway.members.all().delete()
+        G(GatewayMember, gateway=server.gateway, username="gw-admin", role=GatewayRoleEnum.ADMINISTRATOR.value)
+        create = mocker.patch("apigateway.service.bk_itsm.create_ticket", side_effect=[{"id": "t1"}, {"id": "t2"}])
+        applies = MCPServerPermissionHandler.create_apply(
+            "caller-app", [server.id, manual_server.id], "need access", "alice"
+        )
+        auto = applies.get(mcp_server=server)
+        manual = applies.get(mcp_server=manual_server)
+        assert auto.status == manual.status == "pending"
+        assert auto.comment == "申请时 MCP Server 已开启免审批"
+        assert not manual.comment
+        assert not MCPServerAppPermission.objects.filter(bk_app_code="caller-app").exists()
+        assert create.call_count == 2
+        forms = {}
+        for call in create.call_args_list:
+            assert call.kwargs["operator"] == "alice"
+            form = call.kwargs["form_data"]
+            assert form["apply_reason"] == "need access"
+            forms[form["apply_record_id"]] = form
+        assert forms[auto.id]["instance_approvers"] == ["alice"]
+        assert forms[auto.id]["ticket__title"].startswith("【免审批】")
+        assert forms[manual.id]["instance_approvers"] == ["gw-admin"]
+        assert "免审批" not in forms[manual.id]["ticket__title"]
+
+    def test_local_approval_only_for_enabled_servers(self, mocker, settings, server, manual_server):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        helper = mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper")
+        applies = MCPServerPermissionHandler.create_apply("caller-app", [server.id, manual_server.id], "test", "alice")
+        helper.assert_not_called()
+        auto = applies.get(mcp_server=server)
+        assert auto.status == "approved"
+        assert auto.handled_by == "system" and auto.handled_time
+        assert auto.comment == "因 MCP Server 开启免审批，系统自动通过"
+        assert AuditEventLog.objects.get(op_object="caller-app").comment == auto.comment
+        permission = MCPServerAppPermission.objects.get(bk_app_code="caller-app")
+        assert permission.mcp_server_id == server.id
+        assert permission.grant_type == MCPServerAppPermissionGrantTypeEnum.APPLY.value
+        manual = applies.get(mcp_server=manual_server)
+        assert manual.status == "pending" and not manual.comment
+
+    def test_local_approval_preserves_prepared_grants(self, settings, server):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        version = G(ResourceVersion, gateway=server.gateway, _data=json.dumps([{"id": 11, "name": "tool"}]))
+        G(Release, gateway=server.gateway, stage=server.stage, resource_version=version)
+        virtual_app = MCPServerHandler._virtual_app_code(server.id, "caller-app")
+        G(AppResourcePermission, gateway=server.gateway, bk_app_code=virtual_app, resource_id=12)
+        MCPServerPermissionHandler.create_apply("caller-app", [server.id], "test", "alice")
+        grants = AppResourcePermission.objects.filter(bk_app_code=virtual_app)
+        assert set(grants.values_list("resource_id", flat=True)) == {11, 12}
+
+    def test_local_failure_rolls_back_batch_and_allows_retry(self, mocker, settings, server, manual_server):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+        manual_server.permission_auto_approve_enabled = True
+        manual_server.save(update_fields=["permission_auto_approve_enabled"])
+        ids = [server.id, manual_server.id]
+        sync = mocker.patch.object(
+            MCPServerHandler, "sync_permissions", side_effect=[None, RuntimeError("sync failed")]
+        )
+        with pytest.raises(RuntimeError, match="sync failed"):
+            MCPServerPermissionHandler.create_apply("caller-app", ids, "test", "alice")
+        assert not MCPServerAppPermissionApply.objects.filter(bk_app_code="caller-app").exists()
+        assert not MCPServerAppPermission.objects.filter(bk_app_code="caller-app").exists()
+        assert not AuditEventLog.objects.filter(op_object="caller-app").exists()
+        mocker.stop(sync)
+        applies = MCPServerPermissionHandler.create_apply("caller-app", ids, "test", "alice")
+        assert applies.filter(status="approved").count() == 2
+        assert AuditEventLog.objects.filter(op_object="caller-app").count() == 2
+
+    @pytest.mark.parametrize("failure", ["missing-config", "lookup-error", "missing-mcp-workflow"])
+    def test_itsm_config_failure_keeps_pending(self, mocker, server, itsm_config, failure):
+        if failure == "missing-config":
+            itsm_config.delete()
+        elif failure == "lookup-error":
+            mocker.patch.object(ItsmSystemConfig.objects, "get", side_effect=RuntimeError("database unavailable"))
+        else:
+            itsm_config.workflow_key_map.pop("mcp_server")
+            itsm_config.save(update_fields=["workflow_key_map"])
+        create = mocker.patch("apigateway.service.bk_itsm.create_ticket")
+
+        apply = MCPServerPermissionHandler.create_apply("caller-app", [server.id], "test", "alice").get()
+
+        create.assert_not_called()
+        assert apply.status == "pending" and not apply.itsm_ticket_id
+        assert apply.comment == "申请时 MCP Server 已开启免审批"
+        assert not MCPServerAppPermission.objects.filter(mcp_server=server).exists()
+        assert not AuditEventLog.objects.filter(op_object="caller-app").exists()
+
+    def test_ticket_failure_keeps_pending(self, mocker, server, itsm_config):
+        create = mocker.patch("apigateway.service.bk_itsm.create_ticket", side_effect=TimeoutError("itsm timeout"))
+        apply = MCPServerPermissionHandler.create_apply("caller-app", [server.id], "test", "alice").get()
+        create.assert_called_once()
+        assert apply.status == "pending" and not apply.itsm_ticket_id
+        assert apply.comment == "申请时 MCP Server 已开启免审批"
+        assert not MCPServerAppPermission.objects.filter(mcp_server=server).exists()
+        assert not AuditEventLog.objects.filter(op_object="caller-app").exists()

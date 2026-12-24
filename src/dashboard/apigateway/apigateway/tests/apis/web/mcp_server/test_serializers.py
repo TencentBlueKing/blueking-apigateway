@@ -288,6 +288,25 @@ class TestMCPServerCreateInputSLZ:
 class TestMCPServerUpdateInputSLZ:
     """测试 MCPServerUpdateInputSLZ 序列化器"""
 
+    @pytest.mark.parametrize("fields, expected", [({}, True), ({"permission_auto_approve_enabled": False}, False)])
+    def test_update_auto_approve_only_when_supplied(self, fake_gateway, fake_stage, fields, expected):
+        instance = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=True,
+            permission_auto_approve_enabled=True,
+        )
+        slz = MCPServerUpdateInputSLZ(
+            instance=instance,
+            data={"description": "updated", "is_public": False, **fields},
+        )
+        assert slz.is_valid(), slz.errors
+        slz.save()
+        instance.refresh_from_db()
+        assert instance.is_public is False
+        assert instance.permission_auto_approve_enabled is expected
+
     def test_validate_resource_names_empty(self, fake_gateway, fake_stage):
         """测试空资源名称列表"""
         mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage, status=MCPServerStatusEnum.ACTIVE.value)

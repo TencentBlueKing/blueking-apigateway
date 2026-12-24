@@ -19,22 +19,30 @@ import logging
 from typing import TYPE_CHECKING, List, Optional
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
+from django.forms.models import model_to_dict
 from django.utils.translation import gettext_lazy as _
 
 from apigateway.apps.audit.constants import OpTypeEnum
 from apigateway.apps.mcp_server.constants import (
     MCPServerAppPermissionApplyExpireDaysEnum,
     MCPServerAppPermissionApplyStatusEnum,
+    MCPServerAppPermissionGrantTypeEnum,
     MCPServerPermissionActionEnum,
     MCPServerPermissionStatusEnum,
     MCPServerStatusEnum,
 )
 from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerAppPermissionApply
-from apigateway.apps.permission.constants import FormattedGrantDimensionEnum
+from apigateway.apps.permission.constants import (
+    OAUTH2_BUILTIN_APP_CODES,
+    VIRTUAL_APP_CODE_PREFIX,
+    FormattedGrantDimensionEnum,
+)
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
 from apigateway.common.error_codes import error_codes
+from apigateway.common.exceptions import RequestValidationError
 from apigateway.common.tenant.query import (
     gateway_filter_by_maintainer_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
@@ -43,13 +51,16 @@ from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import Gateway
 from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
-from apigateway.utils.django import get_model_dict
 from apigateway.utils.time import now_datetime
+
+from .mcp_server import MCPServerHandler
 
 if TYPE_CHECKING:
     import datetime
 
 logger = logging.getLogger(__name__)
+
+MCP_SERVER_AUTO_APPROVE_HANDLER = "system"
 
 
 class MCPServerPermissionHandler:
@@ -146,7 +157,8 @@ class MCPServerPermissionHandler:
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
-        mcp_servers = list(queryset.select_related("gateway"))
+        # 并发批量授权时按相同顺序写入各 Server 的权限，降低死锁风险
+        mcp_servers = list(queryset.select_related("gateway").order_by("id"))
         selected_mcp_server_ids = {mcp_server.id for mcp_server in mcp_servers}
         if selected_mcp_server_ids != set(mcp_server_ids):
             raise error_codes.NOT_FOUND.format(_("请检查对应 mcp server /环境/网关是否都已启用。"), replace=True)
@@ -171,31 +183,41 @@ class MCPServerPermissionHandler:
             existing_names = ", ".join([obj.mcp_server.name for obj in existing_permissions])
             raise error_codes.CONFLICT.format(_(f"mcp server name：{existing_names} 已经存在待审批或已审批的记录"))
 
+        is_system_app = bk_app_code in OAUTH2_BUILTIN_APP_CODES or bk_app_code.startswith(VIRTUAL_APP_CODE_PREFIX)
+        if is_system_app and any(server.permission_auto_approve_enabled for server in mcp_servers):
+            raise RequestValidationError(_("应用【{app_code}】的 API 权限由系统管理。").format(app_code=bk_app_code))
+
+        itsm_enabled = settings.ENABLE_ITSM4_PERMISSION_APPLY
         current_time = now_datetime()
-        created_apply_ids = []
-        for mcp_server in mcp_servers:
-            apply = MCPServerAppPermissionApply.objects.create(
-                bk_app_code=bk_app_code,
-                mcp_server=mcp_server,
-                reason=reason,
-                applied_by=applied_by,
-                applied_time=current_time,
-                expire_days=MCPServerAppPermissionApplyExpireDaysEnum.FOREVER.value,
-                status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
-            )
-            created_apply_ids.append(apply.id)
+        created_applies = []
+        with transaction.atomic():
+            for mcp_server in mcp_servers:
+                is_auto_approve = mcp_server.permission_auto_approve_enabled
+                apply = MCPServerAppPermissionApply.objects.create(
+                    bk_app_code=bk_app_code,
+                    mcp_server=mcp_server,
+                    reason=reason,
+                    applied_by=applied_by,
+                    applied_time=current_time,
+                    expire_days=MCPServerAppPermissionApplyExpireDaysEnum.FOREVER.value,
+                    status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+                    comment=str(_("申请时 MCP Server 已开启免审批")) if itsm_enabled and is_auto_approve else "",
+                )
+                created_applies.append(apply)
+                if is_auto_approve and not itsm_enabled:
+                    MCPServerPermissionHandler._auto_approve_locally(apply)
 
-        new_applies = MCPServerAppPermissionApply.objects.filter(id__in=created_apply_ids)
+        # 复用创建申请时加载的 MCP Server，避免提单时重新读取免审批开关
+        if itsm_enabled:
+            MCPServerPermissionHandler._create_itsm_tickets_for_applies(created_applies)
 
-        # 创建 ITSM 工单（不阻塞主流程）
-        MCPServerPermissionHandler._create_itsm_tickets_for_applies(new_applies)
-
+        new_applies = MCPServerAppPermissionApply.objects.filter(id__in=[apply.id for apply in created_applies])
         return new_applies.select_related("mcp_server")
 
     @staticmethod
     def cancel_apply(apply: MCPServerAppPermissionApply, operated_by: str) -> None:
         """将待审批的申请落库为已取消，调用方需持有申请的行锁"""
-        data_before = get_model_dict(apply)
+        data_before = model_to_dict(apply, exclude=["itsm_callback_token"])
         apply.status = MCPServerAppPermissionApplyStatusEnum.CANCELED.value
         apply.handled_by = operated_by
         apply.handled_time = now_datetime()
@@ -207,35 +229,72 @@ class MCPServerPermissionHandler:
             instance_id=apply.id,
             instance_name=apply.bk_app_code,
             data_before=data_before,
-            data_after=get_model_dict(apply),
+            data_after=model_to_dict(apply, exclude=["itsm_callback_token"]),
             comment="取消 MCP Server 权限申请",
         )
 
     @staticmethod
-    def _create_itsm_tickets_for_applies(applies):
-        """为 MCP Server 权限申请创建 ITSM 工单"""
-        if not settings.ENABLE_ITSM4_PERMISSION_APPLY:
-            return
+    def _auto_approve_locally(apply: MCPServerAppPermissionApply) -> None:
+        """ITSM 关闭时，在创建申请的事务内自动通过并授权"""
+        data_before = model_to_dict(apply, exclude=["itsm_callback_token"])
+        apply.status = MCPServerAppPermissionApplyStatusEnum.APPROVED.value
+        apply.handled_by = MCP_SERVER_AUTO_APPROVE_HANDLER
+        apply.handled_time = now_datetime()
+        apply.comment = str(_("因 MCP Server 开启免审批，系统自动通过"))
+        apply.save(update_fields=["status", "handled_by", "handled_time", "comment"])
 
+        MCPServerAppPermission.objects.save_permission(
+            mcp_server_id=apply.mcp_server_id,
+            bk_app_code=apply.bk_app_code,
+            grant_type=MCPServerAppPermissionGrantTypeEnum.APPLY.value,
+            expire_days=None,
+            operator=apply.handled_by,
+        )
+        # 新授权只需补齐权限，不能清理并发发布已预补的权限
+        MCPServerHandler.sync_permissions(apply.mcp_server_id, delete_stale=False)
+
+        data_after = model_to_dict(apply, exclude=["itsm_callback_token"])
+        for snapshot in (data_before, data_after):
+            snapshot["mcp_server_id"] = snapshot.pop("mcp_server")
+        Auditor.record_mcp_server_permission_op_success(
+            op_type=OpTypeEnum.MODIFY,
+            username=apply.handled_by,
+            gateway_id=apply.mcp_server.gateway_id,
+            instance_id=apply.id,
+            instance_name=apply.bk_app_code,
+            data_before=data_before,
+            data_after=data_after,
+            comment=apply.comment,
+        )
+
+    @staticmethod
+    def _create_itsm_tickets_for_applies(applies: List[MCPServerAppPermissionApply]) -> None:
+        """为 MCP Server 权限申请创建 ITSM 工单"""
         try:
             helper = ItsmPermissionApplyHelper()
             if not helper.is_ready():
                 logger.warning(
                     "Skip creating ITSM tickets for mcp server applies because ITSM helper is not ready, apply_count=%s",
-                    applies.count(),
+                    len(applies),
                 )
                 return
 
-            apply_list = list(applies.select_related("mcp_server__gateway"))
-            gateway_approvers = GatewayMember.objects.build_gateway_approvers_map(
-                {apply.mcp_server.gateway_id for apply in apply_list}
-            )
-            for apply in apply_list:
+            manual_gateway_ids = {
+                apply.mcp_server.gateway_id
+                for apply in applies
+                if not apply.mcp_server.permission_auto_approve_enabled
+            }
+            gateway_approvers = GatewayMember.objects.build_gateway_approvers_map(manual_gateway_ids)
+            for apply in applies:
                 try:
                     gateway = apply.mcp_server.gateway
                     callback_token = helper.generate_callback_token()
                     apply.itsm_callback_token = callback_token
                     apply.save(update_fields=["itsm_callback_token"])
+
+                    # 免审批由 ITSM 流程的 creator_auto_approve 自动过单
+                    is_auto_approve = apply.mcp_server.permission_auto_approve_enabled
+                    approvers = [apply.applied_by] if is_auto_approve else gateway_approvers.get(gateway.id, [])
 
                     resp = helper.create_permission_apply_ticket(
                         bk_app_code=apply.bk_app_code,
@@ -245,17 +304,19 @@ class MCPServerPermissionHandler:
                         applied_by=apply.applied_by,
                         apply_record_id=apply.id,
                         apply_reason=apply.reason,
-                        approvers=gateway_approvers.get(gateway.id, []),
+                        approvers=approvers,
                         callback_token=callback_token,
+                        is_auto_approve=is_auto_approve,
                     )
 
                     ticket_id = str(resp["id"])
                     apply.itsm_ticket_id = ticket_id
                     apply.save(update_fields=["itsm_ticket_id"])
                     logger.info(
-                        "ITSM ticket created for mcp server apply: apply_id=%s, ticket_id=%s",
+                        "ITSM ticket created for mcp server apply: apply_id=%s, ticket_id=%s, auto_approve=%s",
                         apply.id,
                         ticket_id,
+                        is_auto_approve,
                     )
                 except Exception:
                     logger.exception("Failed to create ITSM ticket for mcp server apply, apply_id=%s", apply.id)

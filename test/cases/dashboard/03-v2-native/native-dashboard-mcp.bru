@@ -23,5 +23,9 @@ tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
     "Linked MCP reflects gateway status 1": ({ expected }, assert, data) => assert(data.status).to.equal(expected),
+    "MCP auto-approval setting": ({ expected, server }, assert, data, v) => {
+      assert(data.id).to.equal(server(v).id);
+      assert(data.permission_auto_approve_enabled).to.equal(expected);
+    },
   });
 }

@@ -94,6 +94,7 @@ module.exports.names = {
   "PUT /backend/gateways/{gateway_id}/status/": "native-dashboard-gateway-status",
   "DELETE /backend/gateways/{gateway_id}/": "native-dashboard-gateway-delete",
   "GET /backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/": "native-dashboard-mcp",
+  "PATCH /backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/": "native-dashboard-update-mcp",
   "GET /backend/gateways/{gateway_id}/permissions/app-permission-apply/": "native-dashboard-pending-api-applications",
   "POST /backend/gateways/{gateway_id}/permissions/app-permission-apply/approval/": "native-dashboard-approve-api-application",
   "PUT /backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/permissions/app-permission-apply/{record_id}/status/": "native-dashboard-approve-mcp-application",

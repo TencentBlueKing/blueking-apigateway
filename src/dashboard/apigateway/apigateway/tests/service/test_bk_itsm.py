@@ -567,6 +567,17 @@ class TestItsmPermissionApplyHelper:
         mock_system_migrate.assert_not_called()
         mock_ensure_config.assert_called_once()
 
+    def test_default_mcp_workflow_auto_approves_the_creator(self):
+        parser = argparse.ArgumentParser()
+        RegisterToItsmCommand().add_arguments(parser)
+        with open(parser.parse_args([]).template_file, encoding="utf-8") as fp:
+            template = json.load(fp)
+
+        workflow = next(item for item in template["workflows"] if "MCP" in item["workflow"]["name"])
+        approval = next(node for node in workflow["version"]["activities"].values() if node["type"] == "APPROVE_TASK")
+        assert [p["path"] for p in approval["meta"]["processors"]] == ["instance_approvers"]
+        assert approval["meta"]["advanced_settings"]["creator_auto_approve"] is True
+
     def test_register_to_itsm_default_template_contains_apply_reason_and_style(self):
         parser = argparse.ArgumentParser()
         RegisterToItsmCommand().add_arguments(parser)

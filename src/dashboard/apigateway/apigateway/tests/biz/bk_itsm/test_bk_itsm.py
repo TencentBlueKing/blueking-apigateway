@@ -353,6 +353,8 @@ class TestItsmCallbackResultHandler:
         assert apply.status == MCPServerAppPermissionApplyStatusEnum.CANCELED.value
         assert apply.handled_by == "operator"
         assert mock_audit.call_args.kwargs["username"] == "operator"
+        assert "itsm_callback_token" not in mock_audit.call_args.kwargs["data_before"]
+        assert "itsm_callback_token" not in mock_audit.call_args.kwargs["data_after"]
         mock_sync_permissions.assert_not_called()
 
     def test_handle_mcp_callback_backfills_empty_ticket_id(self, mocker, fake_gateway, fake_stage):

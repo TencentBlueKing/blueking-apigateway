@@ -661,6 +661,7 @@ class TestMCPServerListCreateApi:
         mcp_server = MCPServer.objects.get(id=result["data"]["id"])
         assert mcp_server.name == data["name"]
         assert mcp_server.description == data["description"]
+        assert mcp_server.permission_auto_approve_enabled is False
 
     @pytest.mark.parametrize("prompt_available", [True, False])
     def test_create_with_prompts(
@@ -4108,3 +4109,77 @@ class TestGatewayMCPServerAppPermissionExportApi:
             data={},
         )
         assert resp.status_code == 400
+
+
+class TestMCPServerAutoApproveEnabled:
+    @pytest.fixture(autouse=True)
+    def release_with_app_verified_tool(self, fake_gateway, fake_stage):
+        resource = {
+            "id": 1,
+            "name": "resource1",
+            "contexts": {"resource_auth": {"config": json.dumps({"app_verified_required": True})}},
+        }
+        rv = G(ResourceVersion, gateway=fake_gateway, _data=json.dumps([resource]))
+        G(Release, gateway=fake_gateway, stage=fake_stage, resource_version=rv)
+
+    @pytest.mark.parametrize("is_public", [False, True])
+    def test_create_with_auto_approve_and_app_verified_tool(self, request_view, fake_gateway, fake_stage, is_public):
+        resp = request_view(
+            method="POST",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+            data={
+                "name": "auto-approve-mcp",
+                "description": "auto approve test",
+                "stage_id": fake_stage.id,
+                "is_public": is_public,
+                "permission_auto_approve_enabled": True,
+                "resource_names": ["resource1"],
+                "tool_names": ["resource1"],
+            },
+        )
+        assert resp.status_code == 201
+        mcp_server = MCPServer.objects.get(id=resp.json()["data"]["id"])
+        assert mcp_server.is_public is is_public
+        assert mcp_server.permission_auto_approve_enabled is True
+
+    def test_patch_and_list_retrieve_permission_auto_approve_enabled(self, request_view, fake_gateway, fake_stage):
+        mcp_server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            is_public=False,
+            permission_auto_approve_enabled=False,
+            _resource_names="resource1",
+        )
+
+        patch_resp = request_view(
+            method="PATCH",
+            view_name="mcp_server.retrieve_update_destroy",
+            path_params={"gateway_id": fake_gateway.id, "mcp_server_id": mcp_server.id},
+            gateway=fake_gateway,
+            data={"permission_auto_approve_enabled": True},
+        )
+        assert patch_resp.status_code == 204
+        mcp_server.refresh_from_db()
+        assert mcp_server.permission_auto_approve_enabled is True
+
+        list_resp = request_view(
+            method="GET",
+            view_name="mcp_server.list_create",
+            path_params={"gateway_id": fake_gateway.id},
+            gateway=fake_gateway,
+        )
+        assert list_resp.status_code == 200
+        item = next(row for row in list_resp.json()["data"]["results"] if row["id"] == mcp_server.id)
+        assert item["permission_auto_approve_enabled"] is True
+
+        retrieve_resp = request_view(
+            method="GET",
+            view_name="mcp_server.retrieve_update_destroy",
+            path_params={"gateway_id": fake_gateway.id, "mcp_server_id": mcp_server.id},
+            gateway=fake_gateway,
+        )
+        assert retrieve_resp.status_code == 200
+        assert retrieve_resp.json()["data"]["permission_auto_approve_enabled"] is True
