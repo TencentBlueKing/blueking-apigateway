@@ -20,6 +20,7 @@ package config_test
 
 import (
 	"os"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -352,6 +353,21 @@ var _ = Describe("Config", func() {
 			)
 		})
 	})
+
+	DescribeTable("loads the MCP reload interval from shipped YAML",
+		func(path string, expected time.Duration) {
+			v := viper.New()
+			v.SetConfigFile(path)
+			v.SetConfigType("yaml")
+			Expect(v.ReadInConfig()).To(Succeed())
+
+			var server config.McpServer
+			Expect(v.UnmarshalKey("mcpServer", &server)).To(Succeed())
+			Expect(server.Interval).To(Equal(expected))
+		},
+		Entry("config template", "../../config.yaml.tpl", time.Minute),
+		Entry("integration config", "../../tests/integration/config.yaml", time.Second),
+	)
 
 	Describe("Load", func() {
 		It("should fail with empty database", func() {

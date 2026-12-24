@@ -48,7 +48,7 @@ type MCPServer struct {
 	resourceVersionID  int
 	rawResponseEnabled bool // 是否返回原始响应，开启后直接返回 API 响应结果，不添加 request_id 等额外信息
 	tools              map[string]struct{}
-	prompts            map[string]struct{}
+	prompts            map[string]*PromptConfig // nil values identify prompts added directly
 	rwLock             *sync.RWMutex
 }
 
@@ -67,7 +67,7 @@ func NewMCPServer(
 		SSEApplicationHandler: applicationHandler,
 		protocolType:          constant.MCPServerProtocolTypeSSE,
 		tools:                 make(map[string]struct{}),
-		prompts:               make(map[string]struct{}),
+		prompts:               make(map[string]*PromptConfig),
 		rwLock:                &sync.RWMutex{},
 		name:                  name,
 		resourceVersionID:     resourceVersion,
@@ -88,7 +88,7 @@ func NewStreamableHTTPMCPServer(
 		StreamableHTTPHandler: handler,
 		protocolType:          constant.MCPServerProtocolTypeStreamableHTTP,
 		tools:                 make(map[string]struct{}),
-		prompts:               make(map[string]struct{}),
+		prompts:               make(map[string]*PromptConfig),
 		rwLock:                &sync.RWMutex{},
 		name:                  name,
 		resourceVersionID:     resourceVersion,
@@ -275,18 +275,50 @@ func (s *MCPServer) RemoveTool(toolName string) {
 
 // AddPrompt adds a prompt to the server
 func (s *MCPServer) AddPrompt(prompt *mcp.Prompt, promptHandler PromptHandler) {
-	s.Server.AddPrompt(prompt, promptHandler)
 	s.rwLock.Lock()
 	defer s.rwLock.Unlock()
-	s.prompts[prompt.Name] = struct{}{}
+	s.Server.AddPrompt(prompt, promptHandler)
+	s.prompts[prompt.Name] = nil
 }
 
 // RemovePrompt removes a prompt from the server
 func (s *MCPServer) RemovePrompt(promptName string) {
-	s.Server.RemovePrompts(promptName)
 	s.rwLock.Lock()
 	defer s.rwLock.Unlock()
+	s.Server.RemovePrompts(promptName)
 	delete(s.prompts, promptName)
+}
+
+// updatePromptConfigs leaves identical prompts in place because the SDK
+// sends a list-change notification even when replacing an identical prompt.
+func (s *MCPServer) updatePromptConfigs(configs []*PromptConfig, removeMissing bool) {
+	// Preserve the last definition for duplicate names, as SDK registration did.
+	desired := make(map[string]*PromptConfig, len(configs))
+	for _, cfg := range configs {
+		desired[cfg.Name] = cfg
+	}
+
+	s.rwLock.Lock()
+	defer s.rwLock.Unlock()
+	if removeMissing {
+		for name := range s.prompts {
+			if _, ok := desired[name]; !ok {
+				s.Server.RemovePrompts(name)
+				delete(s.prompts, name)
+			}
+		}
+	}
+
+	for name, cfg := range desired {
+		if previous := s.prompts[name]; previous != nil && *previous == *cfg {
+			continue
+		}
+		// The registered handler and change detection both use this snapshot.
+		snapshot := *cfg
+		prompt, handler := genPromptAndHandler(&snapshot)
+		s.Server.AddPrompt(prompt, handler)
+		s.prompts[name] = &snapshot
+	}
 }
 
 // GetPromptNames returns all registered prompt names

@@ -429,37 +429,15 @@ func (m *MCPProxy) DeleteMCPServer(name string) {
 
 // RegisterPromptsToMCPServer registers prompts to the specified MCP server
 func (m *MCPProxy) RegisterPromptsToMCPServer(serverName string, prompts []*PromptConfig) {
-	mcpServer := m.GetMCPServer(serverName)
-	if mcpServer == nil {
-		return
-	}
-	for _, promptConfig := range prompts {
-		prompt, handler := genPromptAndHandler(promptConfig)
-		mcpServer.AddPrompt(prompt, handler)
+	if mcpServer := m.GetMCPServer(serverName); mcpServer != nil {
+		mcpServer.updatePromptConfigs(prompts, false)
 	}
 }
 
 // UpdateMCPServerPrompts updates prompts for the specified MCP server
 func (m *MCPProxy) UpdateMCPServerPrompts(serverName string, prompts []*PromptConfig) {
-	mcpServer := m.GetMCPServer(serverName)
-	if mcpServer == nil {
-		return
-	}
-	// 构建新的 prompt 名称集合
-	newPromptNames := make(map[string]struct{})
-	for _, p := range prompts {
-		newPromptNames[p.Name] = struct{}{}
-	}
-	// 删除不再存在的 prompts
-	for _, existingPrompt := range mcpServer.GetPromptNames() {
-		if _, ok := newPromptNames[existingPrompt]; !ok {
-			mcpServer.RemovePrompt(existingPrompt)
-		}
-	}
-	// 注册新的 prompts
-	for _, promptConfig := range prompts {
-		prompt, handler := genPromptAndHandler(promptConfig)
-		mcpServer.AddPrompt(prompt, handler)
+	if mcpServer := m.GetMCPServer(serverName); mcpServer != nil {
+		mcpServer.updatePromptConfigs(prompts, true)
 	}
 }
 

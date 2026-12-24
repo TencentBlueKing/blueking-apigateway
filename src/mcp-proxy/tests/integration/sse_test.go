@@ -173,14 +173,11 @@ var _ = Describe("SSE Protocol", func() {
 
 			// 调用工具
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE"),
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			expectEchoResponse(result, "Hello SSE")
 		})
 	})
 
@@ -353,10 +350,8 @@ var _ = Describe("SSE Protocol", func() {
 
 			// 调用工具，验证带 X-Request-ID 的请求正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE with X-Request-ID",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE with X-Request-ID"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -396,10 +391,8 @@ var _ = Describe("SSE Protocol", func() {
 
 			// 两个 ID 同时存在时应正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE with both IDs",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE with both IDs"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -514,8 +507,7 @@ var _ = Describe("SSE Protocol", func() {
 				},
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			expectEchoResponse(result, "Hello from renamed tool")
 		})
 	})
 
@@ -609,10 +601,8 @@ var _ = Describe("SSE Protocol", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE with trace context",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE with trace context"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -654,10 +644,8 @@ var _ = Describe("SSE Protocol", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello SSE with both trace and request ID",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello SSE with both trace and request ID"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -695,10 +683,8 @@ var _ = Describe("SSE Protocol", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello from sse-integration-test-client",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello from sse-integration-test-client"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -731,10 +717,8 @@ var _ = Describe("SSE Protocol", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello from claude-code via SSE",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello from claude-code via SSE"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -983,10 +967,8 @@ var _ = Describe("SSE Protocol", func() {
 			// 连续调用 3 次
 			for i := 0; i < 3; i++ {
 				result, err := session.CallTool(ctx, &mcp.CallToolParams{
-					Name: "echo",
-					Arguments: map[string]any{
-						"message": fmt.Sprintf("SSE call #%d", i+1),
-					},
+					Name:      "echo",
+					Arguments: echoToolArguments(fmt.Sprintf("SSE call #%d", i+1)),
 				})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())

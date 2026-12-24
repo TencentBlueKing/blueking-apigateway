@@ -153,14 +153,11 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// 调用工具
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello, World!",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello, World!"),
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			expectEchoResponse(result, "Hello, World!")
 		})
 
 		It("should return error for non-existent tool", func() {
@@ -357,10 +354,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// 调用工具，验证带 X-Request-ID 的请求正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello with X-Request-ID",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello with X-Request-ID"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -394,10 +389,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// 不带 X-Request-ID 也应该正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello without X-Request-ID",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello without X-Request-ID"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -437,10 +430,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// 两个 ID 同时存在时应正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello with both IDs",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello with both IDs"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -512,10 +503,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// Verify tool call works with traceparent present
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello with trace context",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello with trace context"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -549,10 +538,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// Without traceparent, tool call should still succeed
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello without trace context",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello without trace context"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -595,10 +582,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// Both headers should coexist without issues
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello with both trace and request ID",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello with both trace and request ID"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -644,10 +629,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 
 			// Call a tool — the LoggingMiddleware should log client_id as "integration-test-client"
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello from integration-test-client",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello from integration-test-client"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -681,10 +664,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			defer session.Close()
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
-				Name: "echo",
-				Arguments: map[string]any{
-					"message": "Hello from cursor",
-				},
+				Name:      "echo",
+				Arguments: echoToolArguments("Hello from cursor"),
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -829,8 +810,7 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 				},
 			})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result).NotTo(BeNil())
-			Expect(result.Content).NotTo(BeEmpty())
+			expectEchoResponse(result, "Hello from renamed HTTP tool")
 		})
 	})
 
@@ -1074,10 +1054,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			// 连续调用 3 次
 			for i := 0; i < 3; i++ {
 				result, err := session.CallTool(ctx, &mcp.CallToolParams{
-					Name: "echo",
-					Arguments: map[string]any{
-						"message": fmt.Sprintf("HTTP call #%d", i+1),
-					},
+					Name:      "echo",
+					Arguments: echoToolArguments(fmt.Sprintf("HTTP call #%d", i+1)),
 				})
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
