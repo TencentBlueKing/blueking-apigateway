@@ -2163,6 +2163,7 @@
   "查看 Skill 生成指引": "View the Skill creation guide",
   "解析失败": "Parsing failed",
   "当前包解析失败，请修改后重新上传": "The current package could not be parsed. Fix it and upload again",
+  "文件校验失败": "File validation failed",
   "不支持该压缩格式，请使用 zip": "The archive format is not supported. Use a zip file",
   "分包压缩不全，请上传全部 part": "The split archive is incomplete. Upload all parts",
   "文件可能损坏": "The file may be corrupt",
