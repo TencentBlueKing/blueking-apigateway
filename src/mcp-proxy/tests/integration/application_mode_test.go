@@ -175,7 +175,7 @@ var _ = Describe("Application Mode Routes", func() {
 	})
 
 	Describe("Streamable HTTP Application Mode", func() {
-		It("should initialize via Streamable HTTP application route", func() {
+		It("should negotiate the configured protocol via Streamable HTTP application route", func() {
 			session, err := connectStreamableHTTPApplication(
 				ctx,
 				client.BaseURL,
@@ -185,8 +185,7 @@ var _ = Describe("Application Mode Routes", func() {
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
-			err = session.Ping(ctx, nil)
-			Expect(err).NotTo(HaveOccurred())
+			verifyStreamableHTTPConnection(ctx, session)
 		})
 
 		It("should list tools via Streamable HTTP application route", func() {
@@ -199,6 +198,7 @@ var _ = Describe("Application Mode Routes", func() {
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
+			expectHTTPProtocolVersion(session)
 			result, err := session.ListTools(ctx, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
@@ -222,6 +222,7 @@ var _ = Describe("Application Mode Routes", func() {
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
+			expectHTTPProtocolVersion(session)
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
 				Name: "echo",
 				Arguments: map[string]any{
@@ -230,6 +231,7 @@ var _ = Describe("Application Mode Routes", func() {
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
+			Expect(result.IsError).To(BeFalse())
 			Expect(result.Content).NotTo(BeEmpty())
 		})
 

@@ -38,7 +38,7 @@ var _ = Describe("MCP request body limits", func() {
 	DescribeTable("applies the 40 MiB limit to both protocols and route variants",
 		func(protocol, path string) {
 			gin.SetMode(gin.TestMode)
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
 				Name: "test-server", ProtocolType: protocol,
 			}})).To(Succeed())

@@ -287,6 +287,8 @@ type McpServer struct {
 	InnerJwtExpireTime          time.Duration
 	EncryptKey                  string
 	CryptoNonce                 string
+	// EnableProtocol20260728 enables MCP protocol 2026-07-28 for Streamable HTTP.
+	EnableProtocol20260728 bool
 	// MaxConcurrentPrefetch limits the number of concurrent goroutines when prefetching server configs.
 	// Defaults to 20 if not set.
 	MaxConcurrentPrefetch int

@@ -33,6 +33,8 @@ metric:
   namePrefix: "bk_apigateway_"
 
 mcpServer:
+  # Set enableProtocol20260728 to true and run the suite with
+  # MCP_PROXY_EXPECT_PROTOCOL_20260728=true to test the newer HTTP protocol.
   innerJwtExpireTime: 5m
   bkApiUrlTmpl: ""
   interval: 60

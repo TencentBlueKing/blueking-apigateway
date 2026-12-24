@@ -1,6 +1,30 @@
 # MCP Proxy 升级 Go SDK v1.9.1（第一阶段）
 
-[PR #3894](https://github.com/TencentBlueKing/blueking-apigateway/pull/3894) 将服务端的 `github.com/modelcontextprotocol/go-sdk` 从 v1.4.1 升至 v1.9.1。第一阶段保留现有 Server、访问地址、鉴权方式和四个协议版本，暂不开放 `2026-07-28`。调用方无需同步升级 SDK。
+[PR #3894](https://github.com/TencentBlueKing/blueking-apigateway/pull/3894) 将服务端的 `github.com/modelcontextprotocol/go-sdk` 从 v1.4.1 升至 v1.9.1。保留现有 Server、访问地址和鉴权方式。默认仍支持原有四版协议，运维可为 Streamable HTTP 额外开启 `2026-07-28`。
+
+## 协议开关与回滚
+
+在 [config.yaml](../config.yaml.tpl) 的现有 `mcpServer` 段配置。省略此字段与设为 `false` 等效。
+
+```yaml
+mcpServer:
+  enableProtocol20260728: false
+```
+
+| 启动配置 | 用户态和应用态 Streamable HTTP | 旧式 SSE |
+| --- | --- | --- |
+| 缺省或 `false` | 保留四版。2026 版发现请求返回 HTTP 400、JSON-RPC `-32022` | 保留四版 |
+| `true` | 支持原四版和 `2026-07-28`。有效的新版 `server/discover` 返回五版列表 | 保留四版 |
+
+配置作用于该进程托管的全部 Server，包括后续加载的 Server。修改后需重启进程，定时同步和重新发布网关资源不会重读配置。核对启动日志中的两种传输协议列表。开关只增加基础协议支持，不注册 Skills 扩展。
+
+**切换时按实例池稳定分流。** 同一镜像的不同配置也会产生兼容问题。客户端在五版实例发现能力后，若携带新版本向四版实例发送 `tools/list` 或 `tools/call`，会收到 HTTP 400。回滚时先停止向五版池引入新客户端，安排已使用新版的客户端切回旧协议并重新连接，确认不再发送新版请求后再撤下五版池。关闭开关不会强制客户端降级。不要自动重放可能已执行的写操作。
+
+启用前核对以下行为。
+
+- 走旧 `initialize` 的客户端最高协商到 `2025-11-25`。新版可直接在每次请求的 `params._meta` 中声明协议，无需先发现。验证网关透传 `Mcp-Protocol-Version`、`Mcp-Method` 和适用的 `Mcp-Name`、`Mcp-Param-*`。
+- 新版移除了协议级 `ping`。官方 Go SDK v1.9.1 显式调用 `Ping()` 时在客户端返回 `-32601`。确认业务健康检查不会据此断开连接。工具名为 `ping` 的 `tools/call` 仍然可用。
+- 观察 `server/discover`、`tools/list`、`tools/call` 和客户端错误。现有会话指标按成功的 `initialize` 计数，不能用它衡量新版流量。进入 MCP 日志链路前被 SDK 拒绝的请求还需查看 HTTP 访问日志。
 
 ## 调用方需要检查什么
 
@@ -20,9 +44,9 @@
 
 ### 自动协商失败时
 
-双方可协商的协议仍为 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`。只支持 `2026-07-28` 的客户端暂时无法接入。
+开关关闭时，双方可协商的协议为 `2024-11-05`、`2025-03-26`、`2025-06-18`、`2025-11-25`。此时只支持 `2026-07-28` 的客户端无法接入。
 
-**重点检查第三方 Go 库 `github.com/mark3labs/mcp-go`。** 实测 v1.3.0 至 v1.10.0 的 8 个版本使用 `LATEST` 或留空时，会在 `server/discover` 后停止，尚未发出 `initialize`。请在调用 `Initialize` 前将初始化请求的 `Params.ProtocolVersion` 设为 `"2025-11-25"`，再验证首次工具调用。该建议仅针对上述版本。更早的 v0.43.2 使用 `2025-06-18` 可正常工作，强制改为 `2025-11-25` 反而失败。
+**重点检查第三方 Go 库 `github.com/mark3labs/mcp-go`。** 实测 v1.3.0 至 v1.10.0 的 8 个版本在服务端仅支持四版、客户端使用 `LATEST` 或留空时，会在 `server/discover` 后停止，尚未发出 `initialize`。请在调用 `Initialize` 前将初始化请求的 `Params.ProtocolVersion` 设为 `"2025-11-25"`，再验证首次工具调用。该建议仅针对上述版本。更早的 v0.43.2 使用 `2025-06-18` 可正常工作，强制改为 `2025-11-25` 反而失败。
 
 其他客户端如遇 `-32022`，请检查是否继续使用双方支持的版本发起 `initialize`。完成握手后，按原有调用顺序验证 `tools/list` 或直接 `tools/call`，确认收到预期结果。排查时提供客户端及版本、传输方式、失败步骤和请求 ID，避免附带令牌或业务参数。
 
@@ -36,9 +60,9 @@ Proxy 读取后端 API 响应的上限仍为 **100 MiB**。官方 Go 客户端 v
 
 ### 协议和传输
 
-[创建 Server 和 Handler](../pkg/infra/proxy/proxy.go) 时显式设置 `SupportedProtocolVersions`。固定四版可将依赖升级与新版发现流程、Ping 和监控改造分开，也避免后续升级自动启用新协议。SDK 根据自身的版本顺序协商，配置列表的排列顺序不能指定回退值。
+[创建 Server 和 Handler](../pkg/infra/proxy/proxy.go) 时显式设置 `SupportedProtocolVersions`。默认固定四版可将依赖升级与新版发现流程、Ping 和监控改造分开，也避免后续升级自动启用新协议。SDK 根据自身的版本顺序协商，配置列表的排列顺序不能指定回退值。
 
-| 交互 | 升级前 | 第一阶段 |
+| 交互 | 升级前 | 第一阶段默认配置 |
 | --- | --- | --- |
 | `initialize` 请求非标准版本，例如 `2024-03-26` | 协商到 `2025-06-18` | 协商到 `2025-11-25` |
 | Streamable HTTP 探测 2026 版 `server/discover` | 普通 HTTP 400 | HTTP 400，含 JSON-RPC 错误 `-32022` 和支持的版本列表 |
@@ -49,7 +73,7 @@ Proxy 读取后端 API 响应的上限仍为 **100 MiB**。官方 Go 客户端 v
 
 - **请求体。** 已观察到超过 4 MiB 的有效请求，直接采用新版 SDK 的 4 MiB 默认值会使它们失败。此次将项目上限从 50 MiB 收紧至 40 MiB。Proxy 先检查已知的 `Content-Length`，再用 `http.MaxBytesReader` 限制实际读取量。两个 SSE Handler 和 Streamable HTTP Handler 的 `MaxRequestBodyBytes` 共用同一常量。
 - **媒体类型与跨站请求。** 保留新版校验，不给 SSE POST 补写或覆盖媒体类型。沿用新版跨站默认行为，未额外设置 `CrossOriginProtection`。本地有权身份发送带异源 `Origin` 的合法 Streamable HTTP POST 从 403 变为 200，SSE 仍为 202。保留网关 JWT、[应用与 Server 权限检查](../pkg/middleware/mcp_permission.go)及 SDK 本机访问保护。浏览器预检和外层网关策略需单独验证。
-- **会话与日志。** 保留 `Stateless: true`，不生成虚拟会话或引入跨请求状态。HTTP 无状态模式没有 SDK 会话 ID，SSE 的 `sessionid` 仅用于传输路由，SDK 会话 ID 也为空。因此[协议日志](../pkg/mcp/middleware.go)和工具日志保留空的 `session_id`，增加 `protocol_type`（`sse` 或 `streamable_http`）。用 [请求 ID](request_id_propagation.md) 或 `trace_id` 追踪单次请求，不能据此推断完整会话。
+- **会话与日志。** 保留 `Stateless: true`，不生成虚拟会话或引入跨请求状态。HTTP 无状态模式没有 SDK 会话 ID，SSE 的 `sessionid` 仅用于传输路由，SDK 会话 ID 也为空。因此[协议日志](../pkg/mcp/middleware.go)和工具日志保留空的 `session_id`，记录传输类型 `protocol_type`（`sse` 或 `streamable_http`）及 `protocol_version`。初始化优先记录协商结果，无法确认版本时留空。用 [请求 ID](request_id_propagation.md) 或 `trace_id` 追踪单次请求，不能据此推断完整会话。
 
 ### 工具、描述和列表缓存
 
@@ -73,7 +97,15 @@ Proxy 读取后端 API 响应的上限仍为 **100 MiB**。官方 Go 客户端 v
 
 ## 验证结果和适用范围
 
-### 最终 40 MiB 配置
+### 协议开关验证
+
+本地使用同一份 v1.9.1 服务端二进制、独立 MySQL 和模拟后端验证。开关关闭和开启时，分别用官方 Go v1.4.1 和 v1.9.1 测试客户端跑集成套件，四组均为 89/89 通过。旧客户端在两种配置下仍使用旧协议。新版客户端的 HTTP 自动协商结果分别为 `2025-11-25` 和 `2026-07-28`，SSE 继续使用原协议。
+
+另外在用户态和应用态入口直接发送带新版元数据的 `tools/call`，不预先发送 `server/discover`。关闭时收到 `-32022`，开启后收到正常结果，工具调用日志记录 `protocol_version=2026-07-28`。以上测试未经过生产网关。
+
+复测时，默认配置直接运行 `make integration`。验证开启状态时，在[集成测试配置](../tests/integration/config.yaml)的 `mcpServer` 段加上 `enableProtocol20260728: true`，并运行 `MCP_PROXY_EXPECT_PROTOCOL_20260728=true make integration`。该环境变量只设置客户端断言，服务端仍从配置文件读取开关。验证结束后还原测试配置。
+
+### 40 MiB 默认配置的历史验证
 
 在提交 `6988b0207` 上完成以下本地验证。服务端使用 v1.9.1，集成测试另用两代客户端验证。
 
@@ -124,6 +156,6 @@ Proxy 读取后端 API 响应的上限仍为 **100 MiB**。官方 Go 客户端 v
 
 ## 第二阶段需要重新评估什么
 
-- 开放 `2026-07-28` 前单独验证发现、逐请求协议元数据、Ping、权限和监控，核实描述更新与实例重建时机。
+- 扩大 `2026-07-28` 的使用范围前，验证目标客户端自动协商、逐请求元数据、健康检查和回滚。Skills 扩展还需单独验证能力声明、资源读取和权限隔离。
 - 启用共享缓存、正 TTL 或按身份过滤清单前，逐方法决定 `public` 或 `private`。覆盖跨租户、撤权、令牌更换、分页更新、失效通知和刷新失败时的旧数据复用。
 - 若正式支持参数头映射，在配置入口提供校验和明确反馈。依赖映射头的路由不能静默降级，映射头不能代替身份校验。

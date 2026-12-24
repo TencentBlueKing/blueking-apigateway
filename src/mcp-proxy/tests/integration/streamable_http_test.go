@@ -20,14 +20,58 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
+
+const (
+	legacyHTTPProtocolVersion = "2025-11-25"
+	modernHTTPProtocolVersion = "2026-07-28"
+)
+
+func expectModernHTTPProtocol() bool {
+	GinkgoHelper()
+	switch getEnv("MCP_PROXY_EXPECT_PROTOCOL_20260728", "false") {
+	case "true":
+		return true
+	case "false":
+		return false
+	default:
+		Fail("MCP_PROXY_EXPECT_PROTOCOL_20260728 must be true or false")
+		return false
+	}
+}
+
+func expectHTTPProtocolVersion(session *mcp.ClientSession) {
+	GinkgoHelper()
+	version := legacyHTTPProtocolVersion
+	if expectModernHTTPProtocol() {
+		version = modernHTTPProtocolVersion
+	}
+	Expect(session.InitializeResult()).NotTo(BeNil())
+	Expect(session.InitializeResult().ProtocolVersion).To(Equal(version))
+	Expect(session.ID()).To(BeEmpty(), "Streamable HTTP must remain stateless")
+}
+
+func verifyStreamableHTTPConnection(ctx context.Context, session *mcp.ClientSession) {
+	GinkgoHelper()
+	expectHTTPProtocolVersion(session)
+	err := session.Ping(ctx, nil)
+	if expectModernHTTPProtocol() {
+		rpcErr, ok := errors.AsType[*jsonrpc.Error](err)
+		Expect(ok).To(BeTrue(), "expected a JSON-RPC method-not-found error, got %v", err)
+		Expect(rpcErr.Code).To(Equal(int64(jsonrpc.CodeMethodNotFound)))
+	} else {
+		Expect(err).NotTo(HaveOccurred())
+	}
+}
 
 var _ = Describe("Streamable HTTP Protocol", func() {
 	var (
@@ -53,8 +97,8 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 		cancel()
 	})
 
-	Describe("Initialize", func() {
-		It("should initialize successfully using MCP SDK", func() {
+	Describe("Protocol negotiation", func() {
+		It("should negotiate the configured protocol using the MCP SDK", func() {
 			// 使用官方 MCP SDK 的 StreamableClientTransport
 			mcpURL := fmt.Sprintf("%s/%s/mcp", client.BaseURL, "test-http-server")
 
@@ -78,16 +122,12 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 				Version: "1.0.0",
 			}, nil)
 
-			// 连接到服务器（Connect 会自动发送 initialize 请求）
 			session, err := mcpClient.Connect(ctx, transport, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(session).NotTo(BeNil())
 			defer session.Close()
 
-			// 验证连接成
-			// 功
-			err = session.Ping(ctx, nil)
-			Expect(err).NotTo(HaveOccurred())
+			verifyStreamableHTTPConnection(ctx, session)
 		})
 	})
 
@@ -118,10 +158,11 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			defer session.Close()
 
 			// 列出工具
+			expectHTTPProtocolVersion(session)
 			result, err := session.ListTools(ctx, nil)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
-			Expect(result.Tools).NotTo(BeNil())
+			Expect(result.Tools).To(HaveLen(2))
 		})
 	})
 
@@ -152,6 +193,7 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			defer session.Close()
 
 			// 调用工具
+			expectHTTPProtocolVersion(session)
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
 				Name: "echo",
 				Arguments: map[string]any{
@@ -160,6 +202,7 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
+			Expect(result.IsError).To(BeFalse())
 			Expect(result.Content).NotTo(BeEmpty())
 		})
 
@@ -351,9 +394,7 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
-			// 验证连接成功
-			err = session.Ping(ctx, nil)
-			Expect(err).NotTo(HaveOccurred())
+			verifyStreamableHTTPConnection(ctx, session)
 
 			// 调用工具，验证带 X-Request-ID 的请求正常工作
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
@@ -633,9 +674,7 @@ var _ = Describe("Streamable HTTP Protocol", func() {
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
 
-			// Verify the session works — clientInfo should have been sent during initialize
-			err = session.Ping(ctx, nil)
-			Expect(err).NotTo(HaveOccurred())
+			verifyStreamableHTTPConnection(ctx, session)
 
 			// List tools to verify normal operations work with clientInfo set
 			listResult, err := session.ListTools(ctx, nil)

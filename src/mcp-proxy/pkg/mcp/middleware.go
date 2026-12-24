@@ -198,17 +198,25 @@ func logMCPRequest(
 	}
 
 	// Get session ID and client_id from session's InitializeParams
-	var sessionID string
+	protocolType := util.GetMCPProtocolTypeFromContext(ctx)
+	var sessionID, protocolVersion string
 	if req != nil {
 		if ss, ok := req.GetSession().(*mcp.ServerSession); ok && ss != nil {
 			// Stateless Streamable HTTP has no session ID. SSE's transport sessionid
 			// is independent of the SDK session ID and is not exposed by ss.ID().
 			sessionID = ss.ID()
+			initParams := ss.InitializeParams()
+			protocolVersion = util.MCPProtocolVersion(initParams, protocolType)
 			// Enrich client_id with clientInfo from initialize handshake
-			if initParams := ss.InitializeParams(); initParams != nil && initParams.ClientInfo != nil {
+			if initParams != nil && initParams.ClientInfo != nil {
 				clientID = initParams.ClientInfo.Name
 			}
 		}
+	}
+
+	if initResult, ok := result.(*mcp.InitializeResult); ok && initResult != nil {
+		// Log the negotiated version, which can differ from the offered version.
+		protocolVersion = initResult.ProtocolVersion
 	}
 
 	// Extract tool_name for tools/call
@@ -244,7 +252,8 @@ func logMCPRequest(
 		// MCP 请求信息
 		zap.String("mcp_server_name", serverName),
 		zap.Int("mcp_server_id", mcpServerID),
-		zap.String("protocol_type", util.GetMCPProtocolTypeFromContext(ctx)),
+		zap.String("protocol_type", protocolType),
+		zap.String("protocol_version", protocolVersion),
 		zap.String("mcp_method", method),
 		// HTTP 请求信息：MCP 协议层不需要展示 HTTP path/method，置空保持字段一致
 		zap.String("method", ""),
