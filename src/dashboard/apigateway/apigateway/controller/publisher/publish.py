@@ -43,7 +43,7 @@ from .hooks import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
+    from collections.abc import Callable, Iterable
 
     from apigateway.common.tenant.user_credentials import UserCredentials
 
@@ -146,12 +146,20 @@ def _trigger_rolling_update(
     return not has_failure
 
 
+def _abort_pending_revokes(release_histories) -> None:
+    # 多数据面必须预建全部发布记录以保护 OAuth2 权限。中止时不能让未下发的记录一直处于待发布状态。
+    for _, history in release_histories:
+        PublishEventReporter.report_config_validate_failure(history, "批量下架已中止，未下发该数据面")
+
+
 def _trigger_revoke_disable(
     source: PublishSourceEnum,
     author: str,
     release_list: Iterable[Release],
     is_sync: Optional[bool] = False,
     user_credentials: Optional[UserCredentials] = None,
+    *,
+    before_revoke: Callable[[ReleaseHistory], None] | None = None,
 ):
     """触发停用/下架发布，支持多数据面"""
     has_failure = False
@@ -164,6 +172,8 @@ def _trigger_revoke_disable(
                 "Gateway (id=%s) has no active data planes, cannot trigger revoke disable",
                 release.gateway_id,
             )
+            if before_revoke is not None:
+                return False
             has_failure = True
             continue
 
@@ -174,13 +184,15 @@ def _trigger_revoke_disable(
             )
             for data_plane in data_planes
         ]
-        is_programmable_offline_called = False
-        for data_plane, release_history in release_histories:
-            # make sure programmable gateway offline is called only once
-            if not is_programmable_offline_called:
-                # 如果是编程网关需要特殊处理
-                _pre_publish_programmable_gateway_offline(source, author, release, release_history, user_credentials)
-                is_programmable_offline_called = True
+        # 编程网关每个环境只下线一次。
+        _pre_publish_programmable_gateway_offline(source, author, release, release_histories[0][1], user_credentials)
+        for index, (data_plane, release_history) in enumerate(release_histories):
+            if before_revoke is not None:
+                try:
+                    before_revoke(release_history)
+                except Exception:
+                    _abort_pending_revokes(release_histories[index:])
+                    raise
 
             # 发布 check
             ok, msg = _pre_publish_check_is_gateway_ready_for_releasing(release, source)
@@ -188,6 +200,9 @@ def _trigger_revoke_disable(
             if not ok:
                 logger.warning(msg)
                 PublishEventReporter.report_config_validate_failure(release_history, msg)
+                if before_revoke is not None:
+                    _abort_pending_revokes(release_histories[index + 1 :])
+                    return False
                 has_failure = True
                 continue
 
@@ -200,6 +215,9 @@ def _trigger_revoke_disable(
                     release_id=release.id, publish_id=release_history.id, data_plane_id=data_plane.id
                 )
                 if not is_success:
+                    if before_revoke is not None:
+                        _abort_pending_revokes(release_histories[index + 1 :])
+                        return False
                     has_failure = True
                 continue
             delay_on_commit(
@@ -255,6 +273,8 @@ def trigger_gateway_publish(
     stage_id: Optional[int] = None,
     is_sync: Optional[bool] = False,
     user_credentials: Optional[UserCredentials] = None,
+    *,
+    before_revoke: Callable[[ReleaseHistory], None] | None = None,
 ):
     """触发网关发布
     source: 发布来源
@@ -263,7 +283,10 @@ def trigger_gateway_publish(
     stage_id: 环境 id
     is_sync: 同步异步
     user_credentials: 用户凭证
-    target_data_plane_ids: 指定发布的数据面 ID 列表，不传则按默认规则发布到全部绑定数据面
+    before_revoke: 批量同步下架时，在每个数据面下发前接收发布记录，用于限速。
+        传入回调后，无活跃数据面、校验失败或同步下发失败时立即返回 False。
+        回调抛出异常时中止并重新抛出。中止时将当前环境已预建但尚未下发的记录标记为失败。
+        未传回调时，单次失败后继续处理其余数据面和环境，最后汇总结果。
 
     effect for all data_planes bound to the gateway
     """
@@ -296,6 +319,7 @@ def trigger_gateway_publish(
             release_list,
             is_sync=is_sync,
             user_credentials=user_credentials,
+            before_revoke=before_revoke,
         )
 
     # revoke delete release
