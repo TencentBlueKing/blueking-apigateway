@@ -58,7 +58,7 @@ import (
 )
 
 const (
-	maxRequestBodySize             = 50 << 20
+	maxRequestBodySize             = 40 << 20
 	maxResponseBodySize            = 100 << 20
 	maxResponseBodyPreallocateSize = 10 << 20
 )

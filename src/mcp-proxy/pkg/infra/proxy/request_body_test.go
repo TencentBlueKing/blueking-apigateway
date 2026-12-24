@@ -35,7 +35,7 @@ import (
 )
 
 var _ = Describe("MCP request body limits", func() {
-	DescribeTable("applies the 50 MiB limit to both protocols and route variants",
+	DescribeTable("applies the 40 MiB limit to both protocols and route variants",
 		func(protocol, path string) {
 			gin.SetMode(gin.TestMode)
 			proxy := NewMCPProxy("", "")
@@ -86,16 +86,17 @@ var _ = Describe("MCP request body limits", func() {
 				return w.Code, reader.remaining
 			}
 
-			for _, length := range []int64{50 << 20, -1} {
-				status, remaining := post(50<<20, length)
+			const limit int64 = 40 << 20
+			for _, length := range []int64{limit, -1} {
+				status, remaining := post(limit, length)
 				Expect(status).To(Equal(acceptedStatus))
 				Expect(remaining).To(BeZero())
 			}
-			status, remaining := post((50<<20)+4096, (50<<20)+4096)
+			status, remaining := post(limit+1, limit+1)
 			Expect(status).To(Equal(http.StatusRequestEntityTooLarge))
-			Expect(remaining).To(Equal(int64((50 << 20) + 4096 - len(ping))))
+			Expect(remaining).To(Equal(limit + 1 - int64(len(ping))))
 			for _, length := range []int64{-1, 1} {
-				status, remaining = post((50<<20)+4096, length)
+				status, remaining = post(limit+4096, length)
 				Expect(status).To(Equal(http.StatusRequestEntityTooLarge))
 				Expect(remaining).To(Equal(int64(4095)))
 			}
