@@ -48,9 +48,9 @@
       </template>
       <div
         v-else
-        class="binding-info p-10px"
+        class="binding-info"
       >
-        <div class="pb-12px pl-12px">
+        <div class="pb-12px">
           <BkAlert closable>
             {{ t('插件按优先级从高到低排序，多个插件优先级高的先执行。') }}
           </BkAlert>
@@ -1230,11 +1230,7 @@ init();
 }
 
 .binding-info {
-  min-height: 480px;
-
   .add-plugin-btn {
-    margin-left: 12px;
-
     .icon-ag-plus {
       font-weight: 700;
     }
@@ -1250,7 +1246,7 @@ init();
 :deep(.bk-collapse-icon-left) {
   .bk-collapse-icon {
     top: 15px;
-    left: 16px;
+    left: 0;
   }
 
   .bk-collapse-item {
@@ -1265,12 +1261,19 @@ init();
 }
 
 :deep(.bk-collapse-header) {
+  padding-inline: 0;
+
   .bk-collapse-title {
+    margin-left: 20px;
     font-weight: 700;
   }
 }
 
 :deep(.bk-collapse-header):hover {
   background-color: var(--ag-bg-surface) !important;
+}
+
+:deep(.bk-collapse-content) {
+  padding: 4px 0 8px 20px;
 }
 </style>
