@@ -278,6 +278,7 @@ import ApplyPermissionDialog from '@/components/apply-permission-dialog/Index.vu
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { buildResourceUrl } from '../utils/compose-doc';
 import { getGatewayDisplayName } from '@/utils/gateway-name';
 
@@ -319,6 +320,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const envStore = useEnv();
+const featureFlagStore = useFeatureFlag();
 
 const curTab = ref<DocTab>('gateway');
 const board = ref('default');
@@ -998,9 +1000,27 @@ const handleGoBack = () => {
 };
 
 watch(
-  routeContext,
-  (next) => {
-    if (!next.isDetailRoute || !next.targetName) {
+  [routeContext, () => featureFlagStore.isEnableEsbApiDoc],
+  ([next, isEnableEsbApiDoc]) => {
+    if (!next.isDetailRoute) {
+      invalidateAllRequests();
+      isLoading.value = false;
+      return;
+    }
+
+    // 未启用组件 API 文档时拦截组件详情访问，避免发 ESB 请求或把组件系统名当作网关名查询；
+    // 详情页的 stage/apiName 等查询参数对网关列表页无意义，重定向时主动丢弃
+    if (next.tab === 'component' && !isEnableEsbApiDoc) {
+      invalidateAllRequests();
+      isLoading.value = false;
+      void router.replace({
+        name: 'ApiDocs',
+        params: { curTab: 'gateway' },
+      });
+      return;
+    }
+
+    if (!next.targetName) {
       invalidateAllRequests();
       isLoading.value = false;
       return;
