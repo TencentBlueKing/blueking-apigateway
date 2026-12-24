@@ -60,9 +60,53 @@
       </div>
       <div class="section-main">
         <Collapse title="Header">
+          <template #header>
+            <div class="jwt-block-header">
+              <span class="jwt-block-title">Header</span>
+              <span
+                class="copy-action"
+                @click.stop
+              >
+                <BkButton
+                  theme="primary"
+                  text
+                  class="copy-btn"
+                  @click="() => handleCopy(decodedHeader)"
+                >
+                  <AgIcon
+                    class="icon"
+                    name="copy"
+                  />
+                  <span>{{ t('复制') }}</span>
+                </BkButton>
+              </span>
+            </div>
+          </template>
           <pre v-bk-xss-html="highlightJson(decodedHeader)" />
         </Collapse>
         <Collapse title="Payload">
+          <template #header>
+            <div class="jwt-block-header">
+              <span class="jwt-block-title">Payload</span>
+              <span
+                class="copy-action"
+                @click.stop
+              >
+                <BkButton
+                  theme="primary"
+                  text
+                  class="copy-btn"
+                  @click="() => handleCopy(decodedPayload)"
+                >
+                  <AgIcon
+                    class="icon"
+                    name="copy"
+                  />
+                  <span>{{ t('复制') }}</span>
+                </BkButton>
+              </span>
+            </div>
+          </template>
           <pre v-bk-xss-html="highlightJson(decodedPayload)" />
         </Collapse>
         <div
@@ -83,6 +127,8 @@ import {
   type JwtPayload,
   jwtDecode,
 } from 'jwt-decode';
+import AgIcon from '@/components/base/ag-icon/Index.vue';
+import { copy as copyToClipboard } from '@/utils/copy';
 import { highlightCode } from '@/utils/highlight';
 import Collapse from '@/views/platform-tools/components/Collapse.vue';
 
@@ -120,7 +166,13 @@ const handleClear = () => {
   decodedPayload.value = {};
 };
 
-const highlightJson = (value: unknown) => highlightCode(JSON.stringify(value, null, 4), 'json');
+const stringifyJson = (value: unknown) => JSON.stringify(value, null, 4);
+
+const highlightJson = (value: unknown) => highlightCode(stringifyJson(value), 'json');
+
+const handleCopy = (value: unknown) => {
+  copyToClipboard(stringifyJson(value));
+};
 
 </script>
 
@@ -190,6 +242,43 @@ const highlightJson = (value: unknown) => highlightCode(JSON.stringify(value, nu
     .section-main {
       max-height: calc(100% - 61px);
       overflow-y: auto;
+    }
+
+    .jwt-block-header {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 32px;
+      padding-right: 12px;
+      line-height: 32px;
+
+      .jwt-block-title {
+        margin-left: 5px;
+        font-size: var(--ag-font-size-base);
+        font-weight: 700;
+        line-height: 32px;
+        color: var(--ag-text-primary);
+      }
+
+      .copy-action {
+        display: inline-flex;
+        align-items: center;
+        height: 32px;
+        line-height: 1;
+      }
+
+      .copy-btn {
+        display: inline-flex;
+        align-items: center;
+        font-size: var(--ag-font-size-xs);
+        line-height: 1;
+
+        span {
+          margin-left: 2px;
+        }
+      }
     }
 
     .decode-error-message {

@@ -536,6 +536,8 @@
   "说明将会展示在 API 文档中，帮助用户理解弃用影响以及如何迁移": "The description will be displayed in the API documentation to help users understand the impact of deprecation and how to migrate",
   "标记为弃用": "Mark as Deprecated",
   "取消弃用标记": "Cancel Deprecation Mark",
+  "编辑说明": "Edit Description",
+  "编辑弃用说明": "Edit Deprecation Description",
   "确认取消弃用标记？": "Confirm to cancel deprecation mark?",
   "去除后，API 文档中的“deprecated”标记将被移除": "After removing the deprecation mark, the \"deprecated\" mark in the API documentation will be removed",
   "资源被标记为弃用后，将在 API 文档中标记为“deprecated”，不推荐用户调用": "After the resource is marked as deprecated, it will be marked as \"deprecated\" in the API documentation, and users are discouraged from calling it",

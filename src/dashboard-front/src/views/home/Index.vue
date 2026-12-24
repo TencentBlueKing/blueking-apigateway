@@ -214,41 +214,43 @@
                   </span>
                   {{ getGatewayDisplayName(item)[0].toUpperCase() }}
                 </div>
-                <div
-                  :ref="(el) => setNameRef(el, item.id)"
-                  v-bk-tooltips="{
-                    content: getGatewayFullName(item),
-                    placement: 'top',
-                    disabled: !overflowMap[item.id]
-                  }"
-                  class="gateway-name"
-                  @click.stop="() => handleGoPage('StageManagement', item)"
-                >
-                  <span class="truncate display-name">
-                    {{ getGatewayDisplayName(item) }}
-                  </span>
-                  <span
-                    v-if="hasDistinctDisplayName(item)"
-                    class="truncate gateway-id"
+                <div class="flex flex-1 flex-nowrap items-start min-w-0">
+                  <div
+                    :ref="(el) => setNameRef(el, item.id)"
+                    v-bk-tooltips="{
+                      content: getGatewayFullName(item),
+                      placement: 'top',
+                      disabled: !overflowMap[item.id]
+                    }"
+                    class="gateway-name"
+                    @click.stop="() => handleGoPage('StageManagement', item)"
                   >
-                    {{ item.name }}
-                  </span>
+                    <span class="truncate display-name">
+                      {{ getGatewayDisplayName(item) }}
+                    </span>
+                    <span
+                      v-if="hasDistinctDisplayName(item)"
+                      class="truncate gateway-id"
+                    >
+                      {{ item.name }}
+                    </span>
+                  </div>
+                  <BkTag
+                    v-if="item.is_official"
+                    theme="info"
+                  >
+                    {{ t('官方') }}
+                  </BkTag>
+                  <BkTag v-if="item.status === 0">
+                    {{ t('已停用') }}
+                  </BkTag>
+                  <BkTag
+                    v-if="item.is_deprecated"
+                    theme="danger"
+                  >
+                    deprecated
+                  </BkTag>
                 </div>
-                <BkTag
-                  v-if="item.is_official"
-                  theme="info"
-                >
-                  {{ t('官方') }}
-                </BkTag>
-                <BkTag v-if="item.status === 0">
-                  {{ t('已停用') }}
-                </BkTag>
-                <BkTag
-                  v-if="item.is_deprecated"
-                  theme="danger"
-                >
-                  deprecated
-                </BkTag>
               </div>
               <template v-if="featureFlagStore.isTenantMode">
                 <div class="flex-1">

@@ -492,11 +492,6 @@
         </div>
 
         <div class="action-btns">
-          <Share
-            v-show="curResource?.is_public"
-            class="action-share"
-            @click="() => openTab(curResource?.name)"
-          />
           <CloseLine
             class="action-close"
             @click="isShowDoc = false"
@@ -518,7 +513,6 @@
 </template>
 
 <script lang="ts" setup>
-import { openExternalLink } from '@/utils/safe-open';
 import { escapeRegExp } from 'lodash-es';
 import {
   AngleUpFill,
@@ -526,7 +520,6 @@ import {
   EditLine,
   InfoLine,
   RightShape,
-  Share,
 } from 'bkui-vue/lib/icon';
 import { Message } from 'bkui-vue';
 import Top from '@/views/online-debugging/components/Top.vue';
@@ -537,7 +530,6 @@ import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import { kvRowsToObject, objectToKvRows } from '@/views/online-debugging/utils';
 import { useEnv } from '@/stores/useEnv';
-import { useGateway } from '@/stores/useGateway';
 import { getResourceDebugKey, useOnlineDebugging } from './use-online-debugging';
 import { getReleasedResourceSchema, getReleasedStageResources } from '@/services/source/gateway/release';
 import { createApiTest } from '@/services/source/gateway/api-test';
@@ -583,7 +575,6 @@ interface IProps { gatewayId?: number }
 const { gatewayId = 0 } = defineProps<IProps>();
 
 const { t } = useI18n();
-const gatewayStore = useGateway();
 const resourceDebuggingStore = useOnlineDebugging();
 const router = useRouter();
 const route = useRoute();
@@ -1268,21 +1259,6 @@ const viewDoc = (e: Event) => {
   isShowDoc.value = true;
 };
 
-const openTab = (name?: string) => {
-  if (!name) {
-    return;
-  }
-  const routeData = router.resolve({
-    name: 'ApiDocDetail',
-    params: {
-      curTab: 'gateway',
-      targetName: gatewayStore.currentGateway?.name,
-      componentName: name,
-    },
-  });
-  openExternalLink(routeData.href, '_blank');
-};
-
 const handleRetry = (row: IRequestRecordRow) => {
   const groups = row.gateway_id === apigwId.value ? Object.values(originResourceGroup.value) : [];
   const resource = groups.flatMap(group => group.resources).find(item => item.name === row.resource_name);
@@ -1723,9 +1699,8 @@ watch([selectedResource, response], ([, result]) => {
     align-items: center;
     transform: translateY(-50%);
 
-    .action-share,
     .action-close {
-      width: 14px;
+      width: 16px;
       margin: 0;
       font-size: var(--ag-font-size-base);
       color: var(--ag-text-muted);
@@ -1735,14 +1710,6 @@ watch([selectedResource, response], ([, result]) => {
       &:hover {
         color: var(--ag-color-primary);
       }
-    }
-
-    .action-share {
-      margin-right: 26px;
-    }
-
-    .action-close {
-      width: 16px;
     }
   }
 }
