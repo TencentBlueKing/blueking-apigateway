@@ -357,7 +357,7 @@ def test_unavailable_approver_is_counted_and_scan_continues(query_failed, fake_g
         for ticket in ("ticket-unavailable", "ticket-ok")
     ]
 
-    def query(ticket_id):
+    def query(ticket_id, tenant_id="default"):
         if ticket_id == "ticket-unavailable":
             if query_failed:
                 raise RuntimeError("ITSM unavailable")

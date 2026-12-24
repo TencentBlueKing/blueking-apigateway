@@ -27,6 +27,7 @@ from apigateway.apps.bk_itsm.constants import DEFAULT_ITSM_SYSTEM_CODE
 from apigateway.apps.bk_itsm.models import ItsmSystemConfig
 from apigateway.apps.permission.constants import FormattedGrantDimensionEnum
 from apigateway.common.error_codes import error_codes
+from apigateway.common.tenant.constants import TENANT_ID_OPERATION
 from apigateway.components.bkitsm import cancel_ticket, create_ticket
 from apigateway.utils.redis_utils import get_default_redis_client
 from apigateway.utils.string import strip_template_ref_prefix
@@ -123,6 +124,7 @@ class ItsmPermissionApplyHelper:
         apply_reason: str = "",
         approvers: Optional[List[str]] = None,
         callback_token: str = "",
+        tenant_id: str = TENANT_ID_OPERATION,
     ) -> Dict[str, Any]:
         """
         创建网关权限申请 ITSM 工单
@@ -197,9 +199,15 @@ class ItsmPermissionApplyHelper:
             system_id=self.config.itsm_system_id,
             system_token=self.config.system_token,
             options=options,
+            tenant_id=tenant_id,
         )
 
-    def cancel_permission_apply_ticket(self, ticket_id: str, operated_by: str) -> None:
+    def cancel_permission_apply_ticket(
+        self,
+        ticket_id: str,
+        operated_by: str,
+        tenant_id: str = TENANT_ID_OPERATION,
+    ) -> None:
         """取消权限申请关联的 ITSM 工单，取消期间记录取消标记供回调识别"""
         # 标记按工单共享，只有本次成功写入的请求可以调用 ITSM。
         # 请求超时或失败时不删除标记：ITSM 可能已经撤销并稍后回调，标记保留至 TTL。
@@ -211,6 +219,7 @@ class ItsmPermissionApplyHelper:
                 system_id=self.config.itsm_system_id,
                 ticket_id=ticket_id,
                 system_token=self.config.system_token,
+                tenant_id=tenant_id,
             )
             if not canceled:
                 raise error_codes.REMOTE_REQUEST_ERROR.format(f"failed to revoke ITSM ticket, ticket_id={ticket_id}")

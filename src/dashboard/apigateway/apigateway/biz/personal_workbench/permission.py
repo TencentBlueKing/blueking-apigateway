@@ -39,6 +39,7 @@ from apigateway.common.tenant.query import (
     mcp_server_related_filter_by_maintainer_tenant_id,
     mcp_server_related_filter_by_user_tenant_id,
 )
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.django import get_model_dict
 
@@ -175,7 +176,12 @@ class WorkbenchPermissionHandler:
                 raise error_codes.FAILED_PRECONDITION.format(_("仅待审批的申请可以取消。"), replace=True)
 
         if apply.itsm_ticket_id:
-            ItsmPermissionApplyHelper().cancel_permission_apply_ticket(apply.itsm_ticket_id, operated_by)
+            tenant_id = get_tenant_id_for_gateway_maintainers(apply.gateway.tenant_mode, apply.gateway.tenant_id)
+            ItsmPermissionApplyHelper().cancel_permission_apply_ticket(
+                apply.itsm_ticket_id,
+                operated_by,
+                tenant_id=tenant_id,
+            )
 
         with transaction.atomic():
             # 取消回调可能已先行将申请落库为已取消
@@ -268,7 +274,13 @@ class WorkbenchPermissionHandler:
                 raise error_codes.FAILED_PRECONDITION.format(_("仅待审批的申请可以取消。"), replace=True)
 
         if apply.itsm_ticket_id:
-            ItsmPermissionApplyHelper().cancel_permission_apply_ticket(apply.itsm_ticket_id, operated_by)
+            gateway = apply.mcp_server.gateway
+            tenant_id = get_tenant_id_for_gateway_maintainers(gateway.tenant_mode, gateway.tenant_id)
+            ItsmPermissionApplyHelper().cancel_permission_apply_ticket(
+                apply.itsm_ticket_id,
+                operated_by,
+                tenant_id=tenant_id,
+            )
 
         with transaction.atomic():
             # 取消回调可能已先行将申请落库为已取消

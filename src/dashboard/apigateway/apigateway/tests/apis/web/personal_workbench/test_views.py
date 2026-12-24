@@ -1758,9 +1758,50 @@ class TestWorkbenchMyApplyGatewayPermissionCancelApi:
         )
 
         assert resp.status_code == 204
-        mock_cancel.assert_called_once_with("t-001", FAKE_USERNAME)
+        mock_cancel.assert_called_once_with("t-001", FAKE_USERNAME, tenant_id="default")
         apply.refresh_from_db()
         assert apply.status == ApplyStatusEnum.CANCELED.value
+
+    def test_cancel_itsm_apply_uses_gateway_tenant_in_multi_tenant_mode(
+        self, request_view, fake_request, fake_gateway, settings, mocker
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = "single"
+        fake_gateway.tenant_id = "tenant-1"
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        fake_request.user.tenant_id = "tenant-1"
+
+        record = G(
+            AppPermissionRecord,
+            gateway=fake_gateway,
+            bk_app_code="app1",
+            applied_by=FAKE_USERNAME,
+            applied_time=now_datetime(),
+            status=ApplyStatusEnum.PENDING.value,
+            itsm_ticket_id="t-tenant-1",
+        )
+        G(
+            AppPermissionApply,
+            gateway=fake_gateway,
+            bk_app_code="app1",
+            applied_by=FAKE_USERNAME,
+            status=ApplyStatusEnum.PENDING.value,
+            apply_record_id=record.id,
+            itsm_ticket_id="t-tenant-1",
+        )
+        mock_cancel = mocker.patch(
+            "apigateway.biz.personal_workbench.permission.ItsmPermissionApplyHelper.cancel_permission_apply_ticket"
+        )
+
+        resp = request_view(
+            method="POST",
+            view_name="workbench.permissions.gateway.applied.cancel",
+            path_params={"record_id": record.id},
+            user=fake_request.user,
+        )
+
+        assert resp.status_code == 204
+        mock_cancel.assert_called_once_with("t-tenant-1", FAKE_USERNAME, tenant_id="tenant-1")
 
     def test_cancel_itsm_apply_handled_by_sync_cancel_callback(self, request_view, fake_gateway, mocker):
         record = G(
@@ -2170,10 +2211,44 @@ class TestWorkbenchMyApplyMCPPermissionCancelApi:
         )
 
         assert resp.status_code == 204
-        mock_cancel.assert_called_once_with("t-mcp-001", FAKE_USERNAME)
+        mock_cancel.assert_called_once_with("t-mcp-001", FAKE_USERNAME, tenant_id="default")
         apply.refresh_from_db()
         assert apply.handled_by == FAKE_USERNAME
         assert apply.handled_time is not None
+
+    def test_cancel_itsm_apply_uses_gateway_tenant_in_multi_tenant_mode(
+        self, request_view, fake_request, fake_mcp_server, settings, mocker
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        gateway = fake_mcp_server.gateway
+        gateway.tenant_mode = "single"
+        gateway.tenant_id = "tenant-1"
+        gateway.save(update_fields=["tenant_mode", "tenant_id"])
+        fake_request.user.tenant_id = "tenant-1"
+
+        apply = G(
+            MCPServerAppPermissionApply,
+            mcp_server=fake_mcp_server,
+            bk_app_code="app1",
+            applied_by=FAKE_USERNAME,
+            applied_time=now_datetime(),
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            is_deleted=False,
+            itsm_ticket_id="t-mcp-tenant-1",
+        )
+        mock_cancel = mocker.patch(
+            "apigateway.biz.personal_workbench.permission.ItsmPermissionApplyHelper.cancel_permission_apply_ticket"
+        )
+
+        resp = request_view(
+            method="POST",
+            view_name="workbench.permissions.mcp.applied.cancel",
+            path_params={"apply_id": apply.id},
+            user=fake_request.user,
+        )
+
+        assert resp.status_code == 204
+        mock_cancel.assert_called_once_with("t-mcp-tenant-1", FAKE_USERNAME, tenant_id="tenant-1")
 
 
 class TestWorkbenchMyApplyMCPPermissionDestroyApi:

@@ -468,7 +468,7 @@ def test_itsm_backfill_legacy_message_updates_approver(dimension, use_positional
 
     record.refresh_from_db()
     assert record.handled_by == "actual-approver"
-    approval_tasks.assert_called_once_with("ticket-001")
+    approval_tasks.assert_called_once_with("ticket-001", tenant_id="default")
 
 
 @pytest.mark.parametrize("enabled", [True, False])

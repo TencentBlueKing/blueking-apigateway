@@ -116,7 +116,7 @@ class TestItsmTicketStatusSyncerHandling:
         ItsmTicketStatusSyncer().sync()
 
         mock_list.assert_called_once_with(
-            system_id="bk-apigateway", ticket_ids=["ticket-001"], system_token="system-token"
+            system_id="bk-apigateway", ticket_ids=["ticket-001"], system_token="system-token", tenant_id="default"
         )
         record.refresh_from_db()
         assert record.status == ApplyStatusEnum.APPROVED.value
@@ -227,11 +227,32 @@ class TestItsmTicketStatusSyncerHandling:
         ItsmTicketStatusSyncer().sync()
 
         assert mock_list.call_args.kwargs["ticket_ids"] == ["ticket-005", "ticket-007"]
+        assert mock_list.call_args.kwargs["tenant_id"] == "default"
         since = now_datetime() - datetime.timedelta(days=ITSM_TICKET_SYNC_DAYS)
         assert ItsmTicketStatusSyncer._collect_pending_applies(since) == {
-            "ticket-005": (False, gateway_apply.apply_record_id),
-            "ticket-007": (True, mcp_server_apply.id),
+            "ticket-005": (False, gateway_apply.apply_record_id, "default"),
+            "ticket-007": (True, mcp_server_apply.id, "default"),
         }
+
+    def test_sync_groups_tickets_by_gateway_tenant(self, settings, mocker, fake_gateway, fake_stage):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = "single"
+        fake_gateway.tenant_id = "tenant-1"
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+
+        global_gateway = G(type(fake_gateway), tenant_mode="global", tenant_id="")
+        _create_gateway_apply(fake_gateway, "ticket-tenant-1")
+        _create_mcp_server_apply(fake_gateway, fake_stage, "ticket-tenant-1-mcp")
+        _create_gateway_apply(global_gateway, "ticket-global")
+        mock_list = mocker.patch(LIST_SYSTEM_TICKETS, return_value=[])
+
+        ItsmTicketStatusSyncer().sync()
+
+        calls = [(call.kwargs["tenant_id"], call.kwargs["ticket_ids"]) for call in mock_list.call_args_list]
+        assert calls == [
+            ("tenant-1", ["ticket-tenant-1", "ticket-tenant-1-mcp"]),
+            ("system", ["ticket-global"]),
+        ]
 
 
 class TestItsmTicketStatusSyncerFlow:
@@ -241,7 +262,7 @@ class TestItsmTicketStatusSyncerFlow:
 
     @staticmethod
     def _mock_pending_applies(mocker, count: int):
-        pending_applies = {f"ticket-{i}": (False, i) for i in range(count)}
+        pending_applies = {f"ticket-{i}": (False, i, "default") for i in range(count)}
         mocker.patch.object(ItsmTicketStatusSyncer, "_collect_pending_applies", return_value=pending_applies)
         return pending_applies
 

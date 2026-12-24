@@ -587,6 +587,48 @@ class TestPermissionDimensionManagerItsmIntegration:
         helper.create_permission_apply_ticket.assert_called_once()
         assert helper.create_permission_apply_ticket.call_args.kwargs["callback_token"] == "cb-token-001"
         assert helper.create_permission_apply_ticket.call_args.kwargs["apply_reason"] == "reason"
+        assert helper.create_permission_apply_ticket.call_args.kwargs["tenant_id"] == "default"
+
+    @pytest.mark.parametrize(
+        ("tenant_mode", "gateway_tenant_id", "expected_tenant_id"),
+        [
+            ("single", "tenant-1", "tenant-1"),
+            ("global", "", "system"),
+        ],
+    )
+    def test_create_apply_record_with_itsm_ticket_passes_gateway_tenant_id(
+        self,
+        settings,
+        mocker,
+        fake_gateway,
+        fake_resource,
+        tenant_mode,
+        gateway_tenant_id,
+        expected_tenant_id,
+    ):
+        settings.ENABLE_ITSM4_PERMISSION_APPLY = True
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = tenant_mode
+        fake_gateway.tenant_id = gateway_tenant_id
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+
+        helper = mocker.MagicMock()
+        helper.is_ready.return_value = True
+        helper.generate_callback_token.return_value = "cb-token-001"
+        helper.create_permission_apply_ticket.return_value = {"id": "ticket-001"}
+        mocker.patch("apigateway.biz.permission.manager.ItsmPermissionApplyHelper", return_value=helper)
+
+        GatewayPermissionDimensionManager().create_apply_record(
+            "test-app",
+            fake_gateway,
+            [fake_resource.id],
+            GrantDimensionEnum.API.value,
+            "reason",
+            180,
+            "admin",
+        )
+
+        assert helper.create_permission_apply_ticket.call_args.kwargs["tenant_id"] == expected_tenant_id
 
     def test_create_apply_record_with_itsm_ticket_includes_permission_approvers(
         self, settings, mocker, fake_gateway, fake_resource

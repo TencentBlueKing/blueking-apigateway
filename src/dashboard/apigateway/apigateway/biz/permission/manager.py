@@ -44,6 +44,7 @@ from apigateway.apps.permission.models import (
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.audit import Auditor
 from apigateway.common.error_codes import error_codes
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkpaas import get_app_maintainers
 from apigateway.core.models import Gateway, Resource
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
@@ -307,6 +308,7 @@ class PermissionDimensionManager(metaclass=ABCMeta):
             AppPermissionApply.objects.filter(apply_record_id=record.id).update(itsm_callback_token=callback_token)
 
             ticket_applicant = self._get_itsm_ticket_applicant(username=username, bk_app_code=bk_app_code)
+            tenant_id = get_tenant_id_for_gateway_maintainers(gateway.tenant_mode, gateway.tenant_id)
             resp = helper.create_permission_apply_ticket(
                 bk_app_code=bk_app_code,
                 gateway_name=gateway.name,
@@ -317,6 +319,7 @@ class PermissionDimensionManager(metaclass=ABCMeta):
                 apply_reason=record.reason,
                 approvers=approvers,
                 callback_token=callback_token,
+                tenant_id=tenant_id,
             )
 
             # 保存 ITSM 工单 ID 到申请记录
