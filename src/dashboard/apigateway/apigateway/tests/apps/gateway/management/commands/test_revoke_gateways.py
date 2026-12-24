@@ -26,6 +26,7 @@ from django.core.management import CommandError, call_command
 from apigateway.apps.audit.constants import OpObjectTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
+from apigateway.apps.gateway.management.commands.revoke_gateways import BATCH_INTERVAL, POLL_INTERVAL
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
 from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.core.constants import (
@@ -141,9 +142,10 @@ def test_preview_or_cancel_preserves_state(mocker, fake_gateway, server, dry_run
     assert server.status == MCPServerStatusEnum.ACTIVE.value
 
 
-def _load_event(publish_id, status=PublishEventStatusEnum.SUCCESS.value):
+def _load_event(
+    publish_id, status=PublishEventStatusEnum.SUCCESS.value, *, name=PublishEventNameTypeEnum.LOAD_CONFIGURATION.value
+):
     history = ReleaseHistory.objects.get(pk=publish_id)
-    name = PublishEventNameTypeEnum.LOAD_CONFIGURATION.value
     G(
         PublishEvent,
         publish=history,
@@ -176,7 +178,7 @@ def test_waits_for_every_publish_before_next_batch_and_final_deactivation(mocker
     def complete_batch(seconds):
         fake_gateway.refresh_from_db()
         assert fake_gateway.is_active
-        assert seconds == (30 if not batches else 2)
+        assert seconds == (BATCH_INTERVAL if not batches else POLL_INTERVAL)
         completed = batches[-1] if batches else 0
         batches.append(revoke.call_count)
         for call in revoke.call_args_list[completed:]:
@@ -211,11 +213,12 @@ def test_unconfirmed_batch_stops_before_next_dispatch_or_remove(
         return True
 
     revoke.side_effect = dispatch
-    mocker.patch(f"{MODULE}.monotonic", side_effect=[0, 200])
+    mocker.patch(f"{MODULE}.monotonic", side_effect=[0, 1 if failure else 200])
     mocker.patch(f"{MODULE}.sleep")
     with pytest.raises(CommandError, match=fake_gateway.name) as exc:
         call_command(COMMAND, gateways=fake_gateway.name, remove=True)
 
+    assert ("(failed)" if failure else "(timeout)") in str(exc.value)
     assert str(revoke.call_args_list[0].kwargs["publish_id"]) in str(exc.value)
     assert revoke.call_count == 5
     delete.assert_not_called()
@@ -305,3 +308,79 @@ def test_newer_publish_does_not_confirm_revoke(fake_gateway, revoke):
         call_command(COMMAND, gateways=fake_gateway.name, deactivate=True)
     fake_gateway.refresh_from_db()
     assert fake_gateway.is_active
+
+
+def test_reports_dispatch_and_confirmation_failures_together(fake_gateway, revoke):
+    other = G(Gateway, name="second-gateway", status=GatewayStatusEnum.ACTIVE.value)
+    G(GatewayDataPlaneBinding, gateway=other, data_plane=G(DataPlane))
+    G(Release, gateway=other, stage=G(Stage, gateway=other), resource_version=G(ResourceVersion, gateway=other))
+
+    def dispatch(*, release_id, publish_id, data_plane_id):
+        if revoke.call_count == 1:
+            _load_event(publish_id, PublishEventStatusEnum.FAILURE.value)
+            return True
+        return False
+
+    revoke.side_effect = dispatch
+    with pytest.raises(CommandError) as exc:
+        call_command(COMMAND, gateways=f"{fake_gateway.name},{other.name}", deactivate=True)
+
+    message = str(exc.value)
+    first, second = [ReleaseHistory.objects.get(pk=call.kwargs["publish_id"]) for call in revoke.call_args_list]
+    assert f"{first.gateway.name} publish_id={first.id} (failed)" in message
+    assert f"Failed to deactivate gateway: {second.gateway.name} publish_ids=[{second.id}]" in message
+    assert "Check publish results" in message
+    assert "rerun" in message
+
+
+def test_dispatch_failure_includes_ids_from_previous_batch(mocker, fake_gateway, fake_release, revoke):
+    for i in range(5):
+        G(
+            Release,
+            gateway=fake_gateway,
+            stage=G(Stage, gateway=fake_gateway, name=f"s{i}"),
+            resource_version=fake_release.resource_version,
+        )
+
+    def dispatch(*, release_id, publish_id, data_plane_id):
+        if revoke.call_count == 6:
+            return False
+        _load_event(publish_id)
+        return True
+
+    mocker.patch(f"{MODULE}.sleep")
+    revoke.side_effect = dispatch
+    with pytest.raises(CommandError) as exc:
+        call_command(COMMAND, gateways=fake_gateway.name, deactivate=True)
+
+    ids = [call.kwargs["publish_id"] for call in revoke.call_args_list]
+    assert len(ids) == 6
+    assert f"publish_ids={ids}" in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    "step", [PublishEventNameTypeEnum.PARSE_CONFIGURATION, PublishEventNameTypeEnum.APPLY_CONFIGURATION]
+)
+@pytest.mark.parametrize("recovered", [True, False])
+def test_waits_for_operator_retry_until_load_or_timeout(mocker, fake_gateway, revoke, step, recovered):
+    def dispatch(*, release_id, publish_id, data_plane_id):
+        _load_event(publish_id, PublishEventStatusEnum.FAILURE.value, name=step.value)
+        return True
+
+    def poll(seconds):
+        if recovered:
+            _load_event(revoke.call_args.kwargs["publish_id"])
+
+    revoke.side_effect = dispatch
+    mocker.patch(f"{MODULE}.monotonic", side_effect=[0, 149, 150])
+    sleep = mocker.patch(f"{MODULE}.sleep", side_effect=poll)
+    if recovered:
+        call_command(COMMAND, gateways=fake_gateway.name, deactivate=True)
+    else:
+        with pytest.raises(CommandError, match="timeout") as exc:
+            call_command(COMMAND, gateways=fake_gateway.name, deactivate=True)
+        assert "Check publish results" in str(exc.value)
+    sleep.assert_called_once_with(1)
+    revoke.assert_called_once()
+    fake_gateway.refresh_from_db()
+    assert fake_gateway.is_active is not recovered

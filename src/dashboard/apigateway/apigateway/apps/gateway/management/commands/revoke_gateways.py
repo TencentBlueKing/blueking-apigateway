@@ -27,11 +27,17 @@ from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import GatewayHandler
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.controller.publisher.publish import trigger_gateway_publish
-from apigateway.core.constants import GatewayStatusEnum, PublishSourceEnum, ReleaseHistoryStatusEnum
+from apigateway.core.constants import (
+    GatewayStatusEnum,
+    PublishEventNameTypeEnum,
+    PublishSourceEnum,
+    ReleaseHistoryStatusEnum,
+)
 from apigateway.core.models import Gateway, PublishEvent, ReleaseHistory
 
 BATCH_SIZE = 5
 BATCH_INTERVAL = 30
+POLL_INTERVAL = 2
 WAIT_TIMEOUT = 150
 OPERATOR = "system_deactivate"
 
@@ -40,7 +46,8 @@ class Command(BaseCommand):
     help = (
         "Deactivate or remove gateways by name. Wait for APISIX load confirmation after at most "
         f"{BATCH_SIZE} stage/data-plane publishes. Pause {BATCH_INTERVAL}s for full batches. "
-        f"Stop on failure or after {WAIT_TIMEOUT}s without confirmation."
+        "Allow Operator retries for parse and apply failures. Stop on dispatch or load failure, "
+        f"or after {WAIT_TIMEOUT}s without confirmation."
     )
 
     def add_arguments(self, parser):
@@ -121,15 +128,23 @@ class Command(BaseCommand):
     def _revoke_gateways(self, gateways: list[Gateway], remove: bool) -> None:
         pending: list[ReleaseHistory] = []
         submitted: list[Gateway] = []
+        gateway_publish_ids: list[int] = []
 
-        def flush() -> None:
+        def flush(dispatch_error: str = "") -> None:
             unconfirmed = self._wait_for_load(pending)
             blocked = {history.gateway_id for history in pending if history.id in unconfirmed}
             for gateway in submitted:
                 if gateway.id not in blocked:
                     self._finish_deactivation(gateway, remove)
+            errors = [dispatch_error] if dispatch_error else []
             if unconfirmed:
-                raise CommandError("Revoke not confirmed: " + ", ".join(unconfirmed.values()))
+                errors.append("Revoke not confirmed: " + ", ".join(unconfirmed.values()))
+            if errors:
+                errors.append(
+                    "Some stages may already be offline. Check publish results and gateway status, "
+                    "then rerun only for gateways that still need deactivation."
+                )
+                raise CommandError("\n".join(errors))
             pending.clear()
             submitted.clear()
 
@@ -138,15 +153,15 @@ class Command(BaseCommand):
             if len(pending) == BATCH_SIZE:
                 flush()
             pending.append(history)
+            gateway_publish_ids.append(history.id)
 
         for gateway in gateways:
+            gateway_publish_ids.clear()
             if gateway.is_active and not trigger_gateway_publish(
                 PublishSourceEnum.GATEWAY_DISABLE, OPERATOR, gateway.id, is_sync=True, before_revoke=before_revoke
             ):
-                failed_ids = [history.id for history in pending if history.gateway_id == gateway.id]
                 pending[:] = [history for history in pending if history.gateway_id != gateway.id]
-                flush()
-                raise CommandError(f"Failed to deactivate gateway: {gateway.name} publish_ids={failed_ids}")
+                flush(f"Failed to deactivate gateway: {gateway.name} publish_ids={gateway_publish_ids}")
 
             # 只有该网关的所有任务都已下发，才能在确认加载后停用或删除。
             if pending and pending[-1].gateway_id == gateway.id:
@@ -171,6 +186,12 @@ class Command(BaseCommand):
             events = PublishEvent.objects.get_release_history_id_to_latest_publish_event_map(list(pending))
             failed = set()
             for publish_id, event in events.items():
+                # Operator 会重试解析和应用配置，等待同一发布的加载结果，不重复下发。
+                if event.name in (
+                    PublishEventNameTypeEnum.PARSE_CONFIGURATION.value,
+                    PublishEventNameTypeEnum.APPLY_CONFIGURATION.value,
+                ):
+                    continue
                 status = event.get_release_history_status()
                 if status == ReleaseHistoryStatusEnum.FAILURE.value:
                     failed.add(publish_id)
@@ -190,7 +211,7 @@ class Command(BaseCommand):
                     pk: f"{history.gateway.name} publish_id={pk} ({'failed' if pk in failed else reason})"
                     for pk, history in pending.items()
                 }
-            sleep(min(2, remaining))
+            sleep(min(POLL_INTERVAL, remaining))
         return {}
 
     def _finish_deactivation(self, gateway: Gateway, remove: bool) -> None:

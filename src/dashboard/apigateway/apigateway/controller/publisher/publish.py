@@ -283,7 +283,10 @@ def trigger_gateway_publish(
     stage_id: 环境 id
     is_sync: 同步异步
     user_credentials: 用户凭证
-    before_revoke: 批量同步下架时，在每次下发前按发布记录限速，失败则停止
+    before_revoke: 批量同步下架时，在每个数据面下发前接收发布记录，用于限速。
+        传入回调后，无活跃数据面、校验失败或同步下发失败时立即返回 False。
+        回调抛出异常时中止并重新抛出。中止时将当前环境已预建但尚未下发的记录标记为失败。
+        未传回调时，单次失败后继续处理其余数据面和环境，最后汇总结果。
 
     effect for all data_planes bound to the gateway
     """

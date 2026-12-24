@@ -458,6 +458,7 @@ class TestTriggerRevokeDisable:
     @patch("apigateway.controller.publisher.publish._pre_publish_check_is_gateway_ready_for_releasing")
     @patch("apigateway.controller.publisher.publish._pre_publish_save_release_history")
     @patch("apigateway.controller.publisher.publish._pre_publish_programmable_gateway_offline")
+    @pytest.mark.parametrize("first_success", [True, False])
     def test_trigger_revoke_disable_sync_mode(
         self,
         mock_offline,
@@ -468,6 +469,7 @@ class TestTriggerRevokeDisable:
         mock_get_data_planes,
         mock_release,
         mock_user_credentials,
+        first_success,
     ):
         """Test revoke disable in sync mode"""
         events = []
@@ -483,7 +485,13 @@ class TestTriggerRevokeDisable:
         data_planes[0].id = 1
         data_planes[1].id = 2
         mock_get_data_planes.return_value = data_planes
-        mock_revoke_release.side_effect = lambda **kwargs: (events.append("revoke"), True)[1]
+
+        # 不传 before_revoke 时，首个数据面下发失败也要继续处理其余数据面。
+        def revoke(**kwargs):
+            events.append("revoke")
+            return first_success if kwargs["data_plane_id"] == 1 else True
+
+        mock_revoke_release.side_effect = revoke
 
         result = _trigger_revoke_disable(
             PublishSourceEnum.GATEWAY_DISABLE,
@@ -493,7 +501,7 @@ class TestTriggerRevokeDisable:
             user_credentials=mock_user_credentials,
         )
 
-        assert result is True
+        assert result is first_success
         assert events == ["save", "save", "revoke", "revoke"]
         assert [item.kwargs for item in mock_revoke_release.call_args_list] == [
             {"release_id": 1, "publish_id": 123, "data_plane_id": 1},
