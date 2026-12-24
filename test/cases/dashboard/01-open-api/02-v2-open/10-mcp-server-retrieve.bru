@@ -11,7 +11,7 @@ get {
 }
 
 headers {
-  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}", "access_token": "{{access_token}}"}
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
 assert {
@@ -20,7 +20,7 @@ assert {
   res.body.data.name: isDefined
   res.body.data.title: isDefined
   res.body.data.description: isDefined
-  res.body.data.is_public: isDefined
+  res.body.data.is_public: eq true
   res.body.data.status: isDefined
   res.body.data.protocol_type: isDefined
   res.body.data.oauth2_public_client_enabled: isDefined

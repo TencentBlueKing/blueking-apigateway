@@ -19,3 +19,11 @@ assert {
   res.body.data.count: isDefined
   res.body.data.results: isDefined
 }
+
+script:post-response {
+  const results = res.body.data.results;
+  if (!Array.isArray(results) || !results.length) {
+    throw new Error('No user-visible MCP server found for the detail request');
+  }
+  bru.setVar('user_mcp_server_id', results[0].id);
+}

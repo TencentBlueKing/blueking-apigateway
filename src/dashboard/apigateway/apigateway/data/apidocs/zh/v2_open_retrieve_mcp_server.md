@@ -1,6 +1,10 @@
 ### 描述
 
-获取 mcp_server 详情
+使用应用凭证和本接口的资源权限，按 ID 查询公开的 MCP Server。可从 `v2_open_list_mcp_server` 获取 ID。MCP Server、所属网关和环境均须启用。
+
+原接口要求用户认证。现在无需提供用户凭证，即使携带网关管理员的凭证，查询非公开的 MCP Server 也会返回 404。
+
+如需查询自己管理的非公开 MCP Server，请申请 `v2_open_retrieve_user_mcp_server` 的资源权限，改用 `GET /api/v2/open/user/mcp-servers/{mcp_server_id}/`，并同时提供应用和用户凭证。ID 和响应结构保持不变。
 
 ### 输入参数
 
