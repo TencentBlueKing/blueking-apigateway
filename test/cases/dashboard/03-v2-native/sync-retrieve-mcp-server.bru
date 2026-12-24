@@ -1,0 +1,41 @@
+meta {
+  name: sync-retrieve-mcp-server
+  type: http
+  seq: 102
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/mcp-servers/{{mcp_server_id}}/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    'Managed MCP configuration': ({ server, short, status }, assert, data, v) => {
+      const expected = server(v, 'mcp', short);
+      assert(data.id).to.equal(expected.id);
+      assert(data.name).to.equal(expected.name);
+      assert(data.stage.name).to.equal('prod');
+      assert(data.title).to.equal('E2E ' + short);
+      assert(data.status).to.equal(status);
+      assert(data.protocol_type).to.equal('streamable_http');
+      assert(data.raw_response_enabled).to.equal(true);
+      assert(data.resource_names).to.eql(['echo']);
+      assert(data.tool_names).to.eql(['echo_alias']);
+      assert(data).to.not.have.property('target_app_codes');
+      assert(data.prompts).to.eql([]);
+      assert(data.user_custom_doc).to.equal('');
+    },
+  });
+}
