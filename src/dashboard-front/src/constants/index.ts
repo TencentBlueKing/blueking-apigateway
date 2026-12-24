@@ -386,3 +386,19 @@ export const SKILL_MARKET_SORT_LIST = [
     label: t('字母 A-Z'),
   },
 ];
+
+// 网关 Skill 列表 状态选项卡：all 不传 status，其余与后端 status 取值保持一致
+export const SKILL_STATUS_TAB_LIST = [
+  {
+    id: 'all' as const,
+    name: t('全部'),
+  },
+  {
+    id: 'published' as const,
+    name: t('使用中'),
+  },
+  {
+    id: 'archived' as const,
+    name: t('已归档'),
+  },
+];
