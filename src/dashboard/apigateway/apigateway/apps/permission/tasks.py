@@ -98,8 +98,8 @@ def delete_old_app_resource_permission_records():
         default_test_app_delete_end_time,
     )
 
-    # 2. delete the expired 3 years before records
-    all_app_delete_end_time = now - relativedelta(years=3) - relativedelta(days=1)
+    # 2. Keep two years of expired permissions plus the existing one-day grace period.
+    all_app_delete_end_time = now - relativedelta(years=2) - relativedelta(days=1)
     app_resource_permission_ids_to_delete = list(
         AppResourcePermission.objects.filter(expires__lt=all_app_delete_end_time)
         .order_by("id")

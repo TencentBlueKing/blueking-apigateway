@@ -25,7 +25,6 @@ from rest_framework import serializers
 from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES
 from apigateway.biz.constants import (
-    APP_CODE_PATTERN,
     PROGRAMMABLE_GATEWAY_ALLOWED_STAGE_NAMES,
     PROGRAMMABLE_GATEWAY_VERSION_PATTERN,
 )
@@ -33,7 +32,12 @@ from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.released_resource import ReleasedResourceHandler
 from apigateway.biz.resource import ResourceOpenAPISchemaHandler
 from apigateway.biz.resource_version import ResourceVersionHandler
-from apigateway.common.constants import STAGE_VAR_NAME_PATTERN, CallSourceTypeEnum, GatewayAPIDocMaintainerTypeEnum
+from apigateway.common.constants import (
+    APP_CODE_PATTERN,
+    STAGE_VAR_NAME_PATTERN,
+    CallSourceTypeEnum,
+    GatewayAPIDocMaintainerTypeEnum,
+)
 from apigateway.common.mixins.contexts import GetGatewayFromContextMixin
 from apigateway.common.security import is_forbidden_host
 from apigateway.core.constants import (
