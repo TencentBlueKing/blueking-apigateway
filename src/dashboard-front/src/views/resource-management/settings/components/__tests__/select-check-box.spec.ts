@@ -260,4 +260,139 @@ describe('views/resource-management/settings/components/SelectCheckBox', () => {
     expect(createLabelMock).toHaveBeenLastCalledWith(10, { name: 'bbb' });
     expect(wrapper.emitted('added')).toEqual([[99], [100]]);
   });
+
+  it('新建完成退出编辑态后卸载回写 update:modelValue 不应污染下次新建输入，且新建失败时保留已输入文本', async () => {
+    createLabelMock
+      .mockResolvedValueOnce({ id: 101 })
+      .mockRejectedValueOnce(new Error('duplicate'));
+
+    const wrapper = mountSelectCheckBox({
+      modelValue: [1],
+    });
+
+    // 1. 打开输入框并输入 bbb，模拟新建成功后旧输入框卸载前同步回写 update:modelValue('bbb')
+    await wrapper.find('.custom-extension .cursor-pointer > div').trigger('click');
+    const inputComp1 = wrapper.findComponent(BkInputStub);
+    inputComp1.vm.$emit('update:modelValue', 'bbb');
+    await flushPromises();
+    expect(inputComp1.props('modelValue')).toBe('bbb');
+
+    inputComp1.vm.$emit('keydown', 'bbb', {
+      code: 'NumpadEnter',
+      isComposing: false,
+      preventDefault: vi.fn(),
+    } as unknown as KeyboardEvent);
+    await flushPromises();
+
+    // 模拟卸载聚焦输入框时原生 change 触发的迟到 update:modelValue 回写
+    inputComp1.vm.$emit('update:modelValue', 'bbb');
+    await flushPromises();
+
+    // 再次点击“新建标签”时输入框应为空
+    await wrapper.find('.custom-extension .cursor-pointer > div').trigger('click');
+    const inputComp2 = wrapper.findComponent(BkInputStub);
+    expect(inputComp2.props('modelValue')).toBe('');
+
+    // 2. 新建失败时保持编辑态与已输入内容，方便用户修改重试
+    inputComp2.vm.$emit('update:modelValue', 'dup');
+    await flushPromises();
+    inputComp2.vm.$emit('enter', 'dup', {
+      code: 'Enter',
+      isComposing: false,
+    } as KeyboardEvent);
+    await flushPromises();
+
+    const stillOpenInput = wrapper.findComponent(BkInputStub);
+    expect(stillOpenInput.exists()).toBe(true);
+    expect(stillOpenInput.props('modelValue')).toBe('dup');
+
+    // 3. 关闭下拉面板后若卸载触发回写，再次打开仍应为空
+    const selectComp = wrapper.findComponent(BkSelectStub);
+    selectComp.vm.$emit('toggle', false);
+    stillOpenInput.vm.$emit('update:modelValue', 'dup');
+    await flushPromises();
+
+    await wrapper.find('.custom-extension .cursor-pointer > div').trigger('click');
+    expect(wrapper.findComponent(BkInputStub).props('modelValue')).toBe('');
+  });
+
+  it('内联编辑模式下资源关联请求未完成前禁用新建入口，完成后恢复并可继续新建；关联失败不污染选中态且仍通知刷新标签列表', async () => {
+    let resolveFirstUpdate!: () => void;
+    const firstUpdateDeferred = new Promise<void>((resolve) => {
+      resolveFirstUpdate = resolve;
+    });
+
+    createLabelMock
+      .mockResolvedValueOnce({ id: 201 })
+      .mockResolvedValueOnce({ id: 202 })
+      .mockResolvedValueOnce({ id: 203 });
+    updateResourceLabelsMock
+      .mockReturnValueOnce(firstUpdateDeferred)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('bind failed'));
+
+    const wrapper = mountSelectCheckBox({
+      isAdd: false,
+      resourceId: 42,
+      curSelectLabelIds: [1],
+    });
+
+    // 1. 新建第一个标签：createLabel 返回后立即退出编辑态，但 updateResourceLabels 仍在等待
+    await wrapper.find('.custom-extension [aria-disabled]').trigger('click');
+    const firstInput = wrapper.findComponent(BkInputStub);
+    firstInput.vm.$emit('enter', 'first-tag', {
+      code: 'Enter',
+      isComposing: false,
+    } as KeyboardEvent);
+    await flushPromises();
+
+    expect(createLabelMock).toHaveBeenCalledTimes(1);
+    expect(updateResourceLabelsMock).toHaveBeenCalledWith(10, 42, { label_ids: [1, 201] });
+    expect(wrapper.findComponent(BkInputStub).exists()).toBe(false);
+    // 提交锁释放前，“新建标签”入口处于禁用等待态，点击不会打开下一轮输入框
+    const pendingTrigger = wrapper.get('.custom-extension [aria-disabled]');
+    expect(pendingTrigger.attributes('aria-disabled')).toBe('true');
+    await pendingTrigger.trigger('click');
+    expect(wrapper.findComponent(BkInputStub).exists()).toBe(false);
+
+    // 2. 放行资源关联请求后，选中态更新、触发 added、入口恢复可点且第二轮新建正常成功
+    resolveFirstUpdate();
+    await flushPromises();
+
+    expect(wrapper.get('[data-test="bk-select"]').attributes('data-selected')).toBe('[1,201]');
+    expect(wrapper.emitted('added')).toEqual([[201]]);
+    expect(wrapper.get('.custom-extension [aria-disabled]').attributes('aria-disabled')).toBe('false');
+
+    await wrapper.get('.custom-extension [aria-disabled]').trigger('click');
+    const secondInput = wrapper.findComponent(BkInputStub);
+    expect(secondInput.exists()).toBe(true);
+    expect(secondInput.props('modelValue')).toBe('');
+
+    secondInput.vm.$emit('enter', 'second-tag', {
+      code: 'Enter',
+      isComposing: false,
+    } as KeyboardEvent);
+    await flushPromises();
+
+    expect(createLabelMock).toHaveBeenCalledTimes(2);
+    expect(createLabelMock).toHaveBeenLastCalledWith(10, { name: 'second-tag' });
+    expect(updateResourceLabelsMock).toHaveBeenLastCalledWith(10, 42, { label_ids: [1, 201, 202] });
+    expect(wrapper.get('[data-test="bk-select"]').attributes('data-selected')).toBe('[1,201,202]');
+    expect(wrapper.emitted('added')).toEqual([[201], [202]]);
+
+    // 3. 第三次新建时 createLabel 成功但 updateResourceLabels 失败：输入框已关闭、不写入本地选中态，但仍触发 added 刷新列表且释放提交锁
+    await wrapper.get('.custom-extension [aria-disabled]').trigger('click');
+    const thirdInput = wrapper.findComponent(BkInputStub);
+    thirdInput.vm.$emit('enter', 'third-tag', {
+      code: 'Enter',
+      isComposing: false,
+    } as KeyboardEvent);
+    await flushPromises();
+
+    expect(createLabelMock).toHaveBeenCalledTimes(3);
+    expect(wrapper.findComponent(BkInputStub).exists()).toBe(false);
+    expect(wrapper.get('[data-test="bk-select"]').attributes('data-selected')).toBe('[1,201,202]');
+    expect(wrapper.emitted('added')).toEqual([[201], [202], [203]]);
+    expect(wrapper.get('.custom-extension [aria-disabled]').attributes('aria-disabled')).toBe('false');
+  });
 });
