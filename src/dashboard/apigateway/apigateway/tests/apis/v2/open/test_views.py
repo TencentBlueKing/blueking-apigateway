@@ -1100,7 +1100,14 @@ class TestOAuthProtectedResourceApi:
 class TestMCPServerRetrieveApi:
     """测试 MCPServerRetrieveApi"""
 
-    def test_retrieve_public_mcp_server(self, request_view, fake_gateway, mocker):
+    @pytest.mark.parametrize(
+        ("view_name", "username"),
+        [
+            ("openapi.v2.open.mcp_server.retrieve", ""),
+            ("openapi.v2.open.user.mcp_server.retrieve", "test_user"),
+        ],
+    )
+    def test_retrieve_public_mcp_server(self, request_view, fake_gateway, mocker, view_name, username):
         """测试获取公开的 MCPServer 详情"""
         fake_gateway.status = GatewayStatusEnum.ACTIVE.value
         GatewayMember.objects.update_or_create(
@@ -1144,10 +1151,10 @@ class TestMCPServerRetrieveApi:
 
         resp = request_view(
             method="GET",
-            view_name="openapi.v2.open.mcp_server.retrieve",
+            view_name=view_name,
             path_params={"mcp_server_id": mcp_server.id},
             app=mock.MagicMock(app_code="test"),
-            user=mock.MagicMock(username="test_user"),
+            user=mock.MagicMock(username=username) if username else AnonymousUser(),
         )
 
         assert resp.status_code == 200
@@ -1373,9 +1380,19 @@ class TestMCPServerRetrieveApi:
             return_value="",
         )
 
-        resp = request_view(
+        # 应用态路径即使带有管理员身份，也只能查询公开的 MCP Server。
+        app_resp = request_view(
             method="GET",
             view_name="openapi.v2.open.mcp_server.retrieve",
+            path_params={"mcp_server_id": mcp_server.id},
+            app=mock.MagicMock(app_code="test"),
+            user=mock.MagicMock(username="test_user"),
+        )
+        assert app_resp.status_code == 404
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.user.mcp_server.retrieve",
             path_params={"mcp_server_id": mcp_server.id},
             app=mock.MagicMock(app_code="test"),
             user=mock.MagicMock(username="test_user"),  # 用户是维护者
@@ -1404,7 +1421,7 @@ class TestMCPServerRetrieveApi:
 
         resp = request_view(
             method="GET",
-            view_name="openapi.v2.open.mcp_server.retrieve",
+            view_name="openapi.v2.open.user.mcp_server.retrieve",
             path_params={"mcp_server_id": mcp_server.id},
             app=mock.MagicMock(app_code="test"),
             user=mock.MagicMock(username="other_user"),  # 用户不是维护者

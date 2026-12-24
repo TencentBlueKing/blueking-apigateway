@@ -22,7 +22,9 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "User identity sees the published MCP server": ({ server }, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([server(v).id]),
+    "User sees the selected MCP server": ({ server, short }, assert, data, v) => {
+      assert(data.results.map(row => row.id)).to.eql([server(v, 'mcp', short).id]);
+    },
   });
 
   if (res.getStatus() === 200) {

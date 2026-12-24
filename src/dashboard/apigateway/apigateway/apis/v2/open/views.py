@@ -1048,18 +1048,39 @@ class GatewayReleasedResourceRetrieveApi(generics.RetrieveAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
-        description="获取单个 MCPServer 的详细信息（用户态接口）",
+        description="获取公开的 MCP Server 详情",
         responses={status.HTTP_200_OK: MCPServerRetrieveOutputSLZ()},
         tags=["OpenAPI.V2.Open"],
     ),
 )
 class MCPServerRetrieveApi(generics.RetrieveAPIView):
-    """
-    获取单个 MCPServer 的详细信息
-    - 用户态接口，需要用户认证权限验证
-    - 返回内容涵盖 MCP 市场详情页所需信息
-    """
+    permission_classes = [OpenAPIV2Permission]
+    serializer_class = MCPServerRetrieveOutputSLZ
+    lookup_url_kwarg = "mcp_server_id"
 
+    def get_queryset(self):
+        queryset = MCPServer.objects.all()
+        tenant_id = get_request_tenant_id(self.request)
+        if tenant_id:
+            queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
+        return queryset
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        context = MCPServerHandler.build_retrieve_context(instance, check_public=True)
+        serializer = self.get_serializer(instance, context=context)
+        return OKJsonResponse(data=serializer.data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="获取用户可见的 MCP Server 详情",
+        responses={status.HTTP_200_OK: MCPServerRetrieveOutputSLZ()},
+        tags=["OpenAPI.V2.Open"],
+    ),
+)
+class UserMCPServerRetrieveApi(generics.RetrieveAPIView):
     permission_classes = [OpenAPIV2Permission]
     serializer_class = MCPServerRetrieveOutputSLZ
     lookup_url_kwarg = "mcp_server_id"

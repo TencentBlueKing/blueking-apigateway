@@ -127,7 +127,10 @@ class TestOpenMCPServerTenantIsolation:
             tenant_mcp_servers["same"].name,
         }
 
-    def test_retrieve_hides_cross_tenant_mcp_server(self, request_view, tenant_mcp_servers, mocker):
+    @pytest.mark.parametrize(
+        "view_name", ["openapi.v2.open.mcp_server.retrieve", "openapi.v2.open.user.mcp_server.retrieve"]
+    )
+    def test_retrieve_hides_cross_tenant_mcp_server(self, request_view, tenant_mcp_servers, mocker, view_name):
         build_context = mocker.patch.object(
             MCPServerHandler,
             "build_retrieve_context",
@@ -136,7 +139,7 @@ class TestOpenMCPServerTenantIsolation:
 
         response = request_view(
             method="GET",
-            view_name="openapi.v2.open.mcp_server.retrieve",
+            view_name=view_name,
             path_params={"mcp_server_id": tenant_mcp_servers["other"].id},
             user=mock.MagicMock(username="test-user"),
             app=mock.MagicMock(app_code="test"),

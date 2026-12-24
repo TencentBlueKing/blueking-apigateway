@@ -11,7 +11,7 @@ get {
 }
 
 headers {
-  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}", "access_token": "{{access_token}}"}
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
 }
 
 script:pre-request {
@@ -23,6 +23,7 @@ tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
     "MCP detail includes public alias and v1 schema": ({ server }, assert, data, v) => {
+      assert(data.is_public).to.equal(true);
       assert([data.id, data.name, data.protocol_type]).to.eql([server(v).id, server(v).name, 'streamable_http']);
       assert(data.tools.map(tool => [tool.name, tool.tool_name])).to.eql([['echo', 'echo_alias']]);
       assert(data.tools[0].schema.parameters[0].name).to.equal('value_v1');
