@@ -828,7 +828,7 @@ const handleDevGuideClick = () => {
   }
 
   :deep(.bk-tab-content) {
-    padding: 24px;
+    padding: 20px;
   }
 }
 

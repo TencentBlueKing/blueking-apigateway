@@ -302,6 +302,7 @@
                       :resource-id="resourceId"
                       doc-root-class="doc-tab"
                       class="resource-detail"
+                      :class="item.panelClass"
                       @done="isComponentLoading = false"
                       @fetch="handleSuccess"
                       @deleted-success="handleDeleteSuccess"
@@ -479,6 +480,7 @@
 </template>
 
 <script setup lang="tsx">
+import type { Component } from 'vue';
 import dayjs from 'dayjs';
 import {
   cloneDeep,
@@ -718,8 +720,15 @@ const resizeLayoutConfig = ref({
   max: 1286,
 });
 
+interface IResourceDetailPanel {
+  name: string
+  label: string
+  component: Component
+  panelClass?: string
+}
+
 // tab 选项卡
-const panels = [
+const panels: IResourceDetailPanel[] = [
   {
     name: 'resourceDetail',
     label: t('资源配置'),
@@ -729,6 +738,7 @@ const panels = [
     name: 'pluginManage',
     label: t('插件管理'),
     component: PluginManage,
+    panelClass: 'plugin-manage-panel',
   },
   {
     name: 'resourcesDoc',
@@ -1885,6 +1895,11 @@ onMounted(() => {
 
 .resource-detail {
   height: 100%;
+
+  // 与同级资源详情页签及页签标题保持 24px 水平对齐
+  &.plugin-manage-panel {
+    padding: 16px 24px;
+  }
 }
 
 .form-item-name {
