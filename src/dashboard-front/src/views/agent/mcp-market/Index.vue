@@ -24,6 +24,7 @@
     :fetcher="fetcher"
     :categories="categorizeItems"
     :all-count="categoriesCount"
+    category-searchable
     :empty-type="cardEmptyType"
     :filter-key="filterKey"
     @update:active-category="handleCategoryChange"
