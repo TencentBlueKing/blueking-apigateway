@@ -63,7 +63,7 @@ const setupInterceptors = async () => {
   };
 
   const [
-    { default: registerResponseMiddleware },
+    { default: registerResponseMiddleware, hasHttpSessionLoggedIn },
     { default: RequestError },
     { registerHttpEnvProvider },
   ] = await Promise.all([
@@ -92,6 +92,7 @@ const setupInterceptors = async () => {
 
   return {
     RequestError,
+    hasHttpSessionLoggedIn,
     runFulfilled,
     runRejected,
   };
@@ -395,7 +396,8 @@ describe('services/http/middleware/response', () => {
   });
 
   it('未登录遇到 401 整页跳转登录；经过鉴权接口后遇到 401 弹出登录小窗；免鉴权接口不标记登录态', async () => {
-    const { runFulfilled, runRejected } = await setupInterceptors();
+    const { hasHttpSessionLoggedIn, runFulfilled, runRejected } = await setupInterceptors();
+    expect(hasHttpSessionLoggedIn()).toBe(false);
 
     const unauthError = {
       response: {
@@ -419,6 +421,7 @@ describe('services/http/middleware/response', () => {
       config: { url: '/ping/' },
       data: { data: 'pong' },
     });
+    expect(hasHttpSessionLoggedIn()).toBe(false);
 
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).not.toHaveBeenCalled();
@@ -433,6 +436,7 @@ describe('services/http/middleware/response', () => {
       config: { url: '/gateways/' },
       data: { data: [] },
     });
+    expect(hasHttpSessionLoggedIn()).toBe(true);
 
     await expect(runRejected(unauthError)).rejects.toEqual(unauthError.response.data);
     expect(showLoginModalMock).toHaveBeenCalledWith({

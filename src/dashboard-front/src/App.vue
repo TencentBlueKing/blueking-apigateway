@@ -40,17 +40,18 @@
         <template #side-header>
           <div
             class="flex items-center gap-16px"
+            :class="isAppReady ? 'cursor-pointer' : 'cursor-default'"
             @click="handleLogoClick"
           >
             <div>
               <img
                 :src="appLogo"
                 alt=""
-                class="max-w-none h-28px cursor-pointer"
+                class="max-w-none h-28px"
                 @error="handleLogoError"
               >
             </div>
-            <div class="text-16px font-bold color-#eaebf0 cursor-pointer">
+            <div class="text-16px font-bold color-#eaebf0">
               {{ productName }}
             </div>
           </div>
@@ -63,46 +64,69 @@
                   v-if="item.enabled"
                   :key="item.id"
                   class="mr-40px header-nav-item"
-                  :class="{ 'item-active': index === activeIndex }"
+                  :class="{
+                    'item-active': isAppReady && index === activeIndex,
+                    'is-disabled': !isAppReady,
+                  }"
+                  :aria-disabled="!isAppReady || undefined"
                   @click="() => handleNavClick(item.url, index, item.link)"
                 >
                   <span class="text">{{ item.name }}</span>
                   <span
-                    v-if="item.url === 'PersonalWorkbench' && pendingCount > 0"
+                    v-if="isAppReady && item.url === 'PersonalWorkbench' && pendingCount > 0"
                     class="nav-dot"
                   />
                 </div>
               </template>
-              <div
-                v-if="showMicroGatewayNav || showDevCenterNav"
-                class="header-nav-divider"
-              />
-              <!-- 微网关导航项 -->
-              <div
-                v-if="showMicroGatewayNav"
-                class="header-nav-item mr-40px"
-                @click="handleMicroGatewayClick"
-              >
-                <div>{{ t('微网关') }}</div>
-              </div>
-              <!-- 开发者中心导航项 -->
-              <div
-                v-if="showDevCenterNav"
-                class="header-nav-item"
-                @click="handleDeveloperCenterClick"
-              >
-                {{ t('开发者中心') }}
-              </div>
+              <template v-if="isAppReady">
+                <div
+                  v-if="showMicroGatewayNav || showDevCenterNav"
+                  class="header-nav-divider"
+                />
+                <!-- 微网关导航项 -->
+                <div
+                  v-if="showMicroGatewayNav"
+                  class="header-nav-item mr-40px"
+                  @click="handleMicroGatewayClick"
+                >
+                  <div>{{ t('微网关') }}</div>
+                </div>
+                <!-- 开发者中心导航项 -->
+                <div
+                  v-if="showDevCenterNav"
+                  class="header-nav-item"
+                  @click="handleDeveloperCenterClick"
+                >
+                  {{ t('开发者中心') }}
+                </div>
+              </template>
             </div>
             <div class="header-aside-wrap">
               <LanguageToggle />
-              <HelpMenu />
-              <UserMenu v-if="isBkUserNameConfigured" />
+              <HelpMenu :disabled="!isAppReady" />
+              <UserMenu :disabled="!isAppReady" />
             </div>
           </div>
         </template>
         <div class="content">
-          <RouterView v-if="userLoaded" />
+          <RouterView v-if="isAppReady" />
+          <div
+            v-else-if="appInitStatus === 'error'"
+            class="flex flex-col items-center justify-center h-full gap-16px"
+          >
+            <BkException
+              type="500"
+              :title="t('配置加载失败')"
+              :description="t('系统错误，请稍后重试')"
+            />
+            <BkButton
+              theme="primary"
+              :loading="isRetryingInit"
+              @click="handleRetryInit"
+            >
+              {{ t('重试') }}
+            </BkButton>
+          </div>
         </div>
       </BkNavigation>
     </div>
@@ -111,6 +135,12 @@
 
 <script lang="ts" setup>
 import { openExternalLink } from '@/utils/safe-open';
+import { getStructuredApiError } from '@/utils/error';
+import { getGatewayRetryRoute } from '@/utils/gateway-access-error';
+import {
+  buildLoginRedirectUrl,
+  hasHttpSessionLoggedIn,
+} from '@/services/http/middleware/response';
 import LanguageToggle from '@/layout/app-header/LanguageToggle.vue';
 import HelpMenu from '@/layout/app-header/HelpMenu.vue';
 import UserMenu from '@/layout/app-header/UserMenu.vue';
@@ -128,6 +158,16 @@ import { useUserInfo } from '@/stores/useUserInfo';
 import { useBkUserDisplayName } from '@/hooks/use-bk-user-display-name';
 import type { IHeaderNav } from '@/types/common';
 import { useScriptTag, useTitle } from '@vueuse/core';
+
+type AppInitStatus = 'loading' | 'ready' | 'error';
+
+interface IInitRequestError {
+  code?: string | number
+  response?: {
+    status?: number
+    data?: unknown
+  }
+}
 
 const { t, locale } = useI18n();
 const route = useRoute();
@@ -166,15 +206,16 @@ if (envStore.env.BK_ANALYSIS_SCRIPT_SRC) {
   }
 }
 
-const systemCls = ref('mac');
-const activeIndex = ref(0);
-const userLoaded = ref(false);
-const showNoticeAlert = ref(false);
-const enableShowNotice = ref(false);
-const curLeavePageData = ref({});
+const systemCls = shallowRef(window.navigator.platform.toLowerCase().startsWith('win') ? 'win' : 'mac');
+const activeIndex = shallowRef(0);
+const appInitStatus = shallowRef<AppInitStatus>('loading');
+const isRetryingInit = shallowRef(false);
+const isAppReady = computed(() => appInitStatus.value === 'ready');
+const showNoticeAlert = shallowRef(false);
+const enableShowNotice = shallowRef(false);
 const failedLogoUrl = shallowRef('');
-// 是否配置了bk用户名配置，配置了才能渲染 bk-user-name 组件
-const isBkUserNameConfigured = ref(false);
+// 初始化代际序号：用于丢弃卸载后或过期调用的异步结果
+let initSequence = 0;
 
 const menuList = computed<IHeaderNav[]>(() => [
   {
@@ -245,10 +286,116 @@ const navigationLayoutClasses = computed(() => ({
   'is-notice-height-limited': route.name === 'Home' || route.name === 'McpMarketDetails',
 }));
 
-const fetchInitData = async () => {
-  await getUserInfo();
-  await getFlagList();
+// 与响应拦截器保持同一套登录跳转判定：仅 401 且含合法 login_url 时会触发登录跳转或弹窗
+const hasValidLoginRedirectError = (error: unknown) => {
+  const err = error as IInitRequestError | null;
+  const structuredError = getStructuredApiError(error) ?? getStructuredApiError(err?.response?.data);
+  const code = structuredError?.code ?? err?.code;
+  const status = err?.response?.status;
+  const loginUrl = structuredError?.data?.login_url;
+  const isUnauthenticated = status === 401 || code === 401 || code === 'UNAUTHENTICATED';
+  return isUnauthenticated
+    && typeof loginUrl === 'string'
+    && Boolean(buildLoginRedirectUrl(loginUrl, window.location.href));
 };
+
+// 环境变量就绪后的非阻塞运行时初始化（平台配置与多租户展示名组件）
+const applyEnvRuntimeConfig = (tenantId: string, apiBaseUrl: string) => {
+  platformConfigStore.fetchConfig();
+  configureDisplayName({
+    tenantId,
+    apiBaseUrl,
+  });
+};
+
+const syncFeatureFlagState = () => {
+  enableShowNotice.value = featureFlagStore.flags.ENABLE_BK_NOTICE;
+  featureFlagStore.setNoticeAlert(enableShowNotice.value && showNoticeAlert.value);
+};
+
+// 首屏直达网关内路由且后端整体故障时，守卫会先落到 GatewayLoadError；
+// 全局初始化重试成功后一步代为回到原目标路由，避免连续点击两次重试。
+// 路由跳转异常单独兜底，不掩盖已成功的核心配置初始化状态。
+const tryRecoverGatewayLoadError = async (isStale: () => boolean) => {
+  if (route.name !== 'GatewayLoadError') {
+    return;
+  }
+  const gatewayId = Number(route.params.id);
+  if (!Number.isSafeInteger(gatewayId) || gatewayId <= 0) {
+    return;
+  }
+  try {
+    await router.replace(getGatewayRetryRoute(router, gatewayId, route.query.retry));
+  }
+  catch (error) {
+    if (!isStale()) {
+      console.error('恢复网关目标路由失败：', error);
+    }
+  }
+};
+
+const initializeApp = async (options: { isRetry?: boolean } = {}) => {
+  const sequence = ++initSequence;
+  const isStale = () => sequence !== initSequence;
+  if (options.isRetry) {
+    isRetryingInit.value = true;
+  }
+
+  try {
+    const userData = await userInfoStore.fetchUserInfo();
+    if (isStale()) {
+      return;
+    }
+
+    const envData = await envStore.fetchEnv();
+    if (isStale()) {
+      return;
+    }
+    applyEnvRuntimeConfig(userData?.tenant_id ?? '', envData?.BK_USER_WEB_API_URL ?? '');
+
+    await featureFlagStore.fetchFlags();
+    if (isStale()) {
+      return;
+    }
+    syncFeatureFlagState();
+
+    if (options.isRetry) {
+      await tryRecoverGatewayLoadError(isStale);
+      if (isStale()) {
+        return;
+      }
+    }
+
+    appInitStatus.value = 'ready';
+  }
+  catch (error) {
+    if (isStale()) {
+      return;
+    }
+    console.error('应用初始化失败：', error);
+    // 与响应拦截器共用 hasHttpSessionLoggedIn：仅首次未登录态遇 401 且含合法 login_url 会整页跳转，
+    // 此时不切入报错页避免闪烁；其余非过期异常（含已登录态 401 弹小窗与请求取消）统一展示错误页供重试
+    const willRedirectFullPageLogin = !hasHttpSessionLoggedIn() && hasValidLoginRedirectError(error);
+    if (!willRedirectFullPageLogin) {
+      appInitStatus.value = 'error';
+    }
+  }
+  finally {
+    if (!isStale()) {
+      isRetryingInit.value = false;
+    }
+  }
+};
+
+const handleRetryInit = () => {
+  if (isRetryingInit.value) {
+    return;
+  }
+  void initializeApp({ isRetry: true });
+};
+
+// 应用启动时串行拉取一次核心基础配置（userinfo → env-vars → feature-flags），失败由门禁拦截并引导重试
+void initializeApp();
 
 watch(
   () => route.path,
@@ -261,17 +408,10 @@ watch(
     if (activeIndex.value === -1) {
       activeIndex.value = 0;
     }
-    const platform = window.navigator.platform.toLowerCase();
-    if (platform.indexOf('win') === 0) {
-      systemCls.value = 'win';
-    }
     gateway.setApigwId(Number(apigwId.value));
-    // 需要在不同页面实时查询以下接口最新状态
-    fetchInitData();
   },
   {
     immediate: true,
-    deep: true,
   },
 );
 
@@ -284,75 +424,27 @@ watch(locale, () => {
   }
 }, { immediate: true });
 
-// 登录信息就绪后查询一次待办数量，用于顶部导航「个人工作台」的红点提示
-watch(userLoaded, (loaded) => {
-  if (loaded) {
+// 应用核心初始化就绪后查询一次待办数量，用于顶部导航「个人工作台」的红点提示
+watch(isAppReady, (ready) => {
+  if (ready) {
     getMyPendingData();
   }
 }, { immediate: true });
 
-// flag需要是实时的，确保不同页面组件执行顺序需要监听下
-async function getFlagList() {
-  try {
-    await featureFlagStore.fetchFlags();
-    enableShowNotice.value = featureFlagStore.flags.ENABLE_BK_NOTICE;
-    featureFlagStore.setNoticeAlert(enableShowNotice.value && showNoticeAlert.value);
+const handleNavClick = (routeName: string, index: number, link: string = '') => {
+  if (!isAppReady.value) {
+    return;
   }
-  finally {
-    userLoaded.value = true;
+  // 禁止重复点击当前菜单项
+  if (index === activeIndex.value && !['Home', 'McpMarket'].includes(routeName)) {
+    return;
   }
-}
-
-// 这里需要取user和env的接口数据处理多租户配置信息
-async function getUserInfo() {
-  try {
-    const userData = await userInfoStore.fetchUserInfo();
-    const envData = await envStore.fetchEnv();
-    // 平台配置（标题、favicon、页脚等）依赖环境变量 BK_SHARED_RES_URL，store 内保证只请求一次，不阻塞页面渲染
-    platformConfigStore.fetchConfig();
-    const tenantId = userData?.tenant_id ?? '';
-    const apiBaseUrl = envData?.BK_USER_WEB_API_URL ?? '';
-
-    configureDisplayName({
-      tenantId,
-      apiBaseUrl,
-    });
-    isBkUserNameConfigured.value = true;
-  }
-  catch (error) {
-    console.error('getUserInfo 执行失败：', error);
-  }
-}
-
-const goPage = (routeName: string): void => {
-  const id = ['Home', 'ApiDocs'].includes(routeName) ? '' : apigwId.value;
-  router.push({
-    name: routeName,
-    params: { id },
-  });
-};
-
-const getRouteData = (routeName: string, index: number, link: string) => {
-  curLeavePageData.value = {};
   activeIndex.value = index;
-  // 常用工具
   if (link) {
     openExternalLink(routeName);
     return;
   }
-  if (['apigwSystem'].includes(routeName)) {
-    router.push({ name: routeName });
-    return;
-  }
-  goPage(routeName);
-};
-
-const handleNavClick = (url: string, index: number, link: string = '') => {
-  // 禁止重复点击
-  if (index === activeIndex.value && !['Home', 'McpMarket'].includes(url)) {
-    return;
-  }
-  getRouteData(url, index, link);
+  router.push({ name: routeName });
 };
 
 const handleLogoError = (event: Event) => {
@@ -363,6 +455,9 @@ const handleLogoError = (event: Event) => {
 };
 
 const handleLogoClick = () => {
+  if (!isAppReady.value) {
+    return;
+  }
   router.replace({ name: 'Home' });
 };
 
@@ -382,6 +477,10 @@ const handleDeveloperCenterClick = () => {
     openExternalLink(envStore.env.PAAS_DEVELOPER_CENTER_LINK);
   }
 };
+
+onBeforeUnmount(() => {
+  initSequence += 1;
+});
 
 </script>
 
@@ -441,6 +540,16 @@ const handleDeveloperCenterClick = () => {
           &:hover {
             color: #d3d9e4;
             cursor: pointer;
+          }
+
+          &.is-disabled {
+            user-select: none;
+            opacity: 45%;
+
+            &:hover {
+              color: #96a2b9;
+              cursor: not-allowed;
+            }
           }
 
           .nav-dot {

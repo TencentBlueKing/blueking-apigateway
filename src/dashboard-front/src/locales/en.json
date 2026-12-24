@@ -2189,5 +2189,6 @@
   "请至少输入一个状态码": "Please enter at least one status code",
   "HTTP 状态码须为 200-599 的整数": "HTTP status codes must be integers between 200 and 599",
   "请输入大于等于 {min} 的整数": "Please enter an integer greater than or equal to {min}",
-  "请输入 {min} 到 {max} 之间的整数": "Please enter an integer between {min} and {max}"
+  "请输入 {min} 到 {max} 之间的整数": "Please enter an integer between {min} and {max}",
+  "配置加载失败": "Failed to load configuration"
 }
