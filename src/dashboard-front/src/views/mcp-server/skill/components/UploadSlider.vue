@@ -345,7 +345,9 @@ import {
   formatSkillIssue as formatIssue,
 } from '@/utils/skill';
 import { useGateway } from '@/stores/useGateway';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
+import { buildSkillOverwriteSubTitle } from './overwrite-subtitle';
 
 interface IProps {
   gatewayId: number
@@ -360,6 +362,7 @@ const { gatewayId } = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
 const gatewayStore = useGateway();
+const featureFlagStore = useFeatureFlag();
 const router = useRouter();
 const { t } = useI18n();
 
@@ -726,17 +729,11 @@ const handleFileUpload = async ({ file }: UploadRequestOptions) => {
 
 // 版本号已存在时后端返回 409，error.data 为那一版的发布信息
 const confirmOverwrite = (versionItem: ISkillVersionItem, retry: () => void) => {
-  const subTitle = versionItem.published_by && versionItem.published_time
-    ? t('覆盖后，{time} 由 {user} 发布的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复', {
-      time: versionItem.published_time,
-      user: versionItem.published_by,
-    })
-    : t('覆盖后，这个版本原有的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复');
   popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('版本 {version} 已存在，是否覆盖？', { version: versionItem.version }),
-    subTitle,
+    subTitle: buildSkillOverwriteSubTitle(versionItem, featureFlagStore.isEnableDisplayName, t),
     confirmText: t('确认覆盖'),
     cancelText: t('取消'),
     confirmButtonTheme: 'danger',
