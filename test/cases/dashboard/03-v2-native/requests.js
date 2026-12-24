@@ -73,6 +73,7 @@ module.exports.names = {
   "GET /open/tools/time/get_datetime/": "openapi-v2-tools-time-get-datetime",
   "POST /open/tools/time/parse_datetime_str_to_timestamp/": "openapi-v2-tools-time-parse-datetime-to-timestamp",
   "GET /open/user/mcp-servers/": "openapi-v2-user-mcp-server-list",
+  "GET /open/user/mcp-servers/{mcp_server_id}/": "openapi-v2-user-mcp-server-retrieve",
   "POST /sync/gateways/{gateway_name}/": "sync-gateway",
   "GET /sync/gateways/{gateway_name}/permissions/": "list-permissions",
   "POST /sync/gateways/{gateway_name}/permissions/grant/": "grant-permission",

@@ -1,0 +1,31 @@
+meta {
+  name: openapi-v2-user-mcp-server-retrieve
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/user/mcp-servers/{{mcp_server_id}}/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}", "access_token": "{{access_token}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "User MCP detail matches the listed server": ({ isPublic }, assert, data, v) => {
+      assert(data.id).to.equal(v.userMcpId);
+      assert(data.is_public).to.equal(isPublic);
+      assert(data.tools.map(tool => tool.tool_name)).to.eql(['echo_alias']);
+    },
+  });
+}

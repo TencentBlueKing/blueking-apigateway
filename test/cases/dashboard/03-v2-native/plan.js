@@ -631,11 +631,20 @@ get(openMcp, 'Filter MCP by its synced category', v => ({
   query: { keyword: g(v, 'mcp'), category: v.category },
 }), { name: "Filter MCP by its synced category", context: { server } });
 get(openMcp + '{mcp_server_id}/', 'MCP detail includes public alias and v1 schema', v => ({
-  path: { mcp_server_id: server(v).id }, caller: 'user',
+  path: { mcp_server_id: server(v).id },
 }), { name: "MCP detail includes public alias and v1 schema", context: { server } });
-get('/open/user/mcp-servers/', 'User identity sees the published MCP server',
-  v => ({ query: { keyword: g(v, 'mcp') }, caller: 'user' }),
-  { name: "User identity sees the published MCP server", context: { server } });
+
+function userMcpDetail(short, isPublic) {
+  get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
+    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic }, caller: 'user',
+  }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
+    v.userMcpId = data.results[0].id;
+  });
+  get('/open/user/mcp-servers/{mcp_server_id}/', 'Retrieve user-visible MCP ' + short, v => ({
+    path: { mcp_server_id: v.userMcpId }, caller: 'user',
+  }), { name: "User MCP detail matches the listed server", context: { isPublic } });
+}
+userMcpDetail('http', true);
 
 for (const caller of ['admin', 'user']) {
   mcpCall('mcp', caller, 'v1');
@@ -715,6 +724,11 @@ get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect prod sta
 get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag stage count', v => ({
   query: { keyword: g(v, 'mcp'), stage_names: 'stag' }, web: true,
 }), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 0 } });
+syncMcp('mcp', 'private', () => ({ is_public: false }));
+userMcpDetail('private', false);
+get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
+  path: { mcp_server_id: v.userMcpId }, status: 404,
+}));
 cleanup('mcp');
 
 configure('mcpr', 'v1', mcpDoc);

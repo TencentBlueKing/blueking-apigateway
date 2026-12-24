@@ -132,7 +132,7 @@ Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试
 | `scheme`、`host`、`dashboard_host`、`dashboard_fe_host` | 已部署的 API、Dashboard 管理和前端域名 |
 | `bk_app_code`、`bk_app_secret` | 能创建独立网关、调用 Inner 和 Sync 的测试管理应用 |
 | `test_bk_app_code`、`test_bk_app_secret` | 独立普通测试应用，编码须与管理应用及 Dashboard 的 `DEFAULT_TEST_APP_CODE` 不同 |
-| `access_token`、`v2_dashboard_cookie` | MCP 用户令牌和测试网关管理员 Cookie |
+| `access_token`、`v2_dashboard_cookie` | 测试网关管理员（`v2_maintainer`）的用户令牌和登录 Cookie |
 | `v2_backend_url` | APISIX 可访问的 httpbin 兼容后端 |
 | `v2_maintainer`、`v2_second_maintainer` | 管理员默认为 `admin`，成员删除用例需要第二位用户 |
 | `v2_poll_timeout_ms` | 每次异步等待上限，默认 240000 毫秒 |
@@ -149,7 +149,7 @@ Bruno developer sandbox 检查 SDK 归档，并让管理请求使用显式测试
 
 完整回归需要 Dashboard、Celery、Core API、Operator、APISIX 和 MCP Proxy。SDK 需要测试上传下载仓库，日志检索需要接入本轮真实 APISIX 访问日志，告警需要 Celery 配置应用请求的日志索引。Skill 市场的搜索和下载用例使用内置 Skill `p_bk-apigateway-skill-creator`，与 MCP 分类一样依赖部署时写入的平台数据：Dashboard 须已执行 `bin/post_migrate`，其中 `sync_platform_skill_bundles` 同步内置 Skill；未同步时这两个接口的成功用例会失败。回归创建本轮唯一的测试网关并在链路末尾删除。提前中止时，可从 Bruno 报告查找本轮网关名，通过测试环境的网关管理入口清理中止前已创建的网关。
 
-API v2 的 89 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
+API v2 的 90 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
 
 ESB 在 API v2 链路中验证系统、组件、申请记录和权限续期。两个依赖旧版
 ESB 代理发布的 smoke 用例已移出 collection，涉及旧 `compapi` 和
