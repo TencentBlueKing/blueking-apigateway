@@ -40,6 +40,12 @@ import { t } from '@/locales';
 // 首次登录不弹小窗
 let hasLoggedIn = false;
 
+/**
+ * 当前 HTTP 会话是否已通过任一鉴权接口确认登录态（只读）：
+ * 与 401 拦截器的整页跳转 / 登录小窗分支保持单一事实来源
+ */
+export const hasHttpSessionLoggedIn = () => hasLoggedIn;
+
 // 错误代码映射
 const errorMessageMap = {
   INVALID_ARGUMENT: {

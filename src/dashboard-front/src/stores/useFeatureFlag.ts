@@ -79,7 +79,7 @@ export const useFeatureFlag = defineStore('useFeatureFlag', {
     isEnableEsbApiDoc: state => !!state.flags?.MENU_ITEM_ESB_API_DOC && !state.flags?.ENABLE_MULTI_TENANT_MODE,
   },
   actions: {
-    // 每次都拉取最新开关（App 需要实时状态），但进行中的请求会被复用，避免首屏重复请求
+    // 拉取最新开关并复用进行中的请求，避免路由守卫 ensureLoaded 与应用启动初始化并发重复请求
     async fetchFlags() {
       if (pendingFetch) {
         return pendingFetch;

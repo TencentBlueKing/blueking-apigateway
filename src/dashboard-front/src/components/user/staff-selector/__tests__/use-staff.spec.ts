@@ -113,4 +113,22 @@ describe('components/user/staff-selector/use-staff', () => {
     expect(store.list).toHaveLength(1);
     expect(store.list[0].username).toBe('charlie');
   });
+
+  it('启用 USE_BK_USER_WEB 或 BK_COMPONENT_API_URL 为空时直接短路，不发起 ESB JSONP 请求', async () => {
+    const envStore = useEnv();
+    const store = useStaff();
+
+    // 1. BK_COMPONENT_API_URL 为空或仅空白字符
+    envStore.env.BK_COMPONENT_API_URL = '   ';
+    await store.fetchStaffs('alice');
+    expect(store.fetching).toBe(false);
+    expect(appendedScripts).toHaveLength(0);
+
+    // 2. 已启用 bk-user-web
+    envStore.env.BK_COMPONENT_API_URL = 'https://api.example.com';
+    envStore.env.USE_BK_USER_WEB = true;
+    await store.fetchStaffs('bob');
+    expect(store.fetching).toBe(false);
+    expect(appendedScripts).toHaveLength(0);
+  });
 });

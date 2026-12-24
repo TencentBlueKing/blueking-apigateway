@@ -17,38 +17,47 @@
 */
 
 <template>
-  <div>
-    <BkLoginUserinfo :userinfo="userinfo">
-      <template v-if="!featureFlagStore.isEnableDisplayName">
-        {{ userInfoStore?.info?.display_name || userInfoStore?.info?.username }}
-      </template>
-      <template v-else>
-        <bk-user-display-name
-          :user-id="userInfoStore?.info?.username || userInfoStore?.info?.display_name"
-          :api-base-url="envStore?.tenantUserDisplayAPI"
-        />
-      </template>
-      <template #action>
-        <ActionItem
-          v-if="envStore.env.EDITION !== 'te' && envStore.env.BK_USER_PERSONAL_CENTER_LINK"
-          @click="handleBkUserClick"
-        >
-          <template #icon>
-            <AgIcon name="user-circle" />
-          </template>
-          {{ t('个人设置') }}
-        </ActionItem>
-        <ActionItem
-          theme="danger"
-          @click="handleLogout"
-        >
-          <template #icon>
-            <CollapseLeft />
-          </template>
-          {{ t('退出登录') }}
-        </ActionItem>
-      </template>
-    </BkLoginUserinfo>
+  <div
+    class="user-menu-wrapper"
+    :class="{ 'is-disabled': disabled }"
+    :aria-disabled="disabled || undefined"
+  >
+    <div
+      class="user-menu-inner"
+      :inert="disabled"
+    >
+      <BkLoginUserinfo :userinfo="userinfo">
+        <template v-if="disabled || !featureFlagStore.isEnableDisplayName">
+          {{ displayUsername }}
+        </template>
+        <template v-else>
+          <bk-user-display-name
+            :user-id="userInfoStore?.info?.username || userInfoStore?.info?.display_name"
+            :api-base-url="envStore?.tenantUserDisplayAPI"
+          />
+        </template>
+        <template #action>
+          <ActionItem
+            v-if="envStore.env.EDITION !== 'te' && envStore.env.BK_USER_PERSONAL_CENTER_LINK"
+            @click="handleBkUserClick"
+          >
+            <template #icon>
+              <AgIcon name="user-circle" />
+            </template>
+            {{ t('个人设置') }}
+          </ActionItem>
+          <ActionItem
+            theme="danger"
+            @click="handleLogout"
+          >
+            <template #icon>
+              <CollapseLeft />
+            </template>
+            {{ t('退出登录') }}
+          </ActionItem>
+        </template>
+      </BkLoginUserinfo>
+    </div>
   </div>
 </template>
 
@@ -62,33 +71,62 @@ import { useUserInfo } from '@/stores/useUserInfo';
 import BkLoginUserinfo, { ActionItem } from '@blueking/login-userinfo';
 import '@blueking/login-userinfo/vue3/vue3.css';
 
+interface IProps {
+  disabled?: boolean
+}
+
+const { disabled = false } = defineProps<IProps>();
+
 const { t } = useI18n();
 const userInfoStore = useUserInfo();
 const envStore = useEnv();
 const featureFlagStore = useFeatureFlag();
 
+const displayUsername = computed(
+  () => userInfoStore?.info?.display_name || userInfoStore?.info?.username || '--',
+);
+
 const userinfo = computed(() => ({
-  name: userInfoStore?.info?.display_name || userInfoStore?.info?.username,
+  name: displayUsername.value,
   email: '',
   organization: userInfoStore.info.tenant_id ? userInfoStore.info.tenant_id : undefined,
   timezone: userInfoStore.info.time_zone,
 }));
 
 const handleBkUserClick = () => {
+  if (disabled) {
+    return;
+  }
   openExternalLink(envStore.env.BK_USER_PERSONAL_CENTER_LINK);
 };
 
 const handleLogout = () => {
-  // 处理配置配置了子路径时的情况
+  const rawLoginUrl = envStore.env.BK_LOGIN_URL?.trim();
+  if (disabled || !rawLoginUrl) {
+    return;
+  }
+  // 处理配置了子路径时的情况
   const currentPath = (!window.BK_SITE_PATH || window.BK_SITE_PATH === '/')
     ? location.origin
     : `${location.origin}${window.BK_SITE_PATH.startsWith('/')
       ? window.BK_SITE_PATH
       : `/${window.BK_SITE_PATH}`}`;
-  const loginUrl = new URL(envStore.env.BK_LOGIN_URL);
+  const loginUrl = new URL(rawLoginUrl);
   loginUrl.searchParams.append('size', 'small');
   loginUrl.searchParams.append('is_from_logout', '1');
   loginUrl.searchParams.append('c_url', currentPath);
   location.href = loginUrl.href;
 };
 </script>
+
+<style lang="scss" scoped>
+.user-menu-wrapper.is-disabled {
+  cursor: not-allowed;
+  user-select: none;
+  opacity: 45%;
+
+  .user-menu-inner {
+    pointer-events: none;
+  }
+}
+</style>
