@@ -5892,7 +5892,6 @@ paths:
                       url: {type: string, description: 访问地址}
                       created_time: {type: string, description: 创建时间}
                       updated_time: {type: string, description: 更新时间}
-                      target_app_codes: {type: array, items: {type: string}, description: 未过期的主动授权应用，不含 OAuth2 内置客户端}
                       prompts: {type: array, items: {type: object}, description: 关联的 Prompt 配置}
                       user_custom_doc: {type: string, description: 用户自定义文档}
       x-bk-apigateway-resource:

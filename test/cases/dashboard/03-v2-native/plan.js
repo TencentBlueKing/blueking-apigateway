@@ -648,7 +648,7 @@ add('PUT', '/backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/permissio
     body: { status: 'approved', comment: 'Native Bruno approval' }, web: true, status: 204,
   }));
 mcpOpenLookup('approved');
-get(syncServerDetail, 'Sync exports only active grants, not approved applications', v => ({
+get(syncServerDetail, 'Sync returns the active MCP configuration', v => ({
   path: { ...gateway(v, 'mcp'), mcp_server_id: server(v).id },
 }), { name: 'Managed MCP configuration', context: { server, short: 'http', status: 1 } });
 get(syncServerDetail, 'MCP usage approval does not grant Sync access', v => ({

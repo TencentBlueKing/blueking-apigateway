@@ -22,7 +22,7 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    'Managed MCP configuration': ({ server, short, status }, assert, data, v, env) => {
+    'Managed MCP configuration': ({ server, short, status }, assert, data, v) => {
       const expected = server(v, 'mcp', short);
       assert(data.id).to.equal(expected.id);
       assert(data.name).to.equal(expected.name);
@@ -33,7 +33,7 @@ tests {
       assert(data.raw_response_enabled).to.equal(true);
       assert(data.resource_names).to.eql(['echo']);
       assert(data.tool_names).to.eql(['echo_alias']);
-      assert(data.target_app_codes).to.eql([env('bk_app_code')]);
+      assert(data).to.not.have.property('target_app_codes');
       assert(data.prompts).to.eql([]);
       assert(data.user_custom_doc).to.equal('');
     },

@@ -45,7 +45,6 @@
     "url": "https://bkapi.example.com/api/bk-apigateway/prod/api/v2/mcp-servers/demo-prod-hosts/mcp/",
     "created_time": "2026-06-01 10:00:00",
     "updated_time": "2026-06-02 10:00:00",
-    "target_app_codes": ["bk_itsm"],
     "prompts": [],
     "user_custom_doc": "## 使用说明"
   }
@@ -81,18 +80,5 @@
 | url | string | 访问地址，不代表服务当前可调用 |
 | created_time | string | 创建时间 |
 | updated_time | string | 更新时间 |
-| target_app_codes | array[string] | 未过期的主动授权应用，按应用编码升序排列，不含申请审批通过的应用及 OAuth2 内置应用 public、personal |
 | prompts | array[object] | 关联的 Prompt 配置，无关联时为 `[]` |
 | user_custom_doc | string | 自定义使用文档，未配置时为空字符串 |
-
-应用未关联网关返回 403。网关不存在、服务不存在或服务不属于指定网关均返回 404。
-
-### 回写 definition.yaml
-
-按 `stage.name` 定位 `stages[]` 中的环境，更新该环境的 `mcp_servers[]` 条目。
-仅去掉 `name` 开头完整的 `{gateway_name}-{stage_name}-` 前缀一次，例如 `demo-prod-hosts` 写为 `hosts`。
-若前缀不匹配或短名为空，请人工确认，不要直接同步为新服务。
-不要写入只读字段 `id`、`stage`、`tools_count`、`url`、`created_time`、`updated_time`、`prompts`、`user_custom_doc`。
-
-`target_app_codes` 用于追加主动授权，不是全部有权限的应用清单；移除数组中的应用不会撤销已有权限。
-写回时仍需满足同步接口的校验要求，包括描述非空、资源列表非空、环境发布及资源 Schema 要求。

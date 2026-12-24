@@ -18,7 +18,6 @@
 #
 
 import json
-from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -2944,7 +2943,7 @@ def test_mcp_read_scoped_to_gateway(request_view, fake_gateway, fake_stage, mcp_
     assert detail["tool_names"] == ["list", "read"]
     assert detail["tools_count"] == 2
     assert detail["url"]
-    assert detail["target_app_codes"] == []
+    assert "target_app_codes" not in detail
     assert detail["prompts"] == []
     assert detail["user_custom_doc"] == ""
 
@@ -2980,7 +2979,7 @@ def test_mcp_list_invalid_query(request_view, fake_gateway, mcp_caller, query):
     assert _read_mcp(request_view, mcp_caller, fake_gateway.name, **query).status_code == 400
 
 
-def test_mcp_retrieve_permissions_and_extensions(request_view, fake_gateway, fake_stage, mcp_caller):
+def test_mcp_retrieve_categories_and_extensions(request_view, fake_gateway, fake_stage, mcp_caller):
     server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
     server.categories.add(
         G(MCPServerCategory, name="Last", sort_order=2),
@@ -2990,20 +2989,11 @@ def test_mcp_retrieve_permissions_and_extensions(request_view, fake_gateway, fak
     prompts = [{"id": 1, "name": "example", "is_public": True, "content": "Example prompt"}]
     G(MCPServerExtend, mcp_server=server, type="prompts", content=json.dumps(prompts))
     G(MCPServerExtend, mcp_server=server, type="user_custom_doc", content="## Example")
-    now = now_datetime()
-    for app_code, grant_type, expires in [
-        ("z-app", "grant", None),
-        ("a-app", "grant", now + timedelta(days=1)),
-        ("expired", "grant", now - timedelta(days=1)),
-        ("approved", "apply", None),
-        (OAUTH2_PUBLIC_CLIENT_APP_CODE, "grant", None),
-        (OAUTH2_PERSONAL_CLIENT_APP_CODE, "grant", None),
-    ]:
-        G(MCPServerAppPermission, mcp_server=server, bk_app_code=app_code, grant_type=grant_type, expires=expires)
+    G(MCPServerAppPermission, mcp_server=server, bk_app_code="granted-app", grant_type="grant")
 
     data = _read_mcp(request_view, mcp_caller, fake_gateway.name, server.id).json()["data"]
     assert data["category_names"] == ["First", "Last"]
-    assert data["target_app_codes"] == ["a-app", "z-app"]
+    assert "target_app_codes" not in data
     assert data["prompts"] == prompts
     assert data["user_custom_doc"] == "## Example"
 
@@ -3031,7 +3021,6 @@ def test_mcp_sync_configuration_round_trip(
         "oauth2_public_client_enabled": True,
         "oauth2_personal_client_enabled": True,
         "raw_response_enabled": True,
-        "target_app_codes": ["example"],
     }
 
     def sync(entry):

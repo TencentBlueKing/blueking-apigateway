@@ -32,10 +32,9 @@ from rest_framework.exceptions import ValidationError
 from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayRelatedAppPermission
 from apigateway.apps.audit.constants import OpTypeEnum
-from apigateway.apps.mcp_server.constants import MCPServerAppPermissionGrantTypeEnum
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission
+from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.mcp_server.tasks import sync_mcp_server_after_release
-from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES, FormattedGrantDimensionEnum, GrantTypeEnum
+from apigateway.apps.permission.constants import FormattedGrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
     AppGatewayPermission,
     AppResourcePermission,
@@ -59,7 +58,6 @@ from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnu
 from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
-from apigateway.utils.time import now_datetime
 
 from . import serializers
 from .serializers import (
@@ -847,19 +845,7 @@ class GatewayMCPServerRetrieveApi(generics.RetrieveAPIView):
             gateway=request.gateway,
             id=mcp_server_id,
         )
-        # 回写 target_app_codes 会主动授权，不能将审批权限或内置客户端转成普通授权
-        target_app_codes = (
-            MCPServerAppPermission.objects.filter(
-                Q(expires__isnull=True) | Q(expires__gt=now_datetime()),
-                mcp_server=instance,
-                grant_type=MCPServerAppPermissionGrantTypeEnum.GRANT.value,
-            )
-            .exclude(bk_app_code__in=OAUTH2_BUILTIN_APP_CODES)
-            .order_by("bk_app_code")
-            .values_list("bk_app_code", flat=True)
-        )
         context = {
             "least_privileges": MCPServerHandler.get_least_privileges_by_server([instance]),
-            "target_app_codes": list(target_app_codes),
         }
         return OKJsonResponse(data=self.get_serializer(instance, context=context).data)

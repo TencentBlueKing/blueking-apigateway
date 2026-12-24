@@ -90,7 +90,7 @@ def test_sync_mcp_server_schemas(document, registered_resource_paths):
     item = resolve(document, page["properties"]["results"]["items"])
     assert set(item["properties"]) == {"id", "name", "title", "stage", "status", "updated_time"}
     fields = response_data(document, detail)["properties"]
-    config_fields = set(MCPServerSLZ().fields) - {"stage_id"}
+    config_fields = set(MCPServerSLZ().fields) - {"stage_id", "target_app_codes"}
     assert set(fields) == config_fields | {
         "id",
         "stage",
@@ -101,9 +101,10 @@ def test_sync_mcp_server_schemas(document, registered_resource_paths):
         "prompts",
         "user_custom_doc",
     }
+    assert "target_app_codes" not in fields
     stage = fields["stage"]
     assert set(resolve(document, stage.get("allOf", [stage])[0])["properties"]) == {"id", "name"}
-    for key in ["labels", "resource_names", "tool_names", "category_names", "target_app_codes"]:
+    for key in ["labels", "resource_names", "tool_names", "category_names"]:
         assert fields[key]["type"] == "array"
         assert fields[key]["items"]["type"] == "string"
 

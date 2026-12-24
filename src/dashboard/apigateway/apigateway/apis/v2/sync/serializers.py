@@ -1043,20 +1043,28 @@ class GatewayMCPServerListOutputSLZ(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class GatewayMCPServerRetrieveOutputSLZ(GatewayMCPServerListOutputSLZ):
+class GatewayMCPServerRetrieveOutputSLZ(serializers.ModelSerializer):
+    name = serializers.CharField(read_only=True, help_text="MCP Server 完整名称")
+    stage = StageSyncOutputSLZ(read_only=True)
     labels = serializers.ListField(child=serializers.CharField(), read_only=True)
     resource_names = serializers.ListField(child=serializers.CharField(), read_only=True)
     tool_names = serializers.ListField(child=serializers.CharField(), read_only=True)
     category_names = serializers.SerializerMethodField(help_text="已启用的分类名称列表")
     tools_count = serializers.IntegerField(read_only=True)
     url = serializers.SerializerMethodField(help_text="MCP Server 访问 URL")
-    target_app_codes = serializers.SerializerMethodField(help_text="主动授权的应用，不含 OAuth2 内置客户端")
     prompts = serializers.SerializerMethodField()
     user_custom_doc = serializers.SerializerMethodField()
 
-    class Meta(GatewayMCPServerListOutputSLZ.Meta):
+    class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.GatewayMCPServerRetrieveOutputSLZ"
-        fields = GatewayMCPServerListOutputSLZ.Meta.fields + [
+        model = MCPServer
+        fields = [
+            "id",
+            "name",
+            "title",
+            "stage",
+            "status",
+            "updated_time",
             "description",
             "is_public",
             "protocol_type",
@@ -1070,7 +1078,6 @@ class GatewayMCPServerRetrieveOutputSLZ(GatewayMCPServerListOutputSLZ):
             "tools_count",
             "url",
             "created_time",
-            "target_app_codes",
             "prompts",
             "user_custom_doc",
         ]
@@ -1081,9 +1088,6 @@ class GatewayMCPServerRetrieveOutputSLZ(GatewayMCPServerListOutputSLZ):
 
     def get_url(self, obj: MCPServer) -> str:
         return MCPServerHandler.get_mcp_server_url(obj, self.context["least_privileges"].get(obj.id, ""))
-
-    def get_target_app_codes(self, obj: MCPServer) -> list[str]:
-        return self.context["target_app_codes"]
 
     def get_prompts(self, obj: MCPServer) -> list[dict]:
         return MCPServerHandler.get_prompts(obj.id)

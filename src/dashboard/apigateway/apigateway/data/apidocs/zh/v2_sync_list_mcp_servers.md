@@ -67,11 +67,10 @@
 | 参数名称 | 参数类型 | 描述 |
 | --- | --- | --- |
 | id | int | MCP Server ID，用于查询详情 |
-| name | string | 完整名称，回写 definition.yaml 时须去掉 `{gateway_name}-{stage_name}-` 前缀 |
+| name | string | 完整名称 |
 | title | string | 原始展示名，可能为空字符串 |
 | stage | object | 所属环境，包含 id（整数）和 name（环境名） |
 | status | int | 0：停用，1：启用 |
 | updated_time | string | 更新时间 |
 
 列表仅返回摘要。导出全部配置时，请遍历所有分页，按每项的 `id` 调用 `v2_sync_retrieve_mcp_server` 获取详细配置。
-参数非法返回 400，应用未关联网关返回 403，网关不存在返回 404。
