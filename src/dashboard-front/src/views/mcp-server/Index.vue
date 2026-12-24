@@ -263,7 +263,6 @@ const pagination = ref({
 });
 const filterData = ref<IMCPFilterParams>({
   order_by: '-updated_time',
-  status: activeStatusTab.value,
 });
 const mcpFilterOptions = ref<IMCPServerFilterOptionsOutput>({
   stages: [],
@@ -409,6 +408,14 @@ const calculateMaxVisibleCards = (): number => {
   return maxCards + cardsPerRow;
 };
 
+// 是否存在状态页签或搜索框以外的筛选条件（排序不算筛选条件）
+const hasActiveFilter = () => {
+  const { status, ...filters } = filterData.value;
+  delete filters.order_by;
+  const hasStatusFilter = Boolean(status) && !String(status).includes('all');
+  return hasStatusFilter || !activeStatusTab.value.includes('all') || Object.keys(filterSimpleEmpty(filters)).length > 0;
+};
+
 // 请求版本号：切换筛选、排序、刷新或视图时递增，用于识别并丢弃过期响应
 let requestSeq = 0;
 // 最近一次发起请求的版本号：与 requestSeq 不一致说明筛选已变化，当时的加载锁随之失效
@@ -448,6 +455,9 @@ const fetchMcpServerList = async () => {
     if (seq !== requestSeq) return;
     const { results = [], count = 0 } = res ?? {};
     mcpList.value = current === 1 ? results : [...mcpList.value, ...results];
+    if (current === 1) {
+      cardEmptyType.value = results.length === 0 && hasActiveFilter() ? 'searchEmpty' : undefined;
+    }
     pagination.value = {
       ...pagination.value,
       count,
@@ -501,7 +511,12 @@ const fetchMcpServerFilterOptions = async () => {
 const handleStatusTabChange = ({ id }: { id: string }) => {
   if (activeStatusTab.value === id) return;
   activeStatusTab.value = id;
-  filterData.value.status = id;
+  if (id.includes('all')) {
+    delete filterData.value.status;
+  }
+  else {
+    filterData.value.status = id;
+  }
   resetPagination();
 };
 
@@ -700,18 +715,31 @@ const handleSearch = () => {
         }) => item.id);
     }
   });
+  // 表格视图直接从 filterData 取状态参数，这里保持状态页签与筛选条件同步
+  if (!activeStatusTab.value.includes('all')) {
+    params.status = activeStatusTab.value;
+  }
   filterData.value = params;
-  cardEmptyType.value = Object.keys(params).length > 0 ? 'searchEmpty' : undefined;
+  cardEmptyType.value = undefined;
   resetPagination();
 };
 
 const handleClearFilter = () => {
+  // 清除筛选条件时状态页签一并回到「全部」
+  activeStatusTab.value = 'all';
   filterData.value = {
     order_by: '-updated_time',
-    status: activeStatusTab.value,
   };
-  searchValue.value = [];
+  const hasSearchValue = searchValue.value.length > 0;
+  if (hasSearchValue) {
+    // 赋值会触发 searchValue 的 watch -> handleSearch 完成重置与拉取
+    searchValue.value = [];
+  }
   cardEmptyType.value = undefined;
+  // 搜索框原本为空时不会触发 watch，需要主动重新拉取
+  if (!hasSearchValue) {
+    resetPagination();
+  }
 };
 
 const handleRefresh = () => {
