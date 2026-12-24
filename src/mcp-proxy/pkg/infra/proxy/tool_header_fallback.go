@@ -58,8 +58,17 @@ func (s *MCPServer) addToolWithHeaderFallback(tool *mcp.Tool, handler ToolHandle
 		retry := *tool
 		retry.InputSchema = schemaWithoutParamHeaders(schema)
 		// The SDK error can include untrusted annotation values, so use a fixed reason.
-		logging.GetLogger().Warnw("retrying MCP tool registration without parameter header annotations",
-			"mcp_server", s.name, "tool_name", tool.Name, "reason", "invalid x-mcp-header annotations")
+		if logger := logging.GetLogger(); logger != nil {
+			logger.Warnw(
+				"retrying MCP tool registration without parameter header annotations",
+				"mcp_server",
+				s.name,
+				"tool_name",
+				tool.Name,
+				"reason",
+				"invalid x-mcp-header annotations",
+			)
+		}
 		s.Server.AddTool(&retry, handler)
 	}()
 

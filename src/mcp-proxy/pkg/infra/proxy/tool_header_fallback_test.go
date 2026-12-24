@@ -19,15 +19,22 @@
 package proxy
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+
+	"mcp_proxy/pkg/constant"
 )
 
 func buildToolFromOpenAPIForHeaderTest(name string, schema *openapi3.Schema) *mcp.Tool {
@@ -187,3 +194,83 @@ var _ = Describe("MCP parameter header registration", func() {
 		Expect(server.IsRegisteredTool(tool.Name)).To(BeFalse())
 	})
 })
+
+var _ = DescribeTable("direct HTTP calls to a tool with a parameter header",
+	func(ctx SpecContext, version, header string, wantStatus int, wantCalls int32) {
+		const (
+			serverName = "test-server"
+			toolName   = "echo"
+			message    = "review-probe"
+			newVersion = "2026-07-28"
+		)
+		proxy := NewMCPProxy("", "", true)
+		Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
+			Name: serverName, ProtocolType: constant.MCPServerProtocolTypeStreamableHTTP,
+		}})).To(Succeed())
+		server := proxy.GetMCPServer(serverName)
+		messageSchema := openapi3.NewStringSchema()
+		messageSchema.Extensions = map[string]any{paramHeaderAnnotation: "Message"}
+		tool := buildToolFromOpenAPIForHeaderTest(
+			toolName,
+			openapi3.NewObjectSchema().WithProperty("message", messageSchema),
+		)
+		var calls atomic.Int32
+		server.AddTool(tool, func(_ context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			calls.Add(1)
+			return &mcp.CallToolResult{
+				Content: []mcp.Content{&mcp.TextContent{Text: string(req.Params.Arguments)}},
+			}, nil
+		})
+
+		params := mcp.CallToolParams{
+			Name: toolName,
+			Arguments: map[string]any{
+				"body_param": map[string]any{"message": message},
+			},
+		}
+		if version == newVersion {
+			params.Meta = mcp.Meta{
+				mcp.MetaKeyProtocolVersion:    version,
+				mcp.MetaKeyClientInfo:         mcp.Implementation{Name: "test-client", Version: "1"},
+				mcp.MetaKeyClientCapabilities: mcp.ClientCapabilities{},
+			}
+		}
+		body, err := json.Marshal(map[string]any{
+			"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": params,
+		})
+		Expect(err).NotTo(HaveOccurred())
+
+		callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		req := httptest.NewRequestWithContext(callCtx, http.MethodPost, "/mcp", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("Mcp-Protocol-Version", version)
+		if version == newVersion {
+			req.Header.Set("Mcp-Method", "tools/call")
+			req.Header.Set("Mcp-Name", toolName)
+		}
+		if header != "" {
+			req.Header.Set("Mcp-Param-Message", header)
+		}
+		recorder := httptest.NewRecorder()
+		server.HandleMCP().ServeHTTP(recorder, req)
+
+		Expect(recorder.Code).To(Equal(wantStatus), recorder.Body.String())
+		Expect(calls.Load()).To(Equal(wantCalls))
+		if wantStatus == http.StatusBadRequest {
+			var failure struct {
+				Error *jsonrpc.Error
+			}
+			Expect(json.Unmarshal(recorder.Body.Bytes(), &failure)).To(Succeed())
+			Expect(failure.Error).NotTo(BeNil())
+			Expect(failure.Error.Code).To(Equal(int64(mcp.CodeHeaderMismatch)))
+			Expect(failure.Error.Message).To(ContainSubstring("missing Mcp-Param-Message"))
+		} else {
+			Expect(recorder.Body.String()).To(ContainSubstring(message))
+		}
+	},
+	Entry("rejects 2026 calls without the parameter header", "2026-07-28", "", http.StatusBadRequest, int32(0)),
+	Entry("accepts 2026 calls with the parameter header", "2026-07-28", "review-probe", http.StatusOK, int32(1)),
+	Entry("accepts legacy calls without the parameter header", "2025-11-25", "", http.StatusOK, int32(1)),
+)

@@ -21,12 +21,14 @@ package middleware
 import (
 	"fmt"
 	"net/http"
+	"path"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
 	"mcp_proxy/pkg/cacheimpls"
+	"mcp_proxy/pkg/constant"
 	"mcp_proxy/pkg/infra/logging"
 	"mcp_proxy/pkg/infra/sentry"
 	"mcp_proxy/pkg/infra/trace"
@@ -112,6 +114,15 @@ func APILogger() gin.HandlerFunc {
 
 		status := c.Writer.Status()
 
+		// Use the matched route even when the server does not support this transport.
+		var protocolType string
+		switch path.Base(c.FullPath()) {
+		case "sse":
+			protocolType = constant.MCPServerProtocolTypeSSE
+		case "mcp":
+			protocolType = constant.MCPServerProtocolTypeStreamableHTTP
+		}
+
 		// 输出与 MCP 协议层日志（middleware.go）相同的字段集合，
 		// 确保 ES 中两层日志结构一致，前端展示不会出现大量 null。
 		// HTTP 层没有的 MCP 特有字段（mcp_method、params、response 等）输出零值。
@@ -129,7 +140,9 @@ func APILogger() gin.HandlerFunc {
 			zap.String("method", c.Request.Method),
 			zap.String("path", c.Request.URL.Path),
 			zap.Int("status", status),
-			// MCP 协议层字段（HTTP 层输出零值，保持字段一致）
+			// MCP 协议层字段（无法确认的值留空）
+			zap.String("protocol_type", protocolType),
+			zap.String("protocol_version", ""), // HTTP 层无法确认协议协商结果
 			zap.String("mcp_method", ""),
 			zap.String("tool_name", ""),
 			zap.String("prompt_name", ""),

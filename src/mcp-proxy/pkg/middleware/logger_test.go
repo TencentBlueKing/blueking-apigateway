@@ -20,6 +20,7 @@ package middleware_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 
@@ -28,6 +29,7 @@ import (
 	. "github.com/onsi/gomega"
 
 	"mcp_proxy/pkg/config"
+	"mcp_proxy/pkg/constant"
 	"mcp_proxy/pkg/infra/logging"
 	"mcp_proxy/pkg/infra/trace"
 	"mcp_proxy/pkg/middleware"
@@ -41,6 +43,31 @@ var _ = Describe("Logger", func() {
 	})
 
 	Describe("APILogger", func() {
+		DescribeTable("logs the requested transport even when the request is rejected",
+			func(route, transport string, status int) {
+				router := gin.New()
+				router.Use(middleware.RequestID(), middleware.APILogger())
+				router.POST(route, func(c *gin.Context) { c.AbortWithStatus(status) })
+				requestID := util.GenUUID4()
+				req := httptest.NewRequest(http.MethodPost, route, nil)
+				req.Header.Set(constant.BkGatewayRequestIDKey, requestID)
+				req.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+				response := httptest.NewRecorder()
+				router.ServeHTTP(response, req)
+				Expect(response.Code).To(Equal(status))
+
+				logs := apiLogsForRequest(requestID)
+				Expect(logs).To(HaveLen(1))
+				var fields map[string]any
+				Expect(json.Unmarshal([]byte(logs[0]), &fields)).To(Succeed())
+				Expect(fields).To(HaveKeyWithValue("protocol_type", transport))
+				Expect(fields).To(HaveKeyWithValue("protocol_version", ""))
+			},
+			Entry("user SSE", "/server/sse", "sse", http.StatusUnsupportedMediaType),
+			Entry("application HTTP", "/server/application/mcp", "streamable_http", http.StatusRequestEntityTooLarge),
+			Entry("unknown route", "/server/other", "", http.StatusBadRequest),
+		)
+
 		It("should log GET requests", func() {
 			r := gin.Default()
 			r.Use(middleware.APILogger())
