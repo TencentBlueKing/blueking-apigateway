@@ -64,8 +64,8 @@ metric:
 ## config for mcp server
 mcpServer:
   interval: 60
-  # Enable MCP protocol 2026-07-28 for Streamable HTTP. Restart MCP Proxy to apply changes.
-  enableProtocol20260728: false
+  # Set to false to disable MCP 2026-07-28 for Streamable HTTP. Restart MCP Proxy to apply changes.
+  enableProtocol20260728: true
   ## The BK_API_URL_TMPL environment variable takes priority when set.
   bkApiUrlTmpl: ""
   # messageUrlFormat / messageApplicationUrlFormat：蓝鲸网关资源路径模板；第一个 % 之前的段用于推导 SSE 对外前缀（网关剥前缀时与官方 SDK 的 endpoint 一致）

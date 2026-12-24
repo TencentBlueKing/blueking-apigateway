@@ -382,7 +382,7 @@ var _ = Describe("Config", func() {
 
 			// Check default values
 			Expect(cfg.McpServer.Interval).NotTo(BeZero())
-			Expect(cfg.McpServer.EnableProtocol20260728).To(BeFalse())
+			Expect(cfg.McpServer.EnableProtocol20260728).To(BeTrue())
 			Expect(cfg.McpServer.MessageUrlFormat).NotTo(BeEmpty())
 			Expect(cfg.McpServer.MessageApplicationUrlFormat).NotTo(BeEmpty())
 			Expect(cfg.McpServer.InnerJwtExpireTime).NotTo(BeZero())

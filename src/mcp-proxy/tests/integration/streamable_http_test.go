@@ -38,7 +38,7 @@ const (
 
 func expectModernHTTPProtocol() bool {
 	GinkgoHelper()
-	switch getEnv("MCP_PROXY_EXPECT_PROTOCOL_20260728", "false") {
+	switch getEnv("MCP_PROXY_EXPECT_PROTOCOL_20260728", "true") {
 	case "true":
 		return true
 	case "false":
