@@ -17,6 +17,8 @@
 import pytest
 from drf_spectacular.generators import SchemaGenerator
 
+from apigateway.apis.v2.sync.serializers import MCPServerSLZ
+
 pytestmark = pytest.mark.no_meta_schema
 
 
@@ -57,6 +59,53 @@ def test_sdk_generate_schema_matches_runtime_payload(document):
     request = document["paths"][path]["post"]["requestBody"]["content"]["application/json"]["schema"]
     assert "languages" in resolve(document, request)["properties"]
     assert response_data(document, path, "post", "201")["type"] == "array"
+
+
+def test_sync_mcp_server_schemas(document, registered_resource_paths):
+    base = "/api/v2/sync/gateways/{gateway_name}/mcp-servers/"
+    detail = base + "{mcp_server_id}/"
+    for path, operation_id in [(base, "v2_sync_list_mcp_servers"), (detail, "v2_sync_retrieve_mcp_server")]:
+        operation = registered_resource_paths[path]["get"]
+        assert operation["operationId"] == operation_id
+        resource = operation["x-bk-apigateway-resource"]
+        assert resource["backend"]["path"] == "/backend" + path
+        assert resource["backend"]["method"] == "get"
+        assert resource["isPublic"] is True
+        assert resource["allowApplyPermission"] is False
+        assert resource["authConfig"] == {
+            "appVerifiedRequired": True,
+            "userVerifiedRequired": False,
+            "resourcePermissionRequired": False,
+        }
+        assert set(document["paths"][path]["get"]["responses"]) == set(operation["responses"]) == {"200"}
+        registered = operation["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["data"]
+        generated = response_data(document, path)
+        if path == base:
+            assert set(generated["properties"]) == set(registered["properties"]) == {"count", "results"}
+            generated = resolve(document, generated["properties"]["results"]["items"])
+            registered = registered["properties"]["results"]["items"]
+        assert set(generated["properties"]) == set(registered["properties"])
+
+    page = response_data(document, base)
+    item = resolve(document, page["properties"]["results"]["items"])
+    assert set(item["properties"]) == {"id", "name", "title", "stage", "status", "updated_time"}
+    fields = response_data(document, detail)["properties"]
+    config_fields = set(MCPServerSLZ().fields) - {"stage_id"}
+    assert set(fields) == config_fields | {
+        "id",
+        "stage",
+        "tools_count",
+        "url",
+        "created_time",
+        "updated_time",
+        "prompts",
+        "user_custom_doc",
+    }
+    stage = fields["stage"]
+    assert set(resolve(document, stage.get("allOf", [stage])[0])["properties"]) == {"id", "name"}
+    for key in ["labels", "resource_names", "tool_names", "category_names", "target_app_codes"]:
+        assert fields[key]["type"] == "array"
+        assert fields[key]["items"]["type"] == "string"
 
 
 def test_open_permission_apply_record_list_response_is_paginated(document):

@@ -51,6 +51,7 @@ from apigateway.apps.permission.constants import (
 from apigateway.apps.support.constants import DocLanguageEnum, ProgrammingLanguageEnum
 from apigateway.biz.constants import MAX_BACKEND_TIMEOUT_IN_SECOND
 from apigateway.biz.gateway import GatewayHandler
+from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.biz.stage import StageHandler, StageSyncHandler
 from apigateway.common.constants import (
     DOMAIN_PATTERN,
@@ -1020,3 +1021,72 @@ class StageMcpServersSyncOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.StageMcpServersSyncOutputSLZ"
+
+
+class GatewayMCPServerListInputSLZ(serializers.Serializer):
+    stage_name = serializers.CharField(required=False, allow_blank=True)
+    status = serializers.ChoiceField(choices=MCPServerStatusEnum.get_choices(), required=False)
+    keyword = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.sync.serializers.GatewayMCPServerListInputSLZ"
+
+
+class GatewayMCPServerListOutputSLZ(serializers.ModelSerializer):
+    name = serializers.CharField(read_only=True, help_text="MCP Server 完整名称")
+    stage = StageSyncOutputSLZ(read_only=True)
+
+    class Meta:
+        ref_name = "apigateway.apis.v2.sync.serializers.GatewayMCPServerListOutputSLZ"
+        model = MCPServer
+        fields = ["id", "name", "title", "stage", "status", "updated_time"]
+        read_only_fields = fields
+
+
+class GatewayMCPServerRetrieveOutputSLZ(GatewayMCPServerListOutputSLZ):
+    labels = serializers.ListField(child=serializers.CharField(), read_only=True)
+    resource_names = serializers.ListField(child=serializers.CharField(), read_only=True)
+    tool_names = serializers.ListField(child=serializers.CharField(), read_only=True)
+    category_names = serializers.SerializerMethodField(help_text="已启用的分类名称列表")
+    tools_count = serializers.IntegerField(read_only=True)
+    url = serializers.SerializerMethodField(help_text="MCP Server 访问 URL")
+    target_app_codes = serializers.SerializerMethodField(help_text="主动授权的应用，不含 OAuth2 内置客户端")
+    prompts = serializers.SerializerMethodField()
+    user_custom_doc = serializers.SerializerMethodField()
+
+    class Meta(GatewayMCPServerListOutputSLZ.Meta):
+        ref_name = "apigateway.apis.v2.sync.serializers.GatewayMCPServerRetrieveOutputSLZ"
+        fields = GatewayMCPServerListOutputSLZ.Meta.fields + [
+            "description",
+            "is_public",
+            "protocol_type",
+            "labels",
+            "resource_names",
+            "tool_names",
+            "oauth2_public_client_enabled",
+            "oauth2_personal_client_enabled",
+            "raw_response_enabled",
+            "category_names",
+            "tools_count",
+            "url",
+            "created_time",
+            "target_app_codes",
+            "prompts",
+            "user_custom_doc",
+        ]
+        read_only_fields = fields
+
+    def get_category_names(self, obj: MCPServer) -> list[str]:
+        return [category.name for category in obj.categories.all() if category.is_active]
+
+    def get_url(self, obj: MCPServer) -> str:
+        return MCPServerHandler.get_mcp_server_url(obj, self.context["least_privileges"].get(obj.id, ""))
+
+    def get_target_app_codes(self, obj: MCPServer) -> list[str]:
+        return self.context["target_app_codes"]
+
+    def get_prompts(self, obj: MCPServer) -> list[dict]:
+        return MCPServerHandler.get_prompts(obj.id)
+
+    def get_user_custom_doc(self, obj: MCPServer) -> str:
+        return MCPServerHandler.get_user_custom_doc(obj.id)

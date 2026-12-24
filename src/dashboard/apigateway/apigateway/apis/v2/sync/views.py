@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
@@ -31,8 +32,10 @@ from rest_framework.exceptions import ValidationError
 from apigateway.apis.request_context import get_request_gateway
 from apigateway.apis.v2.permissions import OpenAPIV2GatewayRelatedAppPermission
 from apigateway.apps.audit.constants import OpTypeEnum
+from apigateway.apps.mcp_server.constants import MCPServerAppPermissionGrantTypeEnum
+from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission
 from apigateway.apps.mcp_server.tasks import sync_mcp_server_after_release
-from apigateway.apps.permission.constants import FormattedGrantDimensionEnum, GrantTypeEnum
+from apigateway.apps.permission.constants import OAUTH2_BUILTIN_APP_CODES, FormattedGrantDimensionEnum, GrantTypeEnum
 from apigateway.apps.permission.models import (
     AppGatewayPermission,
     AppResourcePermission,
@@ -50,12 +53,13 @@ from apigateway.biz.resource_version import ResourceVersionArtifactHandler, Reso
 from apigateway.biz.sdk import generate_sdks_for_resource_version
 from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
-from apigateway.common.pagination import require_page
+from apigateway.common.pagination import BoundedLimitOffsetPagination, require_page
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
 from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
+from apigateway.utils.time import now_datetime
 
 from . import serializers
 from .serializers import (
@@ -782,3 +786,80 @@ class GatewayMcpServerSyncViewSet(generics.CreateAPIView):
 
         output_slz = StageMcpServersSyncOutputSLZ(results, many=True)
         return OKJsonResponse(data=output_slz.data)
+
+
+class GatewayMCPServerListPagination(BoundedLimitOffsetPagination):
+    max_limit = 100
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="查询网关下的 MCP Server 列表",
+        parameters=[serializers.GatewayMCPServerListInputSLZ()],
+        responses={status.HTTP_200_OK: serializers.GatewayMCPServerListOutputSLZ(many=True)},
+        tags=["OpenAPI.V2.Sync"],
+    ),
+)
+class GatewayMCPServerListApi(generics.ListAPIView):
+    permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
+    pagination_class = GatewayMCPServerListPagination
+    serializer_class = serializers.GatewayMCPServerListOutputSLZ
+
+    def list(self, request, *args, **kwargs):
+        slz = serializers.GatewayMCPServerListInputSLZ(data=request.query_params)
+        slz.is_valid(raise_exception=True)
+        data = slz.validated_data
+
+        # Sync 读取保存的配置，不受市场可见性、启停状态或环境是否已发布的限制
+        queryset = MCPServer.objects.filter(gateway=request.gateway).select_related("stage")
+        if data.get("stage_name"):
+            queryset = queryset.filter(stage__name=data["stage_name"])
+        if "status" in data:
+            queryset = queryset.filter(status=data["status"])
+        if keyword := data.get("keyword"):
+            queryset = queryset.filter(
+                Q(name__icontains=keyword)
+                | Q(title__icontains=keyword)
+                | Q(description__icontains=keyword)
+                | Q(_labels__icontains=keyword)
+            )
+
+        page = require_page(self.paginate_queryset(queryset.order_by("-updated_time", "-id")))
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
+
+
+@method_decorator(
+    name="get",
+    decorator=extend_schema(
+        description="获取网关下指定 MCP Server 的详细配置",
+        responses={status.HTTP_200_OK: serializers.GatewayMCPServerRetrieveOutputSLZ()},
+        tags=["OpenAPI.V2.Sync"],
+    ),
+)
+class GatewayMCPServerRetrieveApi(generics.RetrieveAPIView):
+    permission_classes = [OpenAPIV2GatewayRelatedAppPermission]
+    serializer_class = serializers.GatewayMCPServerRetrieveOutputSLZ
+
+    def retrieve(self, request, mcp_server_id: int, *args, **kwargs):
+        instance = get_object_or_404(
+            MCPServer.objects.select_related("stage", "gateway").prefetch_related("categories"),
+            gateway=request.gateway,
+            id=mcp_server_id,
+        )
+        # 回写 target_app_codes 会主动授权，不能将审批权限或内置客户端转成普通授权
+        target_app_codes = (
+            MCPServerAppPermission.objects.filter(
+                Q(expires__isnull=True) | Q(expires__gt=now_datetime()),
+                mcp_server=instance,
+                grant_type=MCPServerAppPermissionGrantTypeEnum.GRANT.value,
+            )
+            .exclude(bk_app_code__in=OAUTH2_BUILTIN_APP_CODES)
+            .order_by("bk_app_code")
+            .values_list("bk_app_code", flat=True)
+        )
+        context = {
+            "least_privileges": MCPServerHandler.get_least_privileges_by_server([instance]),
+            "target_app_codes": list(target_app_codes),
+        }
+        return OKJsonResponse(data=self.get_serializer(instance, context=context).data)

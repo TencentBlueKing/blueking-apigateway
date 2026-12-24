@@ -605,6 +605,23 @@ rpc('mcp', 'bad Accept', 'initialize', 'v1', 'admin', null,
   { status: 400, headers: { Accept: 'text/event-stream' } });
 rpc('mcp', 'ungranted', 'initialize', 'v1', 'test', null, { status: 403, error: 'Forbidden' });
 syncMcp('mcp', 'stopped', undefined, false);
+const syncServers = s + 'mcp-servers/';
+const syncServerDetail = syncServers + '{mcp_server_id}/';
+get(syncServers, 'Sync lists both active and stopped MCP servers', v => ({
+  path: gateway(v, 'mcp'),
+}), { name: 'All managed MCP servers', context: { server } });
+get(syncServers, 'Sync filters the stopped MCP server', v => ({
+  path: gateway(v, 'mcp'), query: { stage_name: 'prod', status: 0, keyword: 'stopped', limit: 1, offset: 0 },
+}), { name: 'Filtered stopped MCP server', context: { server } });
+get(syncServers, 'Sync rejects invalid MCP pagination', v => ({
+  path: gateway(v, 'mcp'), query: { limit: 0 }, status: 400, error: 'INVALID_ARGUMENT',
+}));
+get(syncServerDetail, 'Sync returns the stopped MCP configuration', v => ({
+  path: { ...gateway(v, 'mcp'), mcp_server_id: server(v, 'mcp', 'stopped').id },
+}), { name: 'Managed MCP configuration', context: { server, short: 'stopped', status: 0 } });
+get(syncServerDetail, 'Sync rejects a missing MCP server', v => ({
+  path: { ...gateway(v, 'mcp'), mcp_server_id: 0 }, status: 404, error: 'NOT_FOUND',
+}));
 
 function openMcpApply(short, status, error, save) {
   add('POST', openMcp + 'permissions/apply/', 'MCP Open application on ' + short + ' expects ' + status, (v, e) => ({
@@ -631,6 +648,12 @@ add('PUT', '/backend/gateways/{gateway_id}/mcp-servers/{mcp_server_id}/permissio
     body: { status: 'approved', comment: 'Native Bruno approval' }, web: true, status: 204,
   }));
 mcpOpenLookup('approved');
+get(syncServerDetail, 'Sync exports only active grants, not approved applications', v => ({
+  path: { ...gateway(v, 'mcp'), mcp_server_id: server(v).id },
+}), { name: 'Managed MCP configuration', context: { server, short: 'http', status: 1 } });
+get(syncServerDetail, 'MCP usage approval does not grant Sync access', v => ({
+  path: { ...gateway(v, 'mcp'), mcp_server_id: server(v).id }, caller: 'test', status: 403, error: 'NO_PERMISSION',
+}));
 get(openMcp + 'permissions/', 'MCP app grants show the approval source', (v, e) => ({
   query: { bk_app_code: requiredApp(e), limit: 100 },
 }), { name: "MCP app grants show the approval source", context: { server } });

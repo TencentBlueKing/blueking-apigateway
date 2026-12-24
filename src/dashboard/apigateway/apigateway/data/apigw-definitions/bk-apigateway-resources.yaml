@@ -5764,6 +5764,155 @@ paths:
           resourcePermissionRequired: false
         descriptionEn: None
 
+  /api/v2/sync/gateways/{gateway_name}/mcp-servers/:
+    get:
+      operationId: v2_sync_list_mcp_servers
+      description: 查询关联网关下的 MCP Server 列表
+      tags:
+        - v2_sync
+      parameters:
+        - name: gateway_name
+          in: path
+          required: true
+          schema: {type: string}
+          description: 网关名
+        - name: stage_name
+          in: query
+          schema: {type: string}
+          description: 环境名，精确匹配
+        - name: status
+          in: query
+          schema: {type: integer, enum: [0, 1]}
+          description: 状态，0 停用，1 启用，不传则不限
+        - name: keyword
+          in: query
+          schema: {type: string}
+          description: 模糊匹配完整名称、展示名、描述或标签
+        - name: limit
+          in: query
+          schema: {type: integer, default: 10, minimum: 1, maximum: 100}
+          description: 每页条数
+        - name: offset
+          in: query
+          schema: {type: integer, default: 0, minimum: 0}
+          description: 起始偏移量
+      responses:
+        '200':
+          description: 按更新时间和 ID 降序排列的 MCP Server 列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      count: {type: integer, description: 匹配的服务总数}
+                      results:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            id: {type: integer, description: MCP Server ID}
+                            name: {type: string, description: MCP Server 完整名称}
+                            title: {type: string, description: 原始展示名}
+                            stage:
+                              type: object
+                              properties:
+                                id: {type: integer, description: 环境 ID}
+                                name: {type: string, description: 环境名}
+                            status: {type: integer, enum: [0, 1], description: 0 停用，1 启用}
+                            updated_time: {type: string, description: 更新时间}
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: get
+          path: /backend/api/v2/sync/gateways/{gateway_name}/mcp-servers/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: List MCP servers for a related gateway
+
+  /api/v2/sync/gateways/{gateway_name}/mcp-servers/{mcp_server_id}/:
+    get:
+      operationId: v2_sync_retrieve_mcp_server
+      description: 获取关联网关下指定 MCP Server 的详细配置
+      tags:
+        - v2_sync
+      parameters:
+        - name: gateway_name
+          in: path
+          required: true
+          schema: {type: string}
+          description: 网关名
+        - name: mcp_server_id
+          in: path
+          required: true
+          schema: {type: integer}
+          description: MCP Server ID
+      responses:
+        '200':
+          description: MCP Server 详细配置
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      id: {type: integer, description: MCP Server ID}
+                      name: {type: string, description: MCP Server 完整名称}
+                      stage:
+                        type: object
+                        properties:
+                          id: {type: integer, description: 环境 ID}
+                          name: {type: string, description: 环境名}
+                      title: {type: string, description: 原始展示名}
+                      description: {type: string, nullable: true, description: 服务描述}
+                      is_public: {type: boolean, description: 是否公开}
+                      status: {type: integer, enum: [0, 1], description: 0 停用，1 启用}
+                      protocol_type: {type: string, enum: [sse, streamable_http], description: 连接协议}
+                      labels: {type: array, items: {type: string}, description: 标签}
+                      resource_names: {type: array, items: {type: string}, description: 资源名列表}
+                      tool_names: {type: array, items: {type: string}, description: 与资源名顺序对应的工具名}
+                      oauth2_public_client_enabled: {type: boolean, description: 是否开启 OAuth2 公开客户端}
+                      oauth2_personal_client_enabled: {type: boolean, description: 是否开启 OAuth2 个人客户端}
+                      raw_response_enabled: {type: boolean, description: 是否返回原始响应}
+                      category_names: {type: array, items: {type: string}, description: 已启用的分类标识}
+                      tools_count: {type: integer, description: 工具数量}
+                      url: {type: string, description: 访问地址}
+                      created_time: {type: string, description: 创建时间}
+                      updated_time: {type: string, description: 更新时间}
+                      target_app_codes: {type: array, items: {type: string}, description: 未过期的主动授权应用，不含 OAuth2 内置客户端}
+                      prompts: {type: array, items: {type: object}, description: 关联的 Prompt 配置}
+                      user_custom_doc: {type: string, description: 用户自定义文档}
+      x-bk-apigateway-resource:
+        isPublic: true
+        allowApplyPermission: false
+        matchSubpath: false
+        enableWebsocket: false
+        backend:
+          name: default
+          method: get
+          path: /backend/api/v2/sync/gateways/{gateway_name}/mcp-servers/{mcp_server_id}/
+          matchSubpath: false
+          timeout: 0
+        pluginConfigs: []
+        authConfig:
+          userVerifiedRequired: false
+          appVerifiedRequired: true
+          resourcePermissionRequired: false
+        descriptionEn: Retrieve an MCP Server configuration for a related gateway
+
   /api/v2/sync/gateways/{gateway_name}/stages/{stage_name}/mcp-servers/:
     post:
       operationId: v2_sync_stage_mcp_servers

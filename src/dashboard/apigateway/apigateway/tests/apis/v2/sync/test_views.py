@@ -18,6 +18,7 @@
 #
 
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -33,7 +34,7 @@ from apigateway.apps.audit.constants import OpObjectTypeEnum, OpTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
 from apigateway.apps.data_plane.models import DataPlane
 from apigateway.apps.label.models import APILabel, ResourceLabel
-from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerCategory
+from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission, MCPServerCategory, MCPServerExtend
 from apigateway.apps.openapi.models import OpenAPIFileResourceSchemaVersion
 from apigateway.apps.permission.constants import (
     OAUTH2_PERSONAL_CLIENT_APP_CODE,
@@ -58,6 +59,7 @@ from apigateway.core.models import (
 from apigateway.service.gateway_jwt import GatewayJWTHandler
 from apigateway.service.resource_version import make_resource_schema_version
 from apigateway.tests.utils.testing import load_required_json, require_value
+from apigateway.utils.time import now_datetime
 from apigateway.utils.yaml import yaml_loads
 
 
@@ -2862,3 +2864,192 @@ def test_grant_permission_with_real_related_app(request_view, fake_gateway):
     )
     assert response.status_code == 201
     assert AppGatewayPermission.objects.get(gateway=fake_gateway, bk_app_code="target").expires is not None
+
+
+@pytest.fixture
+def mcp_caller(fake_gateway):
+    G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code="caller")
+    return SimpleNamespace(app_code="caller")
+
+
+def _read_mcp(request_view, app, gateway_name, server_id=None, **query):
+    params = {"gateway_name": gateway_name}
+    action = "list"
+    if server_id is not None:
+        params["mcp_server_id"] = server_id
+        action = "retrieve"
+    # 网关 JWT 中间件在应用态请求中设置用户名为空的 User，无应用身份时保持匿名。
+    user = SimpleNamespace(username="", is_active=True, is_authenticated=True) if app else AnonymousUser()
+    return request_view(
+        method="GET",
+        view_name=f"openapi.v2.sync.gateway.mcp_servers.{action}",
+        path_params=params,
+        app=app,
+        user=user,
+        data=query,
+    )
+
+
+@pytest.mark.parametrize("server_id", [None, 1])
+def test_mcp_read_requires_related_app(request_view, fake_gateway, mcp_caller, server_id):
+    other = G(Gateway, name="unrelated", tenant_id="other")
+    assert _read_mcp(request_view, None, fake_gateway.name, server_id).status_code == 401
+    assert _read_mcp(request_view, mcp_caller, other.name, server_id).status_code == 403
+    assert _read_mcp(request_view, mcp_caller, "missing", server_id).status_code == 404
+
+
+def test_mcp_read_scoped_to_gateway(request_view, fake_gateway, fake_stage, mcp_caller):
+    other = G(Gateway, name="other")
+    G(GatewayRelatedApp, gateway=other, bk_app_code=mcp_caller.app_code)
+    foreign = G(MCPServer, gateway=other, stage=G(Stage, gateway=other))
+    assert _read_mcp(request_view, mcp_caller, fake_gateway.name, foreign.id).status_code == 404
+    assert _read_mcp(request_view, mcp_caller, fake_gateway.name).json()["data"] == {"count": 0, "results": []}
+
+    active = G(MCPServer, gateway=fake_gateway, stage=fake_stage, name="active", status=1, is_public=True)
+    offline = G(Stage, gateway=fake_gateway, name="offline", status=0)
+    stopped = G(
+        MCPServer,
+        gateway=fake_gateway,
+        stage=offline,
+        name="stopped",
+        title="",
+        description=None,
+        status=0,
+        is_public=False,
+        _labels="ops;dev",
+        _resource_names="list;get@read",
+    )
+    G(MCPServerAppPermission, mcp_server=stopped, grant_type="apply", bk_app_code="applicant")
+    MCPServer.objects.filter(gateway=fake_gateway).update(updated_time=now_datetime())
+    page = _read_mcp(request_view, mcp_caller, fake_gateway.name).json()["data"]
+    assert page["count"] == 2
+    assert [item["id"] for item in page["results"]] == [stopped.id, active.id]
+    assert _read_mcp(request_view, mcp_caller, fake_gateway.name, limit=1, offset=1).json()["data"] == {
+        "count": 2,
+        "results": [page["results"][1]],
+    }
+    item = page["results"][0]
+    assert set(item) == {"id", "name", "title", "stage", "status", "updated_time"}
+    assert item["name"] == stopped.name
+    assert item["stage"] == {"id": offline.id, "name": "offline"}
+    assert item["title"] == ""
+    assert item["status"] == 0
+
+    detail = _read_mcp(request_view, mcp_caller, fake_gateway.name, stopped.id).json()["data"]
+    assert {key: detail[key] for key in item} == item
+    assert detail["description"] is None
+    assert detail["is_public"] is False
+    assert detail["labels"] == ["ops", "dev"]
+    assert detail["resource_names"] == ["list", "get"]
+    assert detail["tool_names"] == ["list", "read"]
+    assert detail["tools_count"] == 2
+    assert detail["url"]
+    assert detail["target_app_codes"] == []
+    assert detail["prompts"] == []
+    assert detail["user_custom_doc"] == ""
+
+
+def test_mcp_list_filters(request_view, fake_gateway, fake_stage, mcp_caller):
+    G(MCPServer, gateway=fake_gateway, stage=fake_stage, name="active", status=1, _labels="dev")
+    G(
+        MCPServer,
+        gateway=fake_gateway,
+        stage=G(Stage, gateway=fake_gateway, name="prod"),
+        name="demo-prod-hosts",
+        title="主机查询",
+        description="Search inventory",
+        _labels="ops;dev",
+        status=0,
+    )
+    for query in [
+        {"status": 0},
+        {"stage_name": "prod"},
+        {"keyword": "HOSTS"},
+        {"keyword": "主机"},
+        {"keyword": "inventory"},
+        {"keyword": "ops"},
+    ]:
+        page = _read_mcp(request_view, mcp_caller, fake_gateway.name, **query).json()["data"]
+        assert [item["name"] for item in page["results"]] == ["demo-prod-hosts"]
+    page = _read_mcp(request_view, mcp_caller, fake_gateway.name, status=1, stage_name="prod").json()["data"]
+    assert page == {"count": 0, "results": []}
+
+
+@pytest.mark.parametrize("query", [{"limit": 0}, {"limit": 101}, {"offset": -1}, {"status": 2}])
+def test_mcp_list_invalid_query(request_view, fake_gateway, mcp_caller, query):
+    assert _read_mcp(request_view, mcp_caller, fake_gateway.name, **query).status_code == 400
+
+
+def test_mcp_retrieve_permissions_and_extensions(request_view, fake_gateway, fake_stage, mcp_caller):
+    server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+    server.categories.add(
+        G(MCPServerCategory, name="Last", sort_order=2),
+        G(MCPServerCategory, name="Hidden", is_active=False),
+        G(MCPServerCategory, name="First", sort_order=1),
+    )
+    prompts = [{"id": 1, "name": "example", "is_public": True, "content": "Example prompt"}]
+    G(MCPServerExtend, mcp_server=server, type="prompts", content=json.dumps(prompts))
+    G(MCPServerExtend, mcp_server=server, type="user_custom_doc", content="## Example")
+    now = now_datetime()
+    for app_code, grant_type, expires in [
+        ("z-app", "grant", None),
+        ("a-app", "grant", now + timedelta(days=1)),
+        ("expired", "grant", now - timedelta(days=1)),
+        ("approved", "apply", None),
+        (OAUTH2_PUBLIC_CLIENT_APP_CODE, "grant", None),
+        (OAUTH2_PERSONAL_CLIENT_APP_CODE, "grant", None),
+    ]:
+        G(MCPServerAppPermission, mcp_server=server, bk_app_code=app_code, grant_type=grant_type, expires=expires)
+
+    data = _read_mcp(request_view, mcp_caller, fake_gateway.name, server.id).json()["data"]
+    assert data["category_names"] == ["First", "Last"]
+    assert data["target_app_codes"] == ["a-app", "z-app"]
+    assert data["prompts"] == prompts
+    assert data["user_custom_doc"] == "## Example"
+
+
+def test_mcp_sync_configuration_round_trip(
+    request_view, fake_gateway, fake_stage, fake_resource, fake_resource_schema_with_body, fake_release_v2, mcp_caller
+):
+    make_resource_schema_version(fake_release_v2.resource_version)
+    fake_gateway.name = "my-gateway"
+    fake_gateway.save()
+    fake_stage.name = "prod"
+    fake_stage.save()
+    G(MCPServerCategory, name="Example")
+    config = {
+        "name": "my-server",
+        "title": "",
+        "description": "Test server",
+        "is_public": False,
+        "status": 0,
+        "labels": ["foo", "bar"],
+        "category_names": ["Example"],
+        "resource_names": [fake_resource.name],
+        "tool_names": ["alias"],
+        "protocol_type": "streamable_http",
+        "oauth2_public_client_enabled": True,
+        "oauth2_personal_client_enabled": True,
+        "raw_response_enabled": True,
+        "target_app_codes": ["example"],
+    }
+
+    def sync(entry):
+        response = request_view(
+            method="POST",
+            view_name="openapi.v2.sync.gateway.stages.mcp_servers.sync",
+            path_params={"gateway_name": fake_gateway.name, "stage_name": fake_stage.name},
+            app=mcp_caller,
+            data={"mcp_servers": [entry]},
+            format="json",
+        )
+        assert response.status_code == 200, response.json()
+        return response.json()["data"][0]
+
+    created = sync(config)
+    detail = _read_mcp(request_view, mcp_caller, fake_gateway.name, created["id"]).json()["data"]
+    assert detail["name"] == "my-gateway-prod-my-server"
+    exported = {key: detail[key] for key in config}
+    exported["name"] = detail["name"].removeprefix(f"{fake_gateway.name}-{detail['stage']['name']}-")
+    assert exported == config
+    assert sync(exported) == {**created, "action": "updated"}

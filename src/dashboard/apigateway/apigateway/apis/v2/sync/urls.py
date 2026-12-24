@@ -61,6 +61,16 @@ urlpatterns = [
                     ),
                 ),
                 path(
+                    "mcp-servers/",
+                    views.GatewayMCPServerListApi.as_view(),
+                    name="openapi.v2.sync.gateway.mcp_servers.list",
+                ),
+                path(
+                    "mcp-servers/<int:mcp_server_id>/",
+                    views.GatewayMCPServerRetrieveApi.as_view(),
+                    name="openapi.v2.sync.gateway.mcp_servers.retrieve",
+                ),
+                path(
                     "resources/",
                     include(
                         [
