@@ -123,7 +123,12 @@
           </BkPopover>
           <span
             v-bk-tooltips="{ content: t('下载数') }"
-            class="meta-item mr-16px"
+            role="button"
+            tabindex="0"
+            class="meta-item download-trigger mr-16px"
+            @click.stop="handleDownload(item)"
+            @keydown.enter.stop.prevent="handleDownload(item)"
+            @keydown.space.stop.prevent="handleDownload(item)"
           >
             <i class="apigateway-icon icon-ag-download" />
             <span>{{ item.download_count }}</span>
@@ -144,6 +149,7 @@
 </template>
 
 <script lang="ts" setup>
+import { Message } from 'bkui-vue';
 import { debounce } from 'lodash-es';
 import type { ITableEmptyType } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -154,11 +160,13 @@ import type {
   SkillType,
 } from '@/services/types/skill';
 import {
+  downloadSkill,
   getSkillCounts,
   getSkillList,
   getSkillTags,
 } from '@/services/source/skill';
 import { locale, t } from '@/locales';
+import { getRequestErrorMessage } from '@/utils/error';
 import {
   SKILL_MARKET_SORT_LIST,
   SKILL_MARKET_SOURCE_TAB_LIST,
@@ -345,6 +353,21 @@ const handleView = async (skill: IMarketSkillListItem) => {
   });
 };
 
+// 卡片上的下载数支持直接下载，免去复制安装提示词里长下载地址的步骤
+const handleDownload = async (skill: IMarketSkillListItem) => {
+  try {
+    await downloadSkill(skill.skill_id);
+    // 后端在下载接口里累加下载数，这里同步更新卡片，避免停留在旧值
+    skill.download_count += 1;
+  }
+  catch (error) {
+    Message({
+      theme: 'error',
+      message: await getRequestErrorMessage(error, t('系统错误')),
+    });
+  }
+};
+
 // 卡片直接打开安装说明弹窗，安装与 zip 下载都在弹窗内完成
 const handleInstall = (skill: IMarketSkillListItem) => {
   // 带上卡片名称，弹窗标题不用等详情接口就能展示完整
@@ -413,6 +436,14 @@ onUnmounted(() => {
 
     .apigateway-icon {
       font-size: var(--ag-font-size-base);
+    }
+
+    &.download-trigger {
+      cursor: pointer;
+
+      &:hover {
+        color: var(--ag-color-primary);
+      }
     }
   }
 }
