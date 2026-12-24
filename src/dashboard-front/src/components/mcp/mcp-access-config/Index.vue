@@ -105,11 +105,44 @@ watch(currentTab, (newTab) => {
 </script>
 
 <style lang="scss" scoped>
+.custom-configure-wrapper {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ag-mcp-agent-guide {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+
+  // 配置内容随面板宽度自适应换行，避免超长键名/地址溢出被裁切
+  :deep(.ag-markdown-view) {
+    min-width: 0;
+
+    pre {
+      box-sizing: border-box;
+      max-width: 100%;
+      overflow-x: hidden;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+
+      code {
+        word-break: inherit;
+        overflow-wrap: inherit;
+        white-space: inherit;
+      }
+    }
+  }
+}
+
 :deep(.server-config-tab) {
   .bk-tab-header {
     padding-right: 16px;
     padding-left: 16px;
 
+    // 配置项单行自适应铺满面板宽度，全部完整展示且不换行
     &-nav {
       display: flex;
       flex: 1;

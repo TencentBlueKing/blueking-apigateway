@@ -331,7 +331,7 @@ const fetchStageList = async () => {
       const stageExists = stagesList.value.some(stage => stage.name === activeStageName.value);
       if (activeStageName.value !== MCP_MARKET_ALL_STAGE && !stageExists) {
         activeStageName.value = MCP_MARKET_ALL_STAGE;
-        selections.value.clear();
+        clearSelections();
         void fetchCategoryList().promise;
         Message({
           theme: 'warning',
@@ -363,7 +363,7 @@ const handleCategoryChange = async (value: string) => {
   activeCategoryName.value = value;
   // 切换分类会更换列表内容，清空已勾选的 MCP Server；
   // 列表重载由 filterKey 变化驱动，这里只刷新分类计数
-  selections.value.clear();
+  clearSelections();
   const { seq, promise } = fetchCategoryList();
   try {
     await promise;
@@ -384,7 +384,7 @@ const handleTopTabChange = (value: string) => {
 
 const handleStageChange = () => {
   // 切换环境会更换列表内容，清空已勾选的 MCP Server；分类计数按新环境重新统计
-  selections.value.clear();
+  clearSelections();
   void fetchCategoryList().promise;
 };
 
@@ -404,7 +404,7 @@ const handleClearFilter = () => {
   activeCategoryName.value = 'all';
   activeStatusTab.value = 'all';
   activeStageName.value = MCP_MARKET_ALL_STAGE;
-  selections.value.clear();
+  clearSelections();
   // 环境由全部切回全部环境时不再派发 change，这里统一刷新一次分类计数
   void fetchCategoryList().promise;
 };
@@ -427,6 +427,14 @@ const handleCopyConfig = (row: IMarketplaceItemWithUIState) => {
 const handleBatchCopy = () => {
   isShowConfig.value = true;
   fetchMcpBatchCopyConfigList({ selections: selections.value });
+};
+
+// 清空勾选时同步复位已渲染卡片的选中态，避免只清空 Map 导致高亮残留
+const clearSelections = () => {
+  selections.value.forEach((item) => {
+    item.is_checked = false;
+  });
+  selections.value.clear();
 };
 
 onMounted(() => {

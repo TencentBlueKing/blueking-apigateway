@@ -580,16 +580,6 @@ watch(
         }
       }
     }
-
-    // 屏幕宽度小于1680px时，padding自动适配
-    @media (max-width: 1680px) {
-      padding: 0 calc(100vw / 24) 24px; // 小屏幕按比例缩放边距
-    }
-
-    // 极小屏幕强制最小边距，避免挤压
-    @media (max-width: 768px) {
-      padding: 0 24px 24px;
-    }
   }
 
   .count {

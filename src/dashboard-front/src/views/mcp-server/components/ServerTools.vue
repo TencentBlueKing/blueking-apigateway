@@ -763,6 +763,7 @@ onMounted(() => {
   }
 
   .main-content-wrap {
+    container-type: inline-size;
     overflow-y: auto;
     background-color: var(--ag-bg-surface);
 
@@ -789,22 +790,24 @@ onMounted(() => {
 
     .tool-basics {
       display: grid;
-      grid-template-columns: 264px 264px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       padding-block: 12px;
       background-color: var(--ag-bg-page);
 
-      @container (width < 640px) {
-        grid-template-columns: 1fr;
+      @container (width < 520px) {
+        grid-template-columns: minmax(0, 1fr);
         padding-block: 12px;
       }
 
       .basic-cell {
         display: flex;
         align-items: center;
+        min-width: 0;
         padding: 0 12px;
         font-size: var(--ag-font-size-xs);
         line-height: 20px;
         color: var(--ag-text-regular);
+        overflow-wrap: anywhere;
 
         .label {
           color: var(--ag-text-muted);
@@ -916,16 +919,6 @@ onMounted(() => {
       line-height: 22px;
       color: var(--ag-text-secondary);
       text-align: left;
-    }
-  }
-}
-
-@media (min-width: 769px) and (max-width: 1500px) {
-  .mcp-tool-wrapper {
-    .main-content-wrap {
-      .tool-basics {
-        grid-template-columns: 204px 264px;
-      }
     }
   }
 }
