@@ -2,6 +2,8 @@
 
 This project is a proxy for mcp
 
+[Go SDK v1.9.1 第一阶段升级说明和调用方兼容性检查](docs/go_sdk_v1_9_1_upgrade.md)
+
 ## develop
 
 - `go >= 1.27.3` required
