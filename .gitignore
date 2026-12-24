@@ -4,6 +4,7 @@ build.yml
 .coverage
 .codecc
 .idea
+.openidea
 .vscode
 .cursor/
 .codebuddy/
