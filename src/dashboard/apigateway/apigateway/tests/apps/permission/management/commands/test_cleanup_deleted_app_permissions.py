@@ -22,7 +22,8 @@ import pytest
 from ddf import G
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
+from django.db.models.signals import post_delete
 
 from apigateway.apps.permission.models import (
     AppGatewayPermission,
@@ -106,9 +107,46 @@ def test_empty_or_missing_file(tmp_path):
         call_command(COMMAND, "--file", str(path), "--apply")
 
 
-def test_delete_both_types_atomically(fake_gateway, mocker):
-    perm = G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="removed")
-    mocker.patch.object(AppResourcePermission.objects, "filter", side_effect=DatabaseError)
-    with pytest.raises(DatabaseError):
-        call_command(COMMAND, "--app-codes", "removed", "--apply")
-    perm.refresh_from_db()
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("failed_resource_id", "remaining_gateways", "remaining_resources"), [(0, 1, 501), (500, 0, 1)]
+)
+def test_failure_rolls_back_only_current_batch(
+    fake_gateway, mocker, failed_resource_id, remaining_gateways, remaining_resources
+):
+    def check_delay(seconds):
+        assert seconds == 0.1
+        assert not connection.in_atomic_block
+
+    sleep = mocker.patch(
+        "apigateway.apps.permission.management.commands.cleanup_deleted_app_permissions.time.sleep",
+        side_effect=check_delay,
+    )
+    G(AppGatewayPermission, gateway=fake_gateway, bk_app_code="removed")
+    AppResourcePermission.objects.bulk_create(
+        [AppResourcePermission(gateway=fake_gateway, bk_app_code="removed", resource_id=i) for i in range(501)]
+    )
+
+    def fail_delete(sender, instance, **kwargs):
+        if instance.resource_id == failed_resource_id:
+            raise DatabaseError("interrupted")
+
+    args = ["--app-codes", "removed", "--apply"]
+    post_delete.connect(fail_delete, sender=AppResourcePermission)
+    try:
+        with pytest.raises(DatabaseError, match="interrupted"):
+            call_command(COMMAND, *args)
+    finally:
+        post_delete.disconnect(fail_delete, sender=AppResourcePermission)
+
+    assert sleep.call_count == (1 if failed_resource_id == 500 else 0)
+    assert AppGatewayPermission.objects.count() == remaining_gateways
+    assert list(AppResourcePermission.objects.order_by("pk").values_list("resource_id", flat=True)) == list(
+        range(501 - remaining_resources, 501)
+    )
+
+    output = StringIO()
+    call_command(COMMAND, *args, stdout=output)
+    assert f"gateway_permissions={remaining_gateways} resource_permissions={remaining_resources}" in output.getvalue()
+    assert not AppGatewayPermission.objects.exists()
+    assert not AppResourcePermission.objects.exists()

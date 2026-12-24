@@ -121,5 +121,8 @@ python manage.py cleanup_deleted_app_permissions --file deleted-apps.txt
 python manage.py cleanup_deleted_app_permissions --file deleted-apps.txt --apply
 ```
 
-`--apply` 会在同一事务中删除名单内应用在所有网关的网关级和资源级授权，包括有效和永久授权。
+`--apply` 会删除名单内应用在所有网关的网关级和资源级授权，包括有效和永久授权。
 申请单、审批历史和 MCP Server 授权保留。名单包含非法编码、OAuth2 内置应用或 MCP 虚拟应用时，整批拒绝执行。
+
+删除时按主键分批，每批最多删除 500 条网关级授权和 500 条资源级授权，两张表在批内一起提交，批间暂停 100 毫秒。
+执行中断时，已提交的批次会保留，同一应用的授权可能只清理了一部分。重新确认名单中的编码未被复用后，可先预览剩余数量，再重跑清理命令。
