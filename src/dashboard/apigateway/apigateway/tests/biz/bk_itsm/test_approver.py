@@ -90,7 +90,7 @@ def test_gateway_backfill_respects_status_and_grant_scope(status, fake_gateway, 
     for untouched in (other_app, other_gateway):
         untouched.refresh_from_db()
         assert untouched.handled_by == "original"
-    actual_approver.assert_called_once_with("ticket-001")
+    actual_approver.assert_called_once_with("ticket-001", tenant_id="default")
 
 
 @pytest.mark.parametrize(
@@ -182,6 +182,28 @@ def test_mcp_backfill_only_updates_target_handler(status, fake_gateway, fake_sta
     assert apply.status == status
     assert apply.handled_time == handled_time
     assert other.handled_by == "original"
+    actual_approver.assert_called_once_with("ticket-001", tenant_id="default")
+
+
+def test_backfill_uses_gateway_tenant_in_multi_tenant_mode(
+    settings, fake_gateway, fake_stage, mocker, actual_approver
+):
+    settings.ENABLE_MULTI_TENANT_MODE = True
+    fake_gateway.tenant_mode = "single"
+    fake_gateway.tenant_id = "tenant-1"
+    fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+
+    record = G(AppPermissionRecord, gateway=fake_gateway, bk_app_code="app", status="approved", handled_by="itsm")
+    server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+    apply = G(MCPServerAppPermissionApply, mcp_server=server, status="approved", handled_by="itsm")
+
+    fill_gateway_or_resource_itsm_approver(GrantDimensionEnum.API.value, record.id, "ticket-gw")
+    fill_mcp_server_itsm_approver(apply.id, "ticket-mcp")
+
+    assert actual_approver.call_args_list == [
+        mocker.call("ticket-gw", tenant_id="tenant-1"),
+        mocker.call("ticket-mcp", tenant_id="tenant-1"),
+    ]
 
 
 def test_missing_mcp_apply_does_not_update_other_applies(fake_gateway, fake_stage, actual_approver):

@@ -39,6 +39,7 @@ from apigateway.common.tenant.query import (
     gateway_filter_by_maintainer_tenant_id,
     gateway_mcp_server_filter_by_user_tenant_id,
 )
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.core.constants import GatewayStatusEnum, StageStatusEnum
 from apigateway.core.models import Gateway
 from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
@@ -237,6 +238,7 @@ class MCPServerPermissionHandler:
                     apply.itsm_callback_token = callback_token
                     apply.save(update_fields=["itsm_callback_token"])
 
+                    tenant_id = get_tenant_id_for_gateway_maintainers(gateway.tenant_mode, gateway.tenant_id)
                     resp = helper.create_permission_apply_ticket(
                         bk_app_code=apply.bk_app_code,
                         gateway_name=gateway.name,
@@ -247,6 +249,7 @@ class MCPServerPermissionHandler:
                         apply_reason=apply.reason,
                         approvers=gateway_approvers.get(gateway.id, []),
                         callback_token=callback_token,
+                        tenant_id=tenant_id,
                     )
 
                     ticket_id = str(resp["id"])

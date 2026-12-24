@@ -23,6 +23,8 @@ from typing import Any, ClassVar, Dict, Optional
 from django.conf import settings
 from pydantic import BaseModel, Field, field_validator
 
+from apigateway.common.tenant.constants import TENANT_ID_OPERATION
+from apigateway.common.tenant.request import gen_tenant_header
 from apigateway.utils.url import url_join
 
 from .http import http_get, http_post
@@ -144,12 +146,14 @@ def _call_bkitsm_api(
     more_headers: Optional[Dict[str, str]] = None,
     timeout: int = 30,
     keep_json_content_type: bool = True,
+    tenant_id: str = TENANT_ID_OPERATION,
     **kwargs,
 ) -> Any:
     """
     统一调用 bk-itsm4 网关 API
     """
-    headers = gen_gateway_headers(with_operation_tenant_headers=True)
+    headers = gen_gateway_headers()
+    headers.update(gen_tenant_header(tenant_id))
     if not keep_json_content_type:
         headers.pop("Content-Type", None)
     if more_headers:
@@ -284,6 +288,7 @@ def create_ticket(
     system_id: str = "",
     system_token: str = "",
     options: Optional[Dict[str, Any]] = None,
+    tenant_id: str = TENANT_ID_OPERATION,
 ) -> Dict[str, Any]:
     """
     在 ITSM 中创建工单
@@ -312,6 +317,7 @@ def create_ticket(
         data,
         more_headers=_build_system_token_headers(system_token) if (system_token or system_id) else {},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
+        tenant_id=tenant_id,
     )
 
 
@@ -319,6 +325,7 @@ def cancel_ticket(
     system_id: str,
     ticket_id: str,
     system_token: str = "",
+    tenant_id: str = TENANT_ID_OPERATION,
 ) -> bool:
     """
     撤销 ITSM 工单
@@ -335,11 +342,17 @@ def cancel_ticket(
         },
         more_headers=_build_system_token_headers(system_token),
         timeout=settings.BK_ITSM4_API_TIMEOUT,
+        tenant_id=tenant_id,
     )
     return bool(resp and resp.get("result"))
 
 
-def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str = "") -> list[ItsmTicket]:
+def list_system_tickets(
+    system_id: str,
+    ticket_ids: list[str],
+    system_token: str = "",
+    tenant_id: str = TENANT_ID_OPERATION,
+) -> list[ItsmTicket]:
     """
     按工单 ID 批量查询系统下的工单，调用方负责按 SYSTEM_TICKET_LIST_MAX_PAGE_SIZE 分批
 
@@ -357,11 +370,12 @@ def list_system_tickets(system_id: str, ticket_ids: list[str], system_token: str
         },
         more_headers=_build_system_token_headers(system_token),
         timeout=settings.BK_ITSM4_API_TIMEOUT,
+        tenant_id=tenant_id,
     )
     return ItsmTicketList.from_response(resp).results
 
 
-def list_approval_tasks(ticket_id: str) -> ItsmApprovalTaskList:
+def list_approval_tasks(ticket_id: str, tenant_id: str = TENANT_ID_OPERATION) -> ItsmApprovalTaskList:
     """
     按工单 ID 查询审批任务列表，用于回填真实审批人。
 
@@ -373,5 +387,6 @@ def list_approval_tasks(ticket_id: str) -> ItsmApprovalTaskList:
         "/api/v1/approval_tasks/",
         {"ticket_id": ticket_id},
         timeout=settings.BK_ITSM4_API_TIMEOUT,
+        tenant_id=tenant_id,
     )
     return ItsmApprovalTaskList.from_response(resp)

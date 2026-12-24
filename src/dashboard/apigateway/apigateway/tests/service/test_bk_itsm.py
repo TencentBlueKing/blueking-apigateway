@@ -67,6 +67,7 @@ class TestItsmPermissionApplyHelper:
             apply_record_id=123,
             apply_reason="  need access for daily ops  ",
             approvers=["u1", "u2"],
+            tenant_id="tenant-1",
         )
 
         _, kwargs = mock_create_ticket.call_args
@@ -74,6 +75,7 @@ class TestItsmPermissionApplyHelper:
         assert kwargs["system_id"] == "bk-apigateway"
         assert kwargs["system_token"] == "token-001"
         assert kwargs["callback_token"] == "cb-token-123"
+        assert kwargs["tenant_id"] == "tenant-1"
         assert kwargs["form_data"]["apply_record_id"] == 123
         assert kwargs["form_data"]["grant_dimension"] == "resource"
         assert kwargs["form_data"]["apply_resources"] == "resource-a, resource-b"
@@ -102,12 +104,13 @@ class TestItsmPermissionApplyHelper:
 
         mock_cancel_ticket = mocker.patch("apigateway.service.bk_itsm.cancel_ticket", side_effect=fake_cancel_ticket)
 
-        helper.cancel_permission_apply_ticket("t-001", "admin")
+        helper.cancel_permission_apply_ticket("t-001", "admin", tenant_id="tenant-1")
 
         mock_cancel_ticket.assert_called_once_with(
             system_id="bk-apigateway",
             ticket_id="t-001",
             system_token="token-001",
+            tenant_id="tenant-1",
         )
         assert canceling_operators == ["admin"]
         assert fake_redis.ttl("bk_apigw:itsm_ticket_canceling:t-001") > 0

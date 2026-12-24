@@ -20,13 +20,15 @@ import logging
 from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionRecord, AppResourcePermission
+from apigateway.common.tenant.constants import TENANT_ID_OPERATION
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkitsm import list_approval_tasks
 
 logger = logging.getLogger(__name__)
 
 
-def _get_itsm_approver_for_backfill(ticket_id: str) -> str:
-    approver = list_approval_tasks(ticket_id).get_actual_approver()
+def _get_itsm_approver_for_backfill(ticket_id: str, tenant_id: str = TENANT_ID_OPERATION) -> str:
+    approver = list_approval_tasks(ticket_id, tenant_id=tenant_id).get_actual_approver()
     if not approver:
         logger.info("skip filling itsm approver because approver is empty, ticket_id=%s", ticket_id)
         return ""
@@ -36,13 +38,14 @@ def _get_itsm_approver_for_backfill(ticket_id: str) -> str:
 
 def fill_gateway_or_resource_itsm_approver(grant_dimension: str, record_id: int, ticket_id: str) -> None:
     """回填申请记录及其获批范围内授权的 ITSM 实际审批人。"""
-    approver = _get_itsm_approver_for_backfill(ticket_id)
-    if not approver:
-        return
-
-    record = AppPermissionRecord.objects.filter(id=record_id).first()
+    record = AppPermissionRecord.objects.select_related("gateway").filter(id=record_id).first()
     if not record:
         logger.info("skip filling itsm approver because permission record not found, record_id=%s", record_id)
+        return
+
+    tenant_id = get_tenant_id_for_gateway_maintainers(record.gateway.tenant_mode, record.gateway.tenant_id)
+    approver = _get_itsm_approver_for_backfill(ticket_id, tenant_id=tenant_id)
+    if not approver:
         return
 
     record.handled_by = approver
@@ -72,10 +75,15 @@ def fill_gateway_or_resource_itsm_approver(grant_dimension: str, record_id: int,
 
 def fill_mcp_server_itsm_approver(apply_id: int, ticket_id: str) -> None:
     """回填 MCP 权限申请的 ITSM 实际审批人。"""
-    approver = _get_itsm_approver_for_backfill(ticket_id)
+    apply = MCPServerAppPermissionApply.objects.select_related("mcp_server__gateway").filter(id=apply_id).first()
+    if not apply:
+        logger.info("skip filling itsm approver because mcp apply not found, apply_id=%s", apply_id)
+        return
+
+    gateway = apply.mcp_server.gateway
+    tenant_id = get_tenant_id_for_gateway_maintainers(gateway.tenant_mode, gateway.tenant_id)
+    approver = _get_itsm_approver_for_backfill(ticket_id, tenant_id=tenant_id)
     if not approver:
         return
 
-    updated = MCPServerAppPermissionApply.objects.filter(id=apply_id).update(handled_by=approver)
-    if not updated:
-        logger.info("skip filling itsm approver because mcp apply not found, apply_id=%s", apply_id)
+    MCPServerAppPermissionApply.objects.filter(id=apply_id).update(handled_by=approver)

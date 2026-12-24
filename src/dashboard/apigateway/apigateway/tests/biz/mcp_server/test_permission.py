@@ -395,6 +395,52 @@ class TestMCPServerPermissionHandlerItsm:
         assert apply.itsm_ticket_id == "itsm-001"
         helper.create_permission_apply_ticket.assert_called_once()
         assert helper.create_permission_apply_ticket.call_args.kwargs["apply_reason"] == apply.reason
+        assert helper.create_permission_apply_ticket.call_args.kwargs["tenant_id"] == "default"
+
+    @pytest.mark.parametrize(
+        ("tenant_mode", "gateway_tenant_id", "expected_tenant_id"),
+        [
+            ("single", "tenant-1", "tenant-1"),
+            ("global", "", "system"),
+        ],
+    )
+    def test_create_itsm_tickets_for_applies_passes_gateway_tenant_id(
+        self,
+        settings,
+        mocker,
+        fake_gateway,
+        fake_stage,
+        tenant_mode,
+        gateway_tenant_id,
+        expected_tenant_id,
+    ):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = tenant_mode
+        fake_gateway.tenant_id = gateway_tenant_id
+        fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
+
+        mcp_server = G(MCPServer, gateway=fake_gateway, stage=fake_stage)
+        apply = G(
+            MCPServerAppPermissionApply,
+            bk_app_code="test-app",
+            mcp_server=mcp_server,
+            status=MCPServerAppPermissionApplyStatusEnum.PENDING.value,
+            applied_by="admin",
+            applied_time=now_datetime(),
+            itsm_ticket_id="",
+        )
+
+        helper = mocker.MagicMock()
+        helper.is_ready.return_value = True
+        helper.generate_callback_token.return_value = "cb-token-mcp-001"
+        helper.create_permission_apply_ticket.return_value = {"id": "itsm-001"}
+        mocker.patch("apigateway.biz.mcp_server.permission.ItsmPermissionApplyHelper", return_value=helper)
+
+        MCPServerPermissionHandler._create_itsm_tickets_for_applies(
+            MCPServerAppPermissionApply.objects.filter(id=apply.id)
+        )
+
+        assert helper.create_permission_apply_ticket.call_args.kwargs["tenant_id"] == expected_tenant_id
 
     def test_create_itsm_tickets_for_applies_when_not_ready(self, mocker, fake_gateway, fake_stage, caplog):
         caplog.set_level("WARNING", logger="apigateway.biz.mcp_server.permission")
