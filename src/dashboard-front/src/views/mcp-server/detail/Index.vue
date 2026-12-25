@@ -242,6 +242,7 @@
         <template #main>
           <BkTab
             v-model:active="active"
+            class="mcp-tab"
             type="card-tab"
           >
             <BkTabPanel
@@ -262,7 +263,7 @@
                   </div>
                 </div>
               </template>
-              <div>
+              <div class="panel-content">
                 <ServerTools
                   v-if="item.name === 'tools'"
                   :server="server"
@@ -396,10 +397,12 @@ const statusTag = computed(() => {
   };
 });
 const filteredPanels = computed(() => {
-  if (!isEnablePrompt.value) {
-    panels.value = panels.value.filter(item => !['prompts'].includes(item.name));
-  }
-  return panels.value.filter((item: IPanelType) => item.show);
+  return panels.value.filter((item: IPanelType) => {
+    if (item.name === 'prompts' && !isEnablePrompt.value) {
+      return false;
+    }
+    return item.show;
+  });
 });
 
 const fetchServer = async () => {
@@ -601,12 +604,44 @@ const updateCount = (count?: number, panelName?: string) => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+$tab-min-height: 320px;
+
+// 与 my-gateway 布局 .default-header-view 基础高度一致，仅在未注入变量时兜底
+$view-height-fallback: calc(100vh - 105px);
+
 .page-wrapper {
-  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+
+  // 占满滚动视口，页签按剩余高度自适应、各栏独立滚动；
+  // 视口过矮时由页签最小高度撑开，退化为页面整体滚动
+  height: var(--ag-content-view-height, #{$view-height-fallback});
   padding: 20px;
+  background-color: var(--ag-bg-page);
+
+  > .server-info {
+    flex-shrink: 0;
+  }
 
   .tab-wrapper {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: $tab-min-height;
     border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+
+    > .bk-resize-layout {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .mcp-tab {
+      height: 100%;
+      min-height: 0;
+    }
 
     :deep(.bk-tab-header) {
       .bk-tab-header-item:last-child {
@@ -617,11 +652,33 @@ const updateCount = (count?: number, panelName?: string) => {
     }
 
     :deep(.bk-tab-content) {
+      min-height: 0;
       padding: 0;
+      overflow-y: auto;
       background-color: var(--ag-bg-surface);
+
+      @include custom-scrollbar($horizontal: true);
+
+      .panel-content {
+        height: 100%;
+      }
+    }
+
+    // 右侧接入配置栏独立滚动，不带动整页（不影响 ServerTools 内部左侧工具列表）
+    :deep(.bk-resize-layout-right > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+      overflow-y: auto;
+
+      @include custom-scrollbar($horizontal: true);
+    }
+
+    :deep(.bk-resize-layout-left) {
+      height: 100%;
+      min-height: 0;
     }
 
     .bk-resize-layout-right {
+      gap: 16px;
+
       :deep(>.bk-resize-layout-aside) {
         display: none;
       }

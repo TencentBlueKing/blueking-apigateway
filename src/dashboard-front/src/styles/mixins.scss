@@ -26,13 +26,23 @@
 }
 
 // 细滚动条样式（替代各文件重复引入 sass:color 计算轨道背景色）
-@mixin custom-scrollbar($width: 4px, $thumb-height: 5px) {
+// 默认仅设置纵向；$horizontal: true 时同步收细横向滚动条，避免影响其他页面的横向拖拽
+@mixin custom-scrollbar($width: 4px, $thumb-height: 5px, $horizontal: false) {
   &::-webkit-scrollbar {
     width: $width;
+
+    @if $horizontal {
+      height: $width;
+    }
+
     background-color: var(--ag-scrollbar-track);
   }
 
   &::-webkit-scrollbar-thumb {
+    @if $horizontal and $thumb-height {
+      width: $thumb-height;
+    }
+
     @if $thumb-height {
       height: $thumb-height;
     }
