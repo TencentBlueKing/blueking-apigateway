@@ -525,6 +525,7 @@ defineExpose({ reload });
 <style lang="scss" scoped>
 .agent-market-home {
   box-sizing: border-box;
+  isolation: isolate;
 
   .main {
     width: 100%;
@@ -542,6 +543,15 @@ defineExpose({ reload });
         padding: 24px 0 16px;
         margin-top: -24px;
         background-color: var(--ag-bg-page);
+
+        // 吸顶背景需横向覆盖分类栏间距与页面右侧留白，避免滚动时卡片阴影从两侧露出
+        &::before {
+          position: absolute;
+          inset: 0 -24px 0 -16px;
+          z-index: -1;
+          content: '';
+          background-color: var(--ag-bg-page);
+        }
       }
 
       .market-list {
