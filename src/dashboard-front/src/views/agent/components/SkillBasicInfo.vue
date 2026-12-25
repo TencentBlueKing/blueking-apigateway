@@ -24,10 +24,10 @@
           {{ skill.title }}
         </div>
         <BkTag
-          v-if="showKind"
+          v-if="showKind && skill.kind !== 'gateway'"
           theme="success"
         >
-          {{ skill.kind === 'gateway' ? t('网关') : t('平台内置') }}
+          {{ t('平台内置') }}
         </BkTag>
         <BkTag
           theme="info"
