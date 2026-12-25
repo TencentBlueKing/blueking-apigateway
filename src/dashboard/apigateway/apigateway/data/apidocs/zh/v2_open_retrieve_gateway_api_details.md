@@ -104,8 +104,8 @@
 | id                     | int     | 资源 ID                     |
 | name                   | string  | 资源名称                      |
 | kind                   | string  | 资源类型：`standard` 或 `ai`     |
-| description            | string  | 资源描述，英文请求优先使用英文描述，未设置时返回中文描述                  |
-| description_en         | string  | 资源描述（英文），未设置时为空字符串 |
+| description            | string  | 资源描述（中文）                  |
+| description_en         | string  | 资源描述（英文）                  |
 | method                 | string  | 请求方法（GET、POST 等）          |
 | path                   | string  | 资源路径                      |
 | match_subpath          | boolean | 是否匹配子路径                   |

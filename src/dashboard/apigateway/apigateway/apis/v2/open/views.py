@@ -924,7 +924,8 @@ class GatewayResourceDetailApi(generics.RetrieveAPIView):
             "id": resource_data.id,
             "name": resource_data.name,
             "kind": resource_data.kind,
-            "description": resource_data.description or "",
+            "description": resource_data.description,
+            "description_en": resource_data.description_en,
             "method": resource_data.method,
             "path": resource_data.path,
             "match_subpath": resource_data.match_subpath,
@@ -943,10 +944,6 @@ class GatewayResourceDetailApi(generics.RetrieveAPIView):
                 "oauth2_personal_client_enabled": resource_data.oauth2_personal_client_enabled,
             },
         }
-
-        # 未设置英文描述时，让翻译字段回退到默认描述。
-        if resource_data.description_en:
-            result["description_en"] = resource_data.description_en
 
         output_slz = self.get_serializer(result)
         return OKJsonResponse(data=output_slz.data)

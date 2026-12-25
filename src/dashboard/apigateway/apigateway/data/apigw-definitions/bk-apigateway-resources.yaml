@@ -2785,10 +2785,10 @@ paths:
                         description: 资源类型，standard：普通 API，ai：模型代理 API
                       description:
                         type: string
-                        description: 资源描述，英文请求优先使用英文描述，未设置时返回中文描述
+                        description: 资源描述（中文）
                       description_en:
                         type: string
-                        description: 资源描述（英文），未设置时为空字符串
+                        description: 资源描述（英文）
                       method:
                         type: string
                         description: 请求方法（GET、POST 等）

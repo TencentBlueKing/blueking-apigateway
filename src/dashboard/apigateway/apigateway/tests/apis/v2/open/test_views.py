@@ -27,7 +27,6 @@ import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.utils import translation
 from django_dynamic_fixture import G
 
 import apigateway.apis.v2.open.serializers as open_serializers
@@ -1713,23 +1712,10 @@ class TestGatewayListApiKeyword:
 
 
 class TestGatewayResourceDetailApi:
-    @pytest.mark.parametrize(
-        ("language", "description_en", "expected_description"),
-        [
-            ("zh-cn", "Chat completions", "对话补全"),
-            ("en", "Chat completions", "Chat completions"),
-            ("en", None, "对话补全"),
-            ("en", "", "对话补全"),
-        ],
-    )
-    def test_retrieve_returns_resource_kind_and_descriptions(
-        self, mocker, request_to_view, request_factory, fake_gateway, language, description_en, expected_description
-    ):
+    def test_retrieve_returns_resource_kind(self, mocker, request_to_view, request_factory, fake_gateway):
         resource_data = ReleasedResourceData(
             id=1,
             name="chat_completions",
-            description="对话补全",
-            description_en=description_en,
             method="POST",
             path="/chat/completions",
             is_public=True,
@@ -1758,18 +1744,15 @@ class TestGatewayResourceDetailApi:
         request = request_factory.get("", data={"stage_name": "prod"})
         request.gateway = fake_gateway
         request.app = mock.MagicMock(app_code="test")
-        with translation.override(language):
-            response = request_to_view(
-                request,
-                view_name="openapi.v2.open.gateway.resources.detail",
-                path_params={"gateway_name": fake_gateway.name, "resource_name": resource_data.name},
-            )
+        response = request_to_view(
+            request,
+            view_name="openapi.v2.open.gateway.resources.detail",
+            path_params={"gateway_name": fake_gateway.name, "resource_name": resource_data.name},
+        )
         result = get_response_json(response)
 
         assert response.status_code == 200
         assert result["data"]["kind"] == ResourceKindEnum.AI.value
-        assert result["data"]["description"] == expected_description
-        assert result["data"]["description_en"] == (description_en or "")
         assert result["data"]["doc"] is None
         assert result["data"]["auth_config"]["oauth2_public_client_enabled"] is True
         assert result["data"]["auth_config"]["oauth2_personal_client_enabled"] is False

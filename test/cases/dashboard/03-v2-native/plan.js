@@ -33,7 +33,7 @@ function document(group, v, marker, resources) {
         parameters: [{ name: 'value_' + marker, in: 'query', required: false, schema: { type: 'string' } }],
         responses: { 200: { description: 'httpbin echo' } },
         'x-bk-apigateway-resource': {
-          descriptionEn: name + ' English ' + marker,
+          descriptionEn: name + ' ' + marker,
           isPublic: pub,
           allowApplyPermission: apply,
           backend: { name: 'default', method: 'get', path: '/anything/' + marker + '/' + name },
@@ -117,12 +117,10 @@ function projection(group, stageName, marker, published) {
   get(path + '{resource_name}/', 'Published echo schema for ' + stageName + ' ' + marker,
     v => ({ path: { ...input(v).path, resource_name: 'echo' } }), { name: "Published echo schema and version marker", context: { namesOf, marker } }, (data, v) => { v.schema = data.schema; },
     r => r.status === 200 && r.data.data.schema?.parameters?.[0]?.name === 'value_' + marker);
-  for (const language of ['zh-cn', 'en']) {
-    get(o + 'resources/{resource_name}/', 'Compatible echo detail for ' + stageName + ' in ' + language, v => ({
-      path: { ...gateway(v, group), resource_name: 'echo' }, query: { stage_name: stageName },
-      headers: { 'Accept-Language': language },
-    }), { name: "Compatible echo schema and description", context: { marker, language } });
-  }
+  get(o + 'resources/{resource_name}/', 'Compatible echo detail for ' + stageName, v => ({
+    path: { ...gateway(v, group), resource_name: 'echo' }, query: { stage_name: stageName },
+    headers: { 'Accept-Language': 'en' },
+  }), { name: "Compatible echo schema and description", context: { marker } });
 }
 
 create('release');

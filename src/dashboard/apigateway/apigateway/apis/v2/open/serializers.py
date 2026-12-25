@@ -655,9 +655,11 @@ class GatewayResourceDetailOutputSLZ(serializers.Serializer):
         help_text="资源类型",
     )
     description = SerializerTranslatedField(
-        translated_fields={"en": "description_en"}, read_only=True, help_text="当前语言的资源描述"
+        default_field="description_i18n",
+        translated_fields={"en": "description_en"},
+        read_only=True,
+        help_text="资源描述",
     )
-    description_en = serializers.CharField(read_only=True, default="", help_text="资源描述（英文）")
     method = serializers.CharField(read_only=True, help_text="请求方法")
     path = serializers.CharField(read_only=True, help_text="资源路径")
     match_subpath = serializers.BooleanField(read_only=True, help_text="是否匹配子路径")
