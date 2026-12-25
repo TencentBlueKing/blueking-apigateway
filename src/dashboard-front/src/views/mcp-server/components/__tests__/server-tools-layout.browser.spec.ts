@@ -28,7 +28,10 @@ vi.mock('@/services/source/gateway/mcp-server/server', () => ({
 vi.mock('@/services/source/mcp-marketplace', () => ({
   getMcpServerToolDoc: vi.fn().mockResolvedValue({
     type: 'http',
-    content: '## 请求地址\n\n| 环境 | 请求方法 | 请求地址 |\n| --- | --- | --- |\n| prod | GET | https://bkapi-dev.paas3-dev.bktencent.com/api/bk-apigateway/prod/api/v2/open/gateways/ |',
+    content: Array.from(
+      { length: 80 },
+      (_, i) => `## Section ${i}\n\n${'content '.repeat(30)}`,
+    ).join('\n\n'),
     updated_time: '2026-12-23 14:16:19+0800',
     schema: {},
   }),
@@ -48,22 +51,35 @@ const TOOL = {
   labels: [],
 };
 
+const Host = defineComponent({
+  props: {
+    tools: {
+      type: Array,
+      default: () => [TOOL],
+    },
+
+    width: {
+      type: String,
+      default: '697px',
+    },
+  },
+
+  setup(props) {
+    return () => h('div', { style: `width: ${props.width}; height: 600px` }, h(ServerTools, {
+      page: 'market',
+      server: {
+        id: 12,
+        name: 'bk-apigateway-prod-context',
+        title: '蓝鲸网关-Context',
+        description: '',
+        tools: props.tools,
+      } as unknown as IMCPServerRetrieveOutput,
+    }));
+  },
+});
+
 describe('ServerTools 1440 视口小屏幕布局', () => {
   it('工具基本信息在窄宽度下自动换行展示，不溢出主内容区', async () => {
-    const Host = defineComponent({
-      setup() {
-        return () => h('div', { style: 'width: 697px; height: 600px' }, h(ServerTools, {
-          page: 'market',
-          server: {
-            id: 12,
-            name: 'bk-apigateway-prod-context',
-            title: '蓝鲸网关-Context',
-            description: '',
-            tools: [TOOL],
-          } as unknown as IMCPServerRetrieveOutput,
-        }));
-      },
-    });
     const { screen } = await renderWithApp(Host);
 
     await vi.waitFor(() => {
@@ -78,5 +94,61 @@ describe('ServerTools 1440 视口小屏幕布局', () => {
     cells.forEach((cell) => {
       expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(mainContent.getBoundingClientRect().right + 1);
     });
+  });
+
+  it('搜索框固定，工具列表与详情正文各自滚动且滚动条样式一致', async () => {
+    const manyTools = Array.from({ length: 40 }, (_, i) => ({
+      ...TOOL,
+      id: i + 1,
+      name: `tool_${i + 1}`,
+      tool_name: `tool_${i + 1}`,
+      description: `description ${i + 1}`,
+    }));
+    const { screen } = await renderWithApp(Host, {
+      props: {
+        tools: manyTools,
+        width: '1200px',
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(screen.container.querySelector('#toolDocMarkdown')).not.toBeNull();
+    });
+
+    const wrapper = screen.container.querySelector<HTMLElement>('.mcp-tool-wrapper')!;
+    const header = screen.container.querySelector<HTMLElement>('.left-aside-header')!;
+    const toolList = screen.container.querySelector<HTMLElement>('.tool-list')!;
+    const mainContent = screen.container.querySelector<HTMLElement>('.main-content-wrap')!;
+    const asideContent = screen.container.querySelector<HTMLElement>(
+      '.bk-resize-layout-left > .bk-resize-layout-aside .bk-resize-layout-aside-content',
+    )!;
+    const headerTop = header.getBoundingClientRect().top;
+
+    toolList.scrollTop = 300;
+    mainContent.scrollTop = 300;
+
+    expect(header.getBoundingClientRect().top).toBe(headerTop);
+    expect(toolList.scrollHeight).toBeGreaterThan(toolList.clientHeight);
+    expect(toolList.scrollTop).toBeGreaterThan(0);
+    expect(mainContent.scrollHeight).toBeGreaterThan(mainContent.clientHeight);
+    expect(mainContent.scrollTop).toBeGreaterThan(0);
+    expect(asideContent.scrollHeight).toBeLessThanOrEqual(asideContent.clientHeight + 1);
+    expect(getComputedStyle(mainContent, '::-webkit-scrollbar').width)
+      .toBe(getComputedStyle(toolList, '::-webkit-scrollbar').width);
+    const gap = mainContent.getBoundingClientRect().left - header.getBoundingClientRect().right;
+    const leftAside = screen.container.querySelector<HTMLElement>(
+      '.bk-resize-layout-left > .bk-resize-layout-aside',
+    )!;
+    expect(getComputedStyle(wrapper).backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(getComputedStyle(leftAside).borderRightWidth).toBe('1px');
+    expect(getComputedStyle(leftAside).borderRightColor).toBe('rgb(234, 235, 240)');
+    expect(getComputedStyle(mainContent, '::-webkit-scrollbar').height).toBe('4px');
+    expect(getComputedStyle(mainContent, '::-webkit-scrollbar-thumb').width).toBe('5px');
+    expect(gap).toBeGreaterThanOrEqual(16);
+    expect(gap).toBeLessThanOrEqual(17);
+    const toolItem = screen.container.querySelector<HTMLElement>('.tool-item')!;
+    expect(getComputedStyle(toolList).paddingRight).toBe('0px');
+    expect(getComputedStyle(toolItem).paddingRight).toBe('16px');
+    expect(toolItem.getBoundingClientRect().right).toBe(toolList.getBoundingClientRect().right);
   });
 });

@@ -266,16 +266,11 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
 .tab-wrapper {
   @include surface-card;
 
-  position: sticky;
-  top: 0;
-  z-index: 10;
   display: flex;
   flex: 1;
   flex-direction: column;
   width: 100%;
   min-height: $tab-min-height;
-
-  // 不使用 overflow: hidden，避免截断吸顶效果
 }
 
 .skill-doc.is-embedded .tab-wrapper {

@@ -28,7 +28,10 @@
     >
       <!--  左栏，API 列表  -->
       <template #aside>
-        <BkLoading :loading="serverToolLoading">
+        <BkLoading
+          :loading="serverToolLoading"
+          class="left-aside-loading"
+        >
           <div
             class="left-aside-wrap"
             :class="toolCollapseMargin"
@@ -48,7 +51,7 @@
               </main>
             </header>
             <!--  API 列表  -->
-            <main class="tool-list custom-scroll-bar h-full">
+            <main class="tool-list custom-scroll-bar">
               <template v-if="filteredToolList.length">
                 <BkCollapse
                   v-model="activeGroupPanelNames"
@@ -138,7 +141,7 @@
       </template>
       <!--  中间栏，当前 API 文档内容  -->
       <template #main>
-        <div class="main-content-wrap">
+        <div class="main-content-wrap custom-scroll-bar">
           <template v-if="selectedTool">
             <header class="tool-name">
               <div
@@ -651,18 +654,45 @@ onMounted(() => {
 @use '@/styles/mixins' as *;
 
 .mcp-tool-wrapper {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+  background-color: var(--ag-bg-surface);
   box-shadow: var(--ag-shadow-card);
 
+  // 左栏容器与 BkLoading 外层需占满高度，才能让搜索框固定、工具列表独立滚动
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside .left-aside-loading) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .left-aside-wrap {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     width: auto;
     min-width: 230px;
-    height: 100%;
+    min-height: 0;
+    overflow: hidden;
     background-color: var(--ag-bg-surface);
     border-radius: var(--ag-radius-sm);
 
+    &.hidden {
+      display: none;
+    }
+
     .left-aside-header {
+      flex-shrink: 0;
       padding: 24px 16px;
 
       .title {
@@ -677,12 +707,11 @@ onMounted(() => {
     }
 
     .tool-list {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
 
       .tool-group-collapse {
-        max-height: 100%;
-        overflow: auto;
-
         :deep(.bk-collapse-item) {
           margin-bottom: 12px;
         }
@@ -690,8 +719,6 @@ onMounted(() => {
         :deep(.icon-angle-right) {
           display: none;
         }
-
-        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -733,6 +760,7 @@ onMounted(() => {
         flex-direction: column;
         justify-content: center;
         height: 48px;
+        padding-right: 16px;
         padding-left: 52px;
         cursor: pointer;
         background: var(--ag-bg-surface);
@@ -763,6 +791,7 @@ onMounted(() => {
   }
 
   .main-content-wrap {
+    height: 100%;
     container-type: inline-size;
     overflow-y: auto;
     background-color: var(--ag-bg-surface);
@@ -828,6 +857,12 @@ onMounted(() => {
 
   :deep(.bk-resize-layout.bk-resize-layout-left) {
     flex: 1 !important;
+    gap: 16px;
+    min-height: 0;
+  }
+
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside) {
+    border-right: 1px solid var(--ag-border-color-light);
   }
 
   // 去掉右侧伸缩栏的拉伸线
@@ -850,7 +885,7 @@ onMounted(() => {
 }
 
 .custom-scroll-bar {
-  @include custom-scrollbar;
+  @include custom-scrollbar($horizontal: true);
 
   &::-webkit-scrollbar-track {
     background: transparent;
