@@ -215,6 +215,11 @@ const createGateway = (overrides: Record<string, unknown> = {}) => ({
 const mountLayout = async (options: {
   gatewayId?: number
   gateways?: ReturnType<typeof createGateway>[]
+  currentGateway?: Record<string, unknown>
+  listPromise?: Promise<{
+    count: number
+    results: ReturnType<typeof createGateway>[]
+  }>
 } = {}) => {
   const gatewayId = options.gatewayId ?? 1;
   routeState.params.id = String(gatewayId);
@@ -228,6 +233,7 @@ const mountLayout = async (options: {
     status: 1,
     is_deprecated: gatewayId === 1,
     deprecated_note: gatewayId === 1 ? '订单接口已迁移至 order-v2，请在 2027 年 3 月 31 日前完成切换。' : '',
+    ...options.currentGateway,
   });
   const roleStore = useGatewayRoleStore();
   roleStore.roles = {
@@ -237,10 +243,15 @@ const mountLayout = async (options: {
     },
   };
 
-  getGatewayListMock.mockResolvedValue({
-    count: (options.gateways ?? []).length,
-    results: options.gateways ?? [],
-  });
+  if (options.listPromise) {
+    getGatewayListMock.mockReturnValue(options.listPromise);
+  }
+  else {
+    getGatewayListMock.mockResolvedValue({
+      count: (options.gateways ?? []).length,
+      results: options.gateways ?? [],
+    });
+  }
 
   const wrapper = mount(MyGatewayLayout, {
     global: {
@@ -342,6 +353,68 @@ describe('layout/my-gateway 网关切换器弃用标记', () => {
     const options = wrapper.findAll('.select-option');
     expect(options[0].get('.bk-tag[data-theme="danger"]').text()).toBe('deprecated');
     expect(options[1].find('.bk-tag[data-theme="danger"]').exists()).toBe(false);
+  });
+
+  it('网关列表异步返回前，使用网关详情展示当前网关名称与弃用标记，列表返回后保持一致', async () => {
+    let resolveList!: (value: {
+      count: number
+      results: ReturnType<typeof createGateway>[]
+    }) => void;
+    const listPromise = new Promise<{
+      count: number
+      results: ReturnType<typeof createGateway>[]
+    }>((resolve) => {
+      resolveList = resolve;
+    });
+    const detail = createGateway();
+    const { wrapper } = await mountLayout({
+      gatewayId: 1,
+      currentGateway: {
+        name: detail.name,
+        display_name: detail.display_name,
+      },
+      listPromise,
+    });
+
+    const trigger = wrapper.get('.gateway-select-trigger');
+    expect(trigger.get('.gateway-select-name').text()).toBe('订单中心（旧版） (demo)');
+    expect(trigger.find('.gateway-deprecated-tag').exists()).toBe(true);
+    expect(wrapper.findAll('.select-option')).toHaveLength(0);
+
+    resolveList({
+      count: 1,
+      results: [detail],
+    });
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.get('.gateway-select-trigger .gateway-select-name').text()).toBe('订单中心（旧版） (demo)');
+    expect(wrapper.findAll('.select-option')).toHaveLength(1);
+  });
+
+  it('网关列表不包含当前网关时，回退到网关详情展示名称与弃用标记', async () => {
+    const { wrapper } = await mountLayout({
+      gatewayId: 1,
+      gateways: [
+        createGateway({
+          id: 2,
+          name: 'order-v2',
+          display_name: '订单中心 V2',
+          is_deprecated: false,
+          deprecated_note: null,
+        }),
+      ],
+      currentGateway: {
+        name: 'demo',
+        display_name: '订单中心（旧版）',
+        is_deprecated: true,
+        deprecated_note: '订单接口已迁移至 order-v2，请在 2027 年 3 月 31 日前完成切换。',
+      },
+    });
+
+    const trigger = wrapper.get('.gateway-select-trigger');
+    expect(trigger.get('.gateway-select-name').text()).toBe('订单中心（旧版） (demo)');
+    expect(trigger.get('.gateway-deprecated-tag').text()).toBe('deprecated');
   });
 
   it('基本信息页修改弃用说明或取消弃用后，选择器与下拉选项同步更新', async () => {
