@@ -196,7 +196,7 @@
 
 <script lang="tsx" setup>
 import { openExternalLink } from '@/utils/safe-open';
-import { Button, Form, Message, PopConfirm } from 'bkui-vue';
+import { Button, Form, Message, PopConfirm, Popover } from 'bkui-vue';
 import { cloneDeep, debounce } from 'lodash-es';
 import type { IDropList, IFormMethod } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
@@ -448,6 +448,7 @@ const tableColumns = computed<ITableColumn<IMCPPermissionRow>[]>(() => {
       fixed: 'right',
       cell: (_h, { row }) => {
         if (isAppPerm.value) {
+          const isDisabledDel = ['public', 'personal'].includes(row.bk_app_code);
           return (
             <PopConfirm
               placement="top"
@@ -458,12 +459,18 @@ const tableColumns = computed<ITableColumn<IMCPPermissionRow>[]>(() => {
                 getList();
               }}
             >
-              <Button
-                text
-                theme="primary"
+              <Popover
+                content={t('OAuth2 内置客户端的 MCPServer 应用权限不允许删除。')}
+                disabled={!isDisabledDel}
               >
-                { t('删除') }
-              </Button>
+                <Button
+                  text
+                  theme="primary"
+                  disabled={isDisabledDel}
+                >
+                  { t('删除') }
+                </Button>
+              </Popover>
             </PopConfirm>
           );
         }
