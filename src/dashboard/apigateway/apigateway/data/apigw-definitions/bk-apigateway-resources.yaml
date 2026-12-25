@@ -3702,9 +3702,19 @@ paths:
                       url:
                         type: string
                         description: MCPServer 访问地址
-                      guideline:
-                        type: string
-                        description: MCPServer 使用指南
+                      install:
+                        type: object
+                        description: MCP Server 安装信息
+                        required: [headers, prompt]
+                        properties:
+                          headers:
+                            type: object
+                            description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                            additionalProperties:
+                              type: string
+                          prompt:
+                            type: string
+                            description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                       tools:
                         type: array
                         description: MCPServer 工具列表
@@ -4399,6 +4409,19 @@ paths:
                             url:
                               type: string
                               description: mcp_server 访问地址
+                            install:
+                              type: object
+                              description: MCP Server 安装信息
+                              required: [headers, prompt]
+                              properties:
+                                headers:
+                                  type: object
+                                  description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                                  additionalProperties:
+                                    type: string
+                                prompt:
+                                  type: string
+                                  description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                             application_url:
                               type: string
                               description: 应用态 URL
@@ -4412,6 +4435,11 @@ paths:
                                   type: integer
                                 name:
                                   type: string
+                                display_name:
+                                  type: string
+                                  maxLength: 64
+                                  description: 网关展示名
+                                  example: 蓝鲸 API 网关
                                 maintainers:
                                   type: array
                                   items:
@@ -4515,6 +4543,19 @@ paths:
                       url:
                         type: string
                         description: MCPServer 访问地址
+                      install:
+                        type: object
+                        description: MCP Server 安装信息
+                        required: [headers, prompt]
+                        properties:
+                          headers:
+                            type: object
+                            description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                            additionalProperties:
+                              type: string
+                          prompt:
+                            type: string
+                            description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                       guideline:
                         type: string
                         description: MCPServer 使用指南

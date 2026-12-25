@@ -25,9 +25,17 @@ assert {
   res.body.data.protocol_type: isDefined
   res.body.data.oauth2_public_client_enabled: isDefined
   res.body.data.url: isDefined
-  res.body.data.guideline: isDefined
   res.body.data.tools: isDefined
   res.body.data.maintainers: isDefined
   res.body.data.updated_time: isDefined
   res.body.data.created_time: isDefined
+}
+
+tests {
+  test("MCP detail includes installation instructions", function () {
+    const row = res.getBody().data;
+    expect(row.install.headers).to.be.an('object');
+    expect(row.install.prompt).to.be.a('string').and.not.empty;
+    expect(row).not.to.have.property('guideline');
+  });
 }

@@ -35,4 +35,9 @@ tests {
   test("User MCP detail matches the listed server", function () {
     expect(res.getBody().data.id).to.equal(Number(bru.getVar('user_mcp_server_id')));
   });
+  test("MCP detail includes installation instructions", function () {
+    const row = res.getBody().data;
+    expect(row.install.headers).to.be.an('object');
+    expect(row.install.prompt).to.be.a('string').and.not.empty;
+  });
 }

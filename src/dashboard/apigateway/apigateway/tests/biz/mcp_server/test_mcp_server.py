@@ -1540,6 +1540,8 @@ class TestMCPServerHandler:
     def test_build_install(self, public, personal, protocol, transport):
         server = MCPServer(
             name="test-server",
+            id=123,
+            is_public=True,
             title="untrusted title",
             description="untrusted description",
             protocol_type=protocol,
@@ -1547,9 +1549,8 @@ class TestMCPServerHandler:
             oauth2_personal_client_enabled=personal,
         )
         url = "https://example.com/test-server/"
-        detail_url = "https://example.com/details/1/"
 
-        install = MCPServerHandler.build_install(server, url, detail_url, tenant_id=None)
+        install = MCPServerHandler.build_install(server, url, tenant_id=None)
 
         assert install["headers"] == {}
         prompt = install["prompt"]
@@ -1565,7 +1566,7 @@ class TestMCPServerHandler:
             assert transport in prompt
             assert "tools/list" in prompt
         else:
-            assert detail_url in prompt
+            assert "/mcp-market-details/123/" in prompt
             assert "manual" in prompt
             assert url not in prompt
 
