@@ -20,17 +20,14 @@ package mcp_test
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http/httptest"
-	"reflect"
 	"strings"
 	"time"
 
 	"github.com/TencentBlueKing/gopkg/cache"
 	"github.com/TencentBlueKing/gopkg/cache/memory"
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -52,7 +49,7 @@ var _ = Describe("MCP Load Functions", func() {
 	)
 
 	BeforeEach(func() {
-		mcpProxy = proxy.NewMCPProxy("", "")
+		mcpProxy = proxy.NewMCPProxy("", "", false)
 		ctx = context.Background()
 		openapiSpec = &openapi3.T{
 			OpenAPI: "3.0.0",
@@ -507,15 +504,7 @@ var _ = Describe("MCP Load Functions", func() {
 		})
 	})
 
-	It("should flag native SDK support for server descriptions", func() {
-		_, supported := reflect.TypeFor[sdkmcp.Implementation]().FieldByName("Description")
-		Expect(supported).To(
-			BeFalse(),
-			"go-sdk now has Implementation.Description; revisit withServerDescription and preserve description refresh",
-		)
-	})
-
-	DescribeTable("publishes the current server description on initialize", func(protocol string) {
+	DescribeTable("sets the server description at creation", func(protocol, otherProtocol string) {
 		previousPromptCache := cacheimpls.GetMCPServerPromptCache()
 		cacheimpls.SetMCPServerPromptCache(memory.NewCache(
 			"mockPromptCache", func(context.Context, cache.Key) (any, error) {
@@ -534,90 +523,100 @@ var _ = Describe("MCP Load Functions", func() {
 			ResourceNames: model.ArrayString{"getUsers"},
 			ProtocolType:  protocol,
 		}
-		initial := mcppkg.NewServerLoadResult(
-			definition, release, mcppkg.NewConfigWithOpenAPISpec(42, openapiSpec), nil, false, true, true,
-		)
-		mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{initial})
 
-		server := mcpProxy.GetMCPServer(definition.Name)
-		Expect(server).NotTo(BeNil())
-		handler := server.HandleSSE()
-		if protocol == constant.MCPServerProtocolTypeStreamableHTTP {
-			handler = server.HandleMCP()
+		apply := func() *proxy.MCPServer {
+			needLoad := mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)
+			var conf *mcppkg.Config
+			if needLoad {
+				conf = mcppkg.NewConfigWithOpenAPISpec(release.ResourceVersionID, openapiSpec)
+			}
+			result := mcppkg.NewServerLoadResult(
+				definition,
+				release,
+				conf,
+				nil,
+				!needLoad,
+				!mcpProxy.IsMCPServerExist(definition.Name),
+				needLoad,
+			)
+			stats, _ := mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{result})
+			_, _, _, failures := mcppkg.GetLoadStatsValues(stats)
+			Expect(failures).To(BeZero())
+			server := mcpProxy.GetMCPServer(definition.Name)
+			Expect(server).NotTo(BeNil())
+			return server
 		}
-		httpServer := httptest.NewServer(handler)
-		DeferCleanup(httpServer.Close)
 
-		initialize := func() map[string]string {
+		initialize := func(server *proxy.MCPServer) *sdkmcp.InitializeResult {
+			handler := server.HandleSSE()
+			if server.IsStreamableHTTP() {
+				handler = server.HandleMCP()
+			}
+			httpServer := httptest.NewServer(handler)
+			defer httpServer.Close()
+
 			initCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
 			defer cancel()
 			var transport sdkmcp.Transport = &sdkmcp.SSEClientTransport{Endpoint: httpServer.URL}
-			if protocol == constant.MCPServerProtocolTypeStreamableHTTP {
+			if server.IsStreamableHTTP() {
 				transport = &sdkmcp.StreamableClientTransport{
 					Endpoint:             httpServer.URL,
 					DisableStandaloneSSE: true,
 				}
 			}
-			conn, err := transport.Connect(initCtx)
+			client := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "test", Version: "1"}, nil)
+			session, err := client.Connect(initCtx, transport, &sdkmcp.ClientSessionOptions{
+				ProtocolVersion: "2025-11-25",
+			})
 			Expect(err).NotTo(HaveOccurred())
-			defer func() { _ = conn.Close() }()
-			request, err := jsonrpc.DecodeMessage([]byte(`{
-				"jsonrpc":"2.0","id":1,"method":"initialize",
-				"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}
-			}`))
-			Expect(err).NotTo(HaveOccurred())
-			Expect(conn.Write(initCtx, request)).To(Succeed())
-			message, err := conn.Read(initCtx)
-			Expect(err).NotTo(HaveOccurred())
-			response, ok := message.(*jsonrpc.Response)
-			Expect(ok).To(BeTrue())
-			Expect(response.Error).To(BeNil())
-			var result struct {
-				ProtocolVersion string            `json:"protocolVersion"`
-				Capabilities    map[string]any    `json:"capabilities"`
-				ServerInfo      map[string]string `json:"serverInfo"`
-			}
-			Expect(json.Unmarshal(response.Result, &result)).To(Succeed())
+			defer func() { _ = session.Close() }()
+			result := session.InitializeResult()
 			Expect(result.ProtocolVersion).To(Equal("2025-11-25"))
-			Expect(result.Capabilities).To(HaveKey("tools"))
-			Expect(result.ServerInfo).To(HaveKeyWithValue("name", definition.Name))
-			Expect(result.ServerInfo).To(HaveKeyWithValue("version", "42"))
-			return result.ServerInfo
+			Expect(result.Capabilities.Tools).NotTo(BeNil())
+			Expect(result.ServerInfo.Name).To(Equal(definition.Name))
+			return result
 		}
 
-		Expect(initialize()).To(HaveKeyWithValue("description", atLimit))
+		server := apply()
+		info := initialize(server).ServerInfo
+		Expect(info.Version).To(Equal("42"))
+		Expect(info.Description).To(Equal(atLimit))
 		Expect(definition.Description).To(Equal(initialDescription))
 
-		asciiAtLimit := strings.Repeat("a", 2048)
-		for _, example := range []struct {
-			name        string
-			description string
-			want        string
-		}{
-			{name: "short Chinese description", description: "更新后的描述", want: "更新后的描述"},
-			{name: "exactly 2048 Chinese characters", description: atLimit, want: atLimit},
-			{name: "overlong Chinese description", description: atLimit + "工具", want: atLimit},
-			{name: "very long ASCII description", description: strings.Repeat(asciiAtLimit, 32), want: asciiAtLimit},
-			{name: "cleared description"},
-		} {
-			By(example.name)
-			definition.Description = example.description
-			Expect(mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)).To(BeFalse())
-			refresh := mcppkg.NewServerLoadResult(definition, release, nil, nil, true, false, false)
-			mcppkg.ApplyServerChangesForTest(ctx, mcpProxy, []*mcppkg.ServerLoadResult{refresh})
-			Expect(mcpProxy.GetMCPServer(definition.Name)).To(BeIdenticalTo(server))
+		By("retaining the initial description after a description-only change")
+		const updatedDescription = "更新后的描述"
+		definition.Description = updatedDescription
+		Expect(mcppkg.CheckNeedLoadForTest(mcpProxy, definition, release)).To(BeFalse())
+		Expect(apply()).To(BeIdenticalTo(server))
+		Expect(initialize(server).ServerInfo.Description).To(Equal(atLimit))
 
-			info := initialize()
-			if example.want == "" {
-				Expect(info).NotTo(HaveKey("description"))
-			} else {
-				Expect(info["description"]).To(Equal(example.want))
-			}
-			Expect(definition.Description).To(Equal(example.description))
-		}
+		By("updating tools and keeping the initial description on a new Release")
+		release.ResourceVersionID++
+		definition.ResourceNames = model.ArrayString{"createUser"}
+		Expect(apply()).To(BeIdenticalTo(server))
+		Expect(server.GetResourceVersionID()).To(Equal(43))
+		Expect(server.GetTools()).To(ConsistOf("createUser"))
+		Expect(initialize(server).ServerInfo.Description).To(Equal(atLimit))
+
+		By("publishing the updated description after a protocol change recreates the server")
+		definition.ProtocolType = otherProtocol
+		recreated := apply()
+		Expect(recreated).NotTo(BeIdenticalTo(server))
+		Expect(initialize(recreated).ServerInfo.Description).To(Equal(updatedDescription))
+
+		By("clearing the description when the server is recreated again")
+		definition.Description = ""
+		definition.ProtocolType = protocol
+		cleared := apply()
+		Expect(cleared).NotTo(BeIdenticalTo(recreated))
+		Expect(initialize(cleared).ServerInfo.Description).To(BeEmpty())
 	},
-		Entry("SSE", constant.MCPServerProtocolTypeSSE),
-		Entry("Streamable HTTP", constant.MCPServerProtocolTypeStreamableHTTP),
+		Entry("SSE", constant.MCPServerProtocolTypeSSE, constant.MCPServerProtocolTypeStreamableHTTP),
+		Entry(
+			"Streamable HTTP",
+			constant.MCPServerProtocolTypeStreamableHTTP,
+			constant.MCPServerProtocolTypeSSE,
+		),
 	)
 
 	Describe("applyServerChanges", func() {

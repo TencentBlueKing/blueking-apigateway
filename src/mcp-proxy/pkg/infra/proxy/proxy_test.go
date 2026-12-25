@@ -30,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -40,6 +41,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-openapi/runtime"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -65,7 +67,7 @@ import (
 var _ = Describe("MCPProxy", func() {
 	Describe("NewMCPProxy", func() {
 		It("should create a new MCPProxy instance", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 
 			Expect(proxy).NotTo(BeNil())
 			Expect(proxy.mcpServers).NotTo(BeNil())
@@ -80,7 +82,7 @@ var _ = Describe("MCPProxy", func() {
 		var proxy *MCPProxy
 
 		BeforeEach(func() {
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should return false for non-existent server", func() {
@@ -100,7 +102,7 @@ var _ = Describe("MCPProxy", func() {
 		var proxy *MCPProxy
 
 		BeforeEach(func() {
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should return nil for non-existent server", func() {
@@ -121,7 +123,7 @@ var _ = Describe("MCPProxy", func() {
 
 	Describe("AddMCPServer", func() {
 		It("should add server to proxy", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			mockServer := &MCPServer{name: "test-server"}
 
 			proxy.AddMCPServer("test-server", mockServer)
@@ -131,7 +133,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should add multiple servers", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			server1 := &MCPServer{name: "server1"}
 			server2 := &MCPServer{name: "server2"}
 
@@ -147,7 +149,7 @@ var _ = Describe("MCPProxy", func() {
 		var proxy *MCPProxy
 
 		BeforeEach(func() {
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should return empty list initially", func() {
@@ -179,14 +181,14 @@ var _ = Describe("MCPProxy", func() {
 
 	Describe("DeleteMCPServer", func() {
 		It("should not panic when deleting non-existent server", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			Expect(func() {
 				proxy.DeleteMCPServer("non-existent")
 			}).NotTo(Panic())
 		})
 
 		It("should mark server as existing before deletion", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			proxy.rwLock.Lock()
 			proxy.mcpServers["test-server"] = &MCPServer{name: "test-server"}
 			proxy.activeMCPServers["test-server"] = struct{}{}
@@ -209,14 +211,14 @@ var _ = Describe("MCPProxy", func() {
 		}
 
 		It("should return empty list when no servers exist", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			names := proxy.CleanupAll()
 			Expect(names).To(BeEmpty())
 			Expect(proxy.GetActiveMCPServerNames()).To(BeEmpty())
 		})
 
 		It("should remove all servers and return their names", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			// Manually add servers and mark them as active
 			proxy.rwLock.Lock()
 			proxy.mcpServers["server1"] = newTestMCPServer("server1")
@@ -239,7 +241,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should be safe to call multiple times", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			proxy.rwLock.Lock()
 			proxy.mcpServers["server1"] = newTestMCPServer("server1")
 			proxy.activeMCPServers["server1"] = struct{}{}
@@ -266,13 +268,13 @@ var _ = Describe("MCPProxy", func() {
 		}
 
 		It("should return empty when no servers exist", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			deleted := proxy.CleanupStale(map[string]struct{}{})
 			Expect(deleted).To(BeEmpty())
 		})
 
 		It("should delete servers not in active set", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			proxy.rwLock.Lock()
 			proxy.mcpServers["server1"] = newTestMCPServer("server1")
 			proxy.mcpServers["server2"] = newTestMCPServer("server2")
@@ -296,7 +298,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should return empty when all servers are active", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			proxy.rwLock.Lock()
 			proxy.mcpServers["server1"] = newTestMCPServer("server1")
 			proxy.activeMCPServers["server1"] = struct{}{}
@@ -311,7 +313,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should delete all servers when active set is empty", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			proxy.rwLock.Lock()
 			proxy.mcpServers["server1"] = newTestMCPServer("server1")
 			proxy.mcpServers["server2"] = newTestMCPServer("server2")
@@ -328,7 +330,7 @@ var _ = Describe("MCPProxy", func() {
 
 	Describe("Run", func() {
 		It("should not panic with no servers", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			ctx := context.Background()
 
 			Expect(func() {
@@ -338,7 +340,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should skip already active servers", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 			ctx := context.Background()
 
 			// Mark server as active without adding it
@@ -357,7 +359,7 @@ var _ = Describe("MCPProxy", func() {
 
 		BeforeEach(func() {
 			gin.SetMode(gin.TestMode)
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should return error for non-existent server", func() {
@@ -375,7 +377,7 @@ var _ = Describe("MCPProxy", func() {
 		})
 
 		It("should serve the application SSE endpoint independently", func() {
-			proxy := NewMCPProxy("/public", "/public")
+			proxy := NewMCPProxy("/public", "/public", false)
 			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}})).To(Succeed())
 			proxy.GetMCPServer("test-server").SSEHandler = nil
 
@@ -395,6 +397,22 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusOK))
 			Expect(w.Body.String()).To(ContainSubstring("/public/test-server/application/sse?"))
+		})
+
+		It("uses the legacy protocol when the 2026 protocol switch is enabled", func(ctx SpecContext) {
+			callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			DeferCleanup(cancel)
+			proxy := NewMCPProxy("", "", true)
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{Name: "test-server"}})).To(Succeed())
+			server := httptest.NewServer(proxy.GetMCPServer("test-server").HandleSSE())
+			DeferCleanup(server.Close)
+
+			client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1"}, nil)
+			session, err := client.Connect(callCtx, &mcp.SSEClientTransport{Endpoint: server.URL}, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = session.Close() })
+			Expect(session.InitializeResult().ProtocolVersion).To(Equal("2025-11-25"))
+			Expect(session.Ping(callCtx, nil)).To(Succeed())
 		})
 
 		DescribeTable("should deliver SSE messages on the connection route",
@@ -438,7 +456,7 @@ var _ = Describe("MCPProxy", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(endpoint.Path).To(Equal(connectionPath))
 
-				postStatus := func(path string, body io.Reader) int {
+				postStatus := func(path, contentType string, body io.Reader) int {
 					message := *endpoint
 					message.Path = path
 					post, err := http.NewRequestWithContext(
@@ -448,7 +466,9 @@ var _ = Describe("MCPProxy", func() {
 						body,
 					)
 					Expect(err).NotTo(HaveOccurred())
-					post.Header.Set("Content-Type", "application/json")
+					if contentType != "" {
+						post.Header.Set("Content-Type", contentType)
+					}
 					response, err := client.Do(post)
 					Expect(err).NotTo(HaveOccurred())
 					defer response.Body.Close()
@@ -456,9 +476,18 @@ var _ = Describe("MCPProxy", func() {
 				}
 
 				// An empty body checks routing without dispatching a message.
-				Expect(postStatus(otherPath, nil)).To(Equal(http.StatusNotFound))
-				ping := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`)
-				Expect(postStatus(connectionPath, ping)).To(Equal(http.StatusAccepted))
+				Expect(postStatus(otherPath, "application/json", nil)).To(Equal(http.StatusNotFound))
+				const ping = `{"jsonrpc":"2.0","id":1,"method":"ping"}`
+				for _, contentType := range []string{"", "text/plain"} {
+					Expect(postStatus(connectionPath, contentType, strings.NewReader(ping))).
+						To(Equal(http.StatusUnsupportedMediaType))
+				}
+				status := postStatus(
+					connectionPath,
+					"application/json; charset=utf-8",
+					strings.NewReader(ping),
+				)
+				Expect(status).To(Equal(http.StatusAccepted))
 			},
 			Entry("user route", "/test-server/sse", "/test-server/application/sse"),
 			Entry("application route", "/test-server/application/sse", "/test-server/sse"),
@@ -470,7 +499,7 @@ var _ = Describe("MCPProxy", func() {
 
 		BeforeEach(func() {
 			gin.SetMode(gin.TestMode)
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should return error for non-existent server", func() {
@@ -486,6 +515,64 @@ var _ = Describe("MCPProxy", func() {
 
 			Expect(w.Code).To(Equal(http.StatusBadRequest))
 		})
+
+		DescribeTable("negotiates allowed protocol versions without allocating an HTTP session",
+			func(ctx SpecContext, enable20260728 bool, requested, expected string) {
+				callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				DeferCleanup(cancel)
+				proxy := NewMCPProxy("", "", enable20260728)
+				Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
+					Name: "test-server", ProtocolType: constant.MCPServerProtocolTypeStreamableHTTP,
+				}})).To(Succeed())
+				mcpServer := proxy.GetMCPServer("test-server")
+				mcpServer.AddTool(&mcp.Tool{
+					Name: "echo", InputSchema: map[string]any{"type": "object"},
+				}, func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+					return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "called"}}}, nil
+				})
+				server := httptest.NewServer(mcpServer.HandleMCP())
+				DeferCleanup(server.Close)
+				client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1"}, nil)
+				session, err := client.Connect(callCtx, &mcp.StreamableClientTransport{
+					Endpoint: server.URL, DisableStandaloneSSE: true,
+				}, &mcp.ClientSessionOptions{ProtocolVersion: requested})
+				Expect(err).NotTo(HaveOccurred())
+				DeferCleanup(func() { _ = session.Close() })
+				Expect(session.InitializeResult().ProtocolVersion).To(Equal(expected))
+				Expect(session.ID()).To(BeEmpty())
+				pingErr := session.Ping(callCtx, nil)
+				if expected == "2026-07-28" {
+					rpcErr, ok := errors.AsType[*jsonrpc.Error](pingErr)
+					Expect(ok).To(BeTrue())
+					Expect(rpcErr.Code).To(Equal(int64(jsonrpc.CodeMethodNotFound)))
+				} else {
+					Expect(pingErr).NotTo(HaveOccurred())
+				}
+				tools, err := session.ListTools(callCtx, nil)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(tools.Tools).To(HaveLen(1))
+				Expect(tools.Tools[0].Name).To(Equal("echo"))
+				Expect(tools.CacheScope).To(Equal("public"))
+				Expect(tools.TTLMs).To(BeZero())
+				result, err := session.CallTool(callCtx, &mcp.CallToolParams{Name: "echo", Arguments: map[string]any{}})
+				Expect(err).NotTo(HaveOccurred())
+				Expect(result.IsError).To(BeFalse())
+				Expect(result.Content).To(Equal([]mcp.Content{&mcp.TextContent{Text: "called"}}))
+			},
+			Entry("oldest version", false, "2024-11-05", "2024-11-05"),
+			Entry("March 2025", false, "2025-03-26", "2025-03-26"),
+			Entry("June 2025", false, "2025-06-18", "2025-06-18"),
+			Entry("November 2025", false, "2025-11-25", "2025-11-25"),
+			Entry("unknown initialize version", false, "2024-03-26", "2025-11-25"),
+			Entry("falls back after server/discover when disabled", false, "", "2025-11-25"),
+			Entry("negotiates 2026-07-28 through server/discover when enabled", true, "", "2026-07-28"),
+			Entry("preserves the oldest version when enabled", true, "2024-11-05", "2024-11-05"),
+			Entry("preserves March 2025 when enabled", true, "2025-03-26", "2025-03-26"),
+			Entry("preserves June 2025 when enabled", true, "2025-06-18", "2025-06-18"),
+			Entry("preserves November 2025 when enabled", true, "2025-11-25", "2025-11-25"),
+			Entry("falls back to the newest legacy version for an unknown initialize version when enabled",
+				true, "2024-03-26", "2025-11-25"),
+		)
 
 		It("should return error when server does not support Streamable HTTP protocol", func() {
 			handler := proxy.StreamableHTTPHandler()
@@ -515,7 +602,7 @@ var _ = Describe("MCPProxy", func() {
 
 	Describe("Concurrent Access", func() {
 		It("should handle concurrent reads and writes", func() {
-			proxy := NewMCPProxy("", "")
+			proxy := NewMCPProxy("", "", false)
 
 			var wg sync.WaitGroup
 			for i := 0; i < 100; i++ {
@@ -656,6 +743,11 @@ var _ = Describe("MCPProxy", func() {
 				return false
 			})
 			ctx := context.WithValue(testToolCallContext(), constant.BkGatewayPrivateKey, []byte(nil))
+			ctx = context.WithValue(
+				ctx,
+				constant.MCPProtocolType,
+				constant.MCPServerProtocolTypeStreamableHTTP,
+			)
 			result, err := handler(ctx, &mcp.CallToolRequest{
 				Params: &mcp.CallToolParamsRaw{
 					Name:      "list_items",
@@ -678,6 +770,8 @@ var _ = Describe("MCPProxy", func() {
 				}
 			}
 			Expect(protocolLog).NotTo(BeNil())
+			Expect(protocolLog).To(HaveKeyWithValue("session_id", ""))
+			Expect(protocolLog["protocol_type"]).To(Equal(constant.MCPServerProtocolTypeStreamableHTTP))
 			Expect(protocolLog).To(HaveKeyWithValue("params", expectedParams))
 			Expect(protocolLog).To(HaveKeyWithValue("request_body_size", float64(len(expectedParams))))
 
@@ -760,6 +854,55 @@ var _ = Describe("MCPProxy", func() {
 				"x_request_id": "test-x-request-id",
 				"response_body": {"items":[{"id":1,"name":"alpha"}]}
 			}`))
+		})
+
+		It("logs the request protocol version for a successful 2026 tool call", func(ctx SpecContext) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"ok":true}`)
+			}))
+			DeferCleanup(upstream.Close)
+
+			const serverName = "protocol-version-log-server"
+			const protocolType = constant.MCPServerProtocolTypeStreamableHTTP
+			proxy := NewMCPProxy("", "", true)
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
+				Name: serverName, ProtocolType: protocolType,
+				Tools: []*ToolConfig{{
+					Name: "list_items", Method: http.MethodGet, Schema: "http",
+					Host: strings.TrimPrefix(upstream.URL, "http://"), Url: "/",
+				}},
+			}})).To(Succeed())
+			InitSharedTransport(config.Transport{})
+			requestCtx := context.WithValue(testToolCallContext(), constant.MCPProtocolType, protocolType)
+			server := httptest.NewUnstartedServer(proxy.GetMCPServer(serverName).HandleMCP())
+			server.Config.BaseContext = func(net.Listener) context.Context { return requestCtx }
+			server.Start()
+			DeferCleanup(server.Close)
+
+			client := mcp.NewClient(&mcp.Implementation{Name: "protocol-log-test", Version: "1"}, nil)
+			session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
+				Endpoint: server.URL, DisableStandaloneSSE: true,
+			}, &mcp.ClientSessionOptions{ProtocolVersion: "2026-07-28"})
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(session.Close)
+			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_items"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.IsError).To(BeFalse())
+			Expect(logging.GetAPILogger().Sync()).To(Succeed())
+
+			logBytes, err := os.ReadFile(apiLogPath)
+			Expect(err).NotTo(HaveOccurred())
+			var protocolLog map[string]any
+			for _, line := range bytes.Split(logBytes, []byte("\n")) {
+				var entry map[string]any
+				if json.Unmarshal(line, &entry) == nil &&
+					entry["mcp_method"] == "tools/call" && entry["mcp_server_name"] == serverName {
+					protocolLog = entry
+				}
+			}
+			Expect(protocolLog).To(HaveKeyWithValue("status", "success"))
+			Expect(protocolLog).To(HaveKeyWithValue("protocol_version", "2026-07-28"))
 		})
 
 		It("returns raw upstream JSON body when raw response is enabled", func() {
@@ -1202,7 +1345,7 @@ var _ = Describe("MCPProxy", func() {
 		var proxy *MCPProxy
 
 		BeforeEach(func() {
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should not panic when server does not exist", func() {
@@ -1219,7 +1362,7 @@ var _ = Describe("MCPProxy", func() {
 		var proxy *MCPProxy
 
 		BeforeEach(func() {
-			proxy = NewMCPProxy("", "")
+			proxy = NewMCPProxy("", "", false)
 		})
 
 		It("should not panic when server does not exist", func() {

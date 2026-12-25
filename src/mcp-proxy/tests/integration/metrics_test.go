@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +40,9 @@ func fetchMetrics(baseURL string) (string, error) {
 		return "", fmt.Errorf("failed to fetch metrics: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("failed to fetch metrics: unexpected %s response", resp.Status)
+	}
 
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -47,9 +51,13 @@ func fetchMetrics(baseURL string) (string, error) {
 	return string(body), nil
 }
 
-// containsMetricLine checks whether the metrics output contains a line matching the given metric name and labels.
-// It uses exact label key=value matching within the label section of the Prometheus exposition line.
+// containsMetricLine checks whether the output contains a sample for the given metric name and labels.
 func containsMetricLine(metricsOutput, metricName string, labels map[string]string) bool {
+	return findMetricLine(metricsOutput, metricName, labels) != ""
+}
+
+// findMetricLine uses exact label key=value matching within the Prometheus exposition line.
+func findMetricLine(metricsOutput, metricName string, labels map[string]string) string {
 	prefix := metricName + "{"
 	for _, line := range strings.Split(metricsOutput, "\n") {
 		if !strings.HasPrefix(line, prefix) {
@@ -81,10 +89,23 @@ func containsMetricLine(metricsOutput, metricName string, labels map[string]stri
 			}
 		}
 		if match {
-			return true
+			return line
 		}
 	}
-	return false
+	return ""
+}
+
+func metricValue(metricsOutput, metricName string, labels map[string]string) float64 {
+	GinkgoHelper()
+	line := findMetricLine(metricsOutput, metricName, labels)
+	if line == "" {
+		return 0
+	}
+	fields := strings.Fields(line[strings.IndexByte(line, '}')+1:])
+	Expect(fields).NotTo(BeEmpty(), "missing sample value for %s", metricName)
+	value, err := strconv.ParseFloat(fields[0], 64)
+	Expect(err).NotTo(HaveOccurred())
+	return value
 }
 
 // connectStreamableHTTP creates a streamable HTTP MCP session for the given server name.
@@ -273,10 +294,14 @@ var _ = Describe("MCP Protocol Metrics", func() {
 	})
 
 	Describe("Streamable HTTP Metrics", func() {
-		It("should report mcp_requests_total after initialize and tools/call", func() {
+		It("should count protocol setup requests and tools/call", Serial, func() {
+			before, err := fetchMetrics(client.BaseURL)
+			Expect(err).NotTo(HaveOccurred())
+
 			session, err := connectStreamableHTTP(ctx, client.BaseURL, "test-http-server", jwtToken)
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
+			expectHTTPProtocolVersion(session)
 
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{
 				Name: "echo",
@@ -286,43 +311,30 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(result).NotTo(BeNil())
+			Expect(result.IsError).To(BeFalse())
 
-			metricsOutput, err := fetchMetrics(client.BaseURL)
+			after, err := fetchMetrics(client.BaseURL)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(
-				containsMetricLine(
-					metricsOutput,
-					"bk_apigateway_mcp_proxy_mcp_requests_total",
-					map[string]string{
-						"gateway_name":    "bk-apigateway",
-						"mcp_server_name": "test-http-server",
-						"method":          "initialize",
-						"app_code":        "test-app",
-						"error":           "0",
-					},
-				),
-			).To(
-				BeTrue(),
-				"should have mcp_requests_total for initialize",
-			)
-
-			Expect(
-				containsMetricLine(
-					metricsOutput,
-					"bk_apigateway_mcp_proxy_mcp_requests_total",
-					map[string]string{
-						"gateway_name":    "bk-apigateway",
-						"mcp_server_name": "test-http-server",
-						"method":          "tools/call",
-						"app_code":        "test-app",
-						"error":           "0",
-					},
-				),
-			).To(
-				BeTrue(),
-				"should have mcp_requests_total for tools/call",
-			)
+			const metricName = "bk_apigateway_mcp_proxy_mcp_requests_total"
+			labels := map[string]string{
+				"gateway_name":    "bk-apigateway",
+				"mcp_server_name": "test-http-server",
+				"app_code":        "test-app",
+				"error":           "0",
+			}
+			delta := func(method string) float64 {
+				labels["method"] = method
+				return metricValue(after, metricName, labels) - metricValue(before, metricName, labels)
+			}
+			if expectModernHTTPProtocol() {
+				Expect(delta("initialize")).To(BeZero())
+				Expect(delta("server/discover")).To(Equal(float64(1)))
+			} else {
+				Expect(delta("initialize")).To(Equal(float64(1)))
+				Expect(delta("server/discover")).To(BeZero())
+			}
+			Expect(delta("tools/call")).To(Equal(float64(1)))
 		})
 
 		It("should report mcp_request_duration_milliseconds after method calls", func() {
@@ -389,28 +401,30 @@ var _ = Describe("MCP Protocol Metrics", func() {
 			)
 		})
 
-		It("should report mcp_sessions_active after initialize", func() {
+		It("should count a session only for the legacy initialize handshake", Serial, func() {
+			before, err := fetchMetrics(client.BaseURL)
+			Expect(err).NotTo(HaveOccurred())
+
 			session, err := connectStreamableHTTP(ctx, client.BaseURL, "test-http-server", jwtToken)
 			Expect(err).NotTo(HaveOccurred())
 			defer session.Close()
+			expectHTTPProtocolVersion(session)
 
-			metricsOutput, err := fetchMetrics(client.BaseURL)
+			after, err := fetchMetrics(client.BaseURL)
 			Expect(err).NotTo(HaveOccurred())
 
-			Expect(
-				containsMetricLine(
-					metricsOutput,
-					"bk_apigateway_mcp_proxy_mcp_sessions_active",
-					map[string]string{
-						"gateway_name":    "bk-apigateway",
-						"mcp_server_name": "test-http-server",
-						"app_code":        "test-app",
-					},
-				),
-			).To(
-				BeTrue(),
-				"should have mcp_sessions_active for test-http-server",
-			)
+			const metricName = "bk_apigateway_mcp_proxy_mcp_sessions_active"
+			labels := map[string]string{
+				"gateway_name":    "bk-apigateway",
+				"mcp_server_name": "test-http-server",
+				"app_code":        "test-app",
+			}
+			delta := metricValue(after, metricName, labels) - metricValue(before, metricName, labels)
+			if expectModernHTTPProtocol() {
+				Expect(delta).To(BeZero())
+			} else {
+				Expect(delta).To(Equal(float64(1)))
+			}
 		})
 
 		It("should report mcp_errors_total when calling non-existent tool", func() {

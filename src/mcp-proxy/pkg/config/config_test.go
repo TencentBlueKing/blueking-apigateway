@@ -20,6 +20,7 @@ package config_test
 
 import (
 	"os"
+	"strings"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -381,6 +382,7 @@ var _ = Describe("Config", func() {
 
 			// Check default values
 			Expect(cfg.McpServer.Interval).NotTo(BeZero())
+			Expect(cfg.McpServer.EnableProtocol20260728).To(BeTrue())
 			Expect(cfg.McpServer.MessageUrlFormat).NotTo(BeEmpty())
 			Expect(cfg.McpServer.MessageApplicationUrlFormat).NotTo(BeEmpty())
 			Expect(cfg.McpServer.InnerJwtExpireTime).NotTo(BeZero())
@@ -388,6 +390,24 @@ var _ = Describe("Config", func() {
 				Equal("/api/bk-apigateway/prod/api/v2/mcp-servers"),
 			)
 		})
+
+		DescribeTable("loads the protocol switch from YAML",
+			func(yamlValue string, expected bool) {
+				v := viper.New()
+				v.SetConfigType("yaml")
+				Expect(v.ReadConfig(strings.NewReader("mcpServer:\n  enableProtocol20260728: " + yamlValue))).To(Succeed())
+				v.Set("mcpServer.cryptoNonce", "123456789012")
+				v.Set("databases", []map[string]any{{
+					"id": "default", "host": "localhost", "port": 3306, "name": "testdb",
+				}})
+
+				cfg, err := config.Load(v)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(cfg.McpServer.EnableProtocol20260728).To(Equal(expected))
+			},
+			Entry("enabled", "true", true),
+			Entry("disabled", "false", false),
+		)
 
 		It("should fail with invalid TLS config", func() {
 			v := viper.New()

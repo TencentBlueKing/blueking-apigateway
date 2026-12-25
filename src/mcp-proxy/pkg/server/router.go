@@ -99,6 +99,7 @@ func NewRouter(cfg *config.Config) *gin.Engine {
 	mcpProxy := proxy.NewMCPProxy(
 		config.DerivePublicPathPrefix(cfg.McpServer.MessageUrlFormat),
 		config.DerivePublicPathPrefix(cfg.McpServer.MessageApplicationUrlFormat),
+		cfg.McpServer.EnableProtocol20260728,
 	)
 	mcpSvc, err := mcp.Init(ctx, mcpProxy)
 	if err != nil {

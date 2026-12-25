@@ -58,7 +58,7 @@ import (
 )
 
 const (
-	maxRequestBodySize             = 50 << 20
+	maxRequestBodySize             = 40 << 20
 	maxResponseBodySize            = 100 << 20
 	maxResponseBodyPreallocateSize = 10 << 20
 )
@@ -98,19 +98,36 @@ type MCPProxy struct {
 	// req.URL.Path before SSEHandler so the endpoint event matches clients behind a strip-prefix proxy.
 	sseUserPublicPathPrefix string
 	sseAppPublicPathPrefix  string
+	enableProtocol20260728  bool
 }
 
 // NewMCPProxy creates a proxy. sseUserPublicPathPrefix and sseAppPublicPathPrefix are derived from
 // mcpServer.messageUrlFormat and mcpServer.messageApplicationUrlFormat (see config.DerivePublicPathPrefix).
 // Use empty strings when there is no gateway prefix (e.g. local tests).
-func NewMCPProxy(sseUserPublicPathPrefix, sseAppPublicPathPrefix string) *MCPProxy {
+// The protocol switch is applied when the proxy starts.
+func NewMCPProxy(sseUserPublicPathPrefix, sseAppPublicPathPrefix string, enableProtocol20260728 bool) *MCPProxy {
+	if logger := logging.GetLogger(); logger != nil {
+		logger.Infow("MCP protocol versions",
+			"streamable_http", supportedProtocolVersions(enableProtocol20260728),
+			"sse", supportedProtocolVersions(false),
+		)
+	}
 	return &MCPProxy{
 		mcpServers:              map[string]*MCPServer{},
 		rwLock:                  &sync.RWMutex{},
 		activeMCPServers:        map[string]struct{}{},
 		sseUserPublicPathPrefix: sseUserPublicPathPrefix,
 		sseAppPublicPathPrefix:  sseAppPublicPathPrefix,
+		enableProtocol20260728:  enableProtocol20260728,
 	}
+}
+
+func supportedProtocolVersions(enableProtocol20260728 bool) []string {
+	versions := []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"}
+	if enableProtocol20260728 {
+		return append([]string{"2026-07-28"}, versions...)
+	}
+	return versions
 }
 
 // AddMCPServer ...
@@ -195,20 +212,27 @@ func buildMCPTool(toolConfig *ToolConfig, serverName string) *mcp.Tool {
 func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 	for _, config := range configs {
 		var mcpServer *MCPServer
+		streamableHTTP := config.ProtocolType == constant.MCPServerProtocolTypeStreamableHTTP
 
-		// 创建 MCP Server
+		// The description is set once and changes when the SDK server is recreated.
 		server := mcp.NewServer(&mcp.Implementation{
-			Name:    config.Name,
-			Title:   config.Title,
-			Version: strconv.Itoa(config.ResourceVersionID),
-		}, nil)
+			Name:        config.Name,
+			Title:       config.Title,
+			Version:     strconv.Itoa(config.ResourceVersionID),
+			Description: truncateServerDescription(config.Description),
+		}, &mcp.ServerOptions{
+			SupportedProtocolVersions: supportedProtocolVersions(
+				m.enableProtocol20260728 && streamableHTTP,
+			),
+		})
 
-		if config.ProtocolType == constant.MCPServerProtocolTypeStreamableHTTP {
+		if streamableHTTP {
 			// 创建 Streamable HTTP Handler，启用 Stateless 模式避免 session not found 错误
 			httpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
 				return server
 			}, &mcp.StreamableHTTPOptions{
-				Stateless: true,
+				Stateless:           true,
+				MaxRequestBodyBytes: maxRequestBodySize,
 			})
 			mcpServer = NewStreamableHTTPMCPServer(
 				server, httpHandler, config.Name, config.ResourceVersionID, config.RawResponseEnabled,
@@ -217,18 +241,16 @@ func (m *MCPProxy) AddMCPServerFromConfigs(configs []*MCPServerConfig) error {
 			getServer := func(_ *http.Request) *mcp.Server {
 				return server
 			}
+			sseOptions := &mcp.SSEOptions{MaxRequestBodyBytes: maxRequestBodySize}
 			mcpServer = NewMCPServer(
 				server,
-				mcp.NewSSEHandler(getServer, nil),
-				mcp.NewSSEHandler(getServer, nil),
+				mcp.NewSSEHandler(getServer, sseOptions),
+				mcp.NewSSEHandler(getServer, sseOptions),
 				config.Name,
 				config.ResourceVersionID,
 				config.RawResponseEnabled,
 			)
 		}
-
-		mcpServer.SetDescription(config.Description)
-		server.AddReceivingMiddleware(mcpServer.withServerDescription)
 
 		// register tool
 		for _, toolConfig := range config.Tools {
@@ -323,7 +345,8 @@ func (m *MCPProxy) sseHandlerWithPrefix(
 		if !limitRequestBody(c, req) {
 			return
 		}
-		handler.ServeHTTP(c.Writer, req)
+		ctx := context.WithValue(req.Context(), constant.MCPProtocolType, mcpServer.GetProtocolType())
+		handler.ServeHTTP(c.Writer, req.WithContext(ctx))
 	}
 }
 
@@ -348,7 +371,8 @@ func (m *MCPProxy) StreamableHTTPHandler() gin.HandlerFunc {
 		if !limitRequestBody(c, c.Request) {
 			return
 		}
-		handler.ServeHTTP(c.Writer, c.Request)
+		ctx := context.WithValue(c.Request.Context(), constant.MCPProtocolType, mcpServer.GetProtocolType())
+		handler.ServeHTTP(c.Writer, c.Request.WithContext(ctx))
 	}
 }
 
@@ -362,7 +386,7 @@ func limitRequestBody(c *gin.Context, req *http.Request) bool {
 		})
 		return false
 	}
-	// The SDK reads POST bodies for both protocols and reports read errors as HTTP 400.
+	// Bound reads even when Content-Length is missing or understated.
 	req.Body = http.MaxBytesReader(c.Writer, req.Body, maxRequestBodySize)
 	return true
 }
@@ -1434,7 +1458,8 @@ func logToolCall(
 	ctxInfo := extractToolCallContextInfo(ctx, req)
 
 	// Get session info
-	sessionID, clientID := extractToolCallSessionInfo(req, ctxInfo.clientID)
+	protocolType := util.GetMCPProtocolTypeFromContext(ctx)
+	sessionID, clientID, protocolVersion := extractToolCallSessionInfo(req, ctxInfo.clientID, protocolType)
 
 	// trace_id from HTTP layer
 	traceID := trace.GetTraceIDFromContext(ctx)
@@ -1460,6 +1485,7 @@ func logToolCall(
 		// Trace identifiers
 		zap.String("request_id", ctxInfo.requestID),
 		zap.String("x_request_id", ctxInfo.xRequestID),
+		// Keep the empty SDK session ID for compatibility. Use protocol_type to identify the transport.
 		zap.String("session_id", sessionID),
 		// Gateway info
 		zap.Int("gateway_id", ctxInfo.gatewayID),
@@ -1467,6 +1493,8 @@ func logToolCall(
 		// MCP request info
 		zap.String("mcp_server_name", serverName),
 		zap.Int("mcp_server_id", ctxInfo.mcpServerID),
+		zap.String("protocol_type", protocolType),
+		zap.String("protocol_version", protocolVersion),
 		zap.String("mcp_method", "tools/call"),
 		// HTTP request info: MCP 协议层不需要展示 HTTP path/method，置空保持字段一致
 		zap.String("method", ""),
@@ -1637,18 +1665,22 @@ func extractToolCallContextInfo(ctx context.Context, req *mcp.CallToolRequest) t
 	return info
 }
 
-// extractToolCallSessionInfo extracts session ID and client_id from the MCP session.
-func extractToolCallSessionInfo(req *mcp.CallToolRequest, clientID string) (string, string) {
+// extractToolCallSessionInfo extracts session ID, client ID, and protocol version from the MCP session.
+func extractToolCallSessionInfo(req *mcp.CallToolRequest, clientID, protocolType string) (string, string, string) {
 	if req == nil {
-		return "", clientID
+		return "", clientID, ""
 	}
-	var sessionID string
+	var sessionID, protocolVersion string
 	if ss, ok := req.GetSession().(*mcp.ServerSession); ok && ss != nil {
+		// Stateless Streamable HTTP has no session ID. SSE's transport sessionid
+		// is independent of the SDK session ID and is not exposed by ss.ID().
 		sessionID = ss.ID()
+		initParams := ss.InitializeParams()
+		protocolVersion = util.MCPProtocolVersion(initParams, protocolType)
 		// Enrich client_id with clientInfo from initialize handshake
-		if initParams := ss.InitializeParams(); initParams != nil && initParams.ClientInfo != nil {
+		if initParams != nil && initParams.ClientInfo != nil {
 			clientID = initParams.ClientInfo.Name
 		}
 	}
-	return sessionID, clientID
+	return sessionID, clientID, protocolVersion
 }
