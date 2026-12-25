@@ -875,6 +875,9 @@ scope('app_only', ['echo']);
 scope('app_delegated', ['echo', 'public', 'personal']);
 oauthLookup(true);
 syncMcp('oauth', 'scope', () => ({ tool_names: ['echo'], oauth2_public_client_enabled: true, oauth2_personal_client_enabled: true }));
+get(openMcp, 'MCP install supports browser authorization and personal tokens', v => ({
+  query: { keyword: server(v, 'oauth', 'scope').name },
+}), { name: "MCP install supports both credentials", context: { server } });
 for (const mode of ['public', 'personal', 'app_delegated']) scope(mode, ['scope'], 'mcp-servers');
 scope('app_only', [], 'mcp-servers', 400);
 create('oauth', () => ({ oauth2_app_enabled: false }));

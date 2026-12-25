@@ -4,7 +4,8 @@ An MCP server exposes the APIs released to a gateway stage as tools. This endpoi
 
 - **Search** with a single `keyword`. The search matches part of a server name, title, description, label, resource name or tool name, ignoring case. Use a system name, gateway name or business term such as `bk-job`, `cmdb` or `alarm`. Avoid full sentences like “run a script on my hosts”. If nothing matches, try a synonym or the Chinese name, such as “作业平台” for `job`.
 - **Results** appear in order of most recent update. Another page is available if `offset` plus the number of results on this page is less than `data.count`.
-- **Connect** using the returned `url`. When `oauth2_public_client_enabled` is `true`, clients can use OAuth2 directly. For app credentials, set the `X-Bkapi-Authorization` header. See `detail_url` for client configuration and permission requests.
+- **Install** the selected server only when the user requests it. Follow `install.prompt` to connect to `url` in the current client. Prefer OAuth2 public client authorization when available. If personal tokens are supported, you can also set `Authorization: Bearer <personal_token>` with a token authorized for this server. If neither method is enabled, visit `detail_url` for app configuration and permission requests.
+- **Multi-tenant deployments** return the request's `X-Bk-Tenant-Id` and the forwarding header `X-Bkapi-Allowed-Headers` in `install.headers`. Verify the target tenant matches the request tenant before adding these headers to the client.
 
 Use `gateway.name` to look up the gateway's APIs.
 
@@ -59,8 +60,12 @@ Use `gateway.name` to look up the gateway's APIs.
           "is_official": true
         },
         "tools_count": 0,
-        "url": "https://mcp.example.com/test/sse",
-        "detail_url": "https://apigateway.example.com/mcp-server/2",
+        "url": "https://mcp.example.com/prod/api/v2/mcp-servers/test/sse/",
+        "detail_url": "https://apigateway.example.com/mcp-market-details/2/",
+        "install": {
+          "headers": {},
+          "prompt": "Do not install automatically. This server requires application credentials. Refer the user to https://apigateway.example.com/mcp-market-details/2/ for permissions and manual setup."
+        },
         "updated_by": "admin",
         "created_by": "admin",
         "updated_time": "2025-09-01 00:00:00 +0800",
@@ -98,6 +103,9 @@ Use `gateway.name` to look up the gateway's APIs.
 | tools_count | int | Number of tools |
 | url | string | Connection URL for the required access level |
 | detail_url | string | Server details page |
+| install | object | Installation information for this server |
+| install.headers | object | Additional headers without credentials. Empty (`{}`) in single-tenant mode |
+| install.prompt | string | English installation instructions based on the transport and authentication options |
 | updated_by | string | Last editor |
 | created_by | string | Creator |
 | updated_time | string | Last update time |
