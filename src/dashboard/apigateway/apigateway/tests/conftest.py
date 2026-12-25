@@ -21,17 +21,12 @@ import tempfile
 import uuid
 from copy import deepcopy
 from datetime import timedelta
-from functools import partial
 from pathlib import Path
 
 import pytest
 from celery import shared_task
 from ddf import C, G, teach
-from django.conf import settings
-from django.contrib.auth import get_user_model
-from django.urls import resolve, reverse
 from django.utils import timezone
-from rest_framework.test import APIRequestFactory as DRFAPIRequestFactory
 
 from apigateway.apps.data_plane.constants import DEFAULT_DATA_PLANE_NAME
 from apigateway.apps.data_plane.models import DataPlane
@@ -75,15 +70,51 @@ from apigateway.core.models import (
 )
 from apigateway.schema.data.meta_schema import init_meta_schemas
 from apigateway.service.contexts import GatewayAuthContext
-from apigateway.tests.utils.testing import dummy_time, get_response_json
+from apigateway.tests.utils.testing import dummy_time
 from apigateway.utils.yaml import yaml_dumps, yaml_loads
-
-UserModel = get_user_model()
 
 FAKE_USERNAME = "admin"
 
 
 # pytest fixtures
+
+
+_TEST_ROOT = Path(__file__).parent
+_UNIT_DB_FIXTURES = {
+    "db",
+    "transactional_db",
+    "django_db_setup",
+    "django_db_reset_sequences",
+    "django_db_serialized_rollback",
+    "live_server",
+}
+
+
+def _check_layer(item):
+    # pytester exercises the migration hook on temporary, standalone suites too.
+    if not item.path.is_relative_to(_TEST_ROOT):
+        return
+    layer = item.path.relative_to(_TEST_ROOT).parts[0]
+    if layer not in {"unit", "integration", "acceptance"}:
+        raise pytest.UsageError(f"{item.nodeid}: place test in unit/, integration/ or acceptance/")
+    marker = item.get_closest_marker("acceptance")
+    if layer != "integration" and {"client", "async_client", "admin_client"}.intersection(item.fixturenames):
+        raise pytest.UsageError(f"{item.nodeid}: Django client tests belong under tests/integration/")
+    if layer == "acceptance":
+        if not marker or len(marker.args) != 1 or not isinstance(marker.args[0], str) or not marker.args[0].strip():
+            raise pytest.UsageError(f"{item.nodeid}: add @pytest.mark.acceptance('scenario-id')")
+        if "live_server" not in item.fixturenames:
+            raise pytest.UsageError(f"{item.nodeid}: use the acceptance HTTP clients with live_server")
+    elif marker:
+        raise pytest.UsageError(f"{item.nodeid}: acceptance scenarios belong under tests/acceptance/")
+    if layer == "unit":
+        if item.get_closest_marker("django_db") or _UNIT_DB_FIXTURES.intersection(item.fixturenames):
+            raise pytest.UsageError(f"{item.nodeid}: database tests belong under tests/integration/")
+        # Skip both the implicit django_db marker and seed rows. pytest-django blocks unmarked SQL.
+        if not item.get_closest_marker("no_meta_schema"):
+            item.add_marker(pytest.mark.no_meta_schema)
+    if layer != "integration" and item.get_closest_marker("migration"):
+        raise pytest.UsageError(f"{item.nodeid}: migrations belong under tests/integration/")
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -92,6 +123,7 @@ def pytest_collection_modifyitems(items):
     for item in items:
         if item.path.match("test_migration*.py") and item.get_closest_marker("migration") is None:
             item.add_marker(pytest.mark.migration)
+        _check_layer(item)
         # Declare dynamic DB access before pytest-django chooses database aliases.
         if (
             "meta_schemas" in item.fixturenames
@@ -115,41 +147,11 @@ def pytest_sessionstart(session):
     TestCase.databases = "__all__"
 
 
-class APIRequestFactory(DRFAPIRequestFactory):
-    def request(self, *args, **kwargs):
-        request = super().request(*args, **kwargs)
-        request.user = UserModel(username=FAKE_USERNAME, is_superuser=True)
-        request.COOKIES[settings.BK_LOGIN_TICKET_KEY] = "access_token"
-        return request
-
-
 @pytest.fixture(scope="session")
 def registered_resource_paths():
     # Read-only contract shared by the registration and sync tests in each worker.
     path = Path(__file__).resolve().parents[1] / "data/apigw-definitions/bk-apigateway-resources.yaml"
     return yaml_loads(path.read_text(encoding="utf-8"))["paths"]
-
-
-@pytest.fixture(scope="class")
-def request_factory():
-    return APIRequestFactory()
-
-
-@pytest.fixture
-def fake_admin_user(mocker):
-    return mocker.MagicMock(
-        is_active=True,
-        username="admin",
-        is_authenticated=True,
-        is_anonymous=False,
-        is_superuser=True,
-        token=mocker.MagicMock(access_token="access_token"),
-    )
-
-
-@pytest.fixture
-def fake_request(request_factory):
-    return request_factory.get("")
 
 
 @pytest.fixture
@@ -786,41 +788,11 @@ def fake_sdk(fake_gateway, fake_resource_version):
     )
 
 
-@pytest.fixture()
-def request_to_view():
-    def fn(request, view_name, path_params=None):
-        path = reverse(view_name, kwargs=path_params)
-        resolved = resolve(path)
-        return resolved.func(request, *resolved.args, **resolved.kwargs)
-
-    return fn
-
-
-@pytest.fixture()
-def request_view(request_factory):
-    def fn(method, view_name, path_params=None, gateway=None, user=None, app=None, **kwargs):
-        path = reverse(view_name, kwargs=path_params)
-        resolved = resolve(path)
-
-        handler = getattr(request_factory, method.lower())
-        request = handler(path=path, **kwargs)
-        request.gateway = gateway
-        if user is not None:
-            request.user = user
-        if app is not None:
-            request.app = app
-
-        response = resolved.func(request, *resolved.args, **resolved.kwargs)
-        response.json = partial(get_response_json, response)
-
-        return response
-
-    return fn
-
-
 @pytest.fixture(autouse=True)
-def mock_rest_framework_settings(settings):
-    settings.REST_FRAMEWORK.update({"DATETIME_FORMAT": "%Y-%m-%d %H:%M:%S"})
+def mock_rest_framework_settings(settings, request):
+    # Legacy assertions use naive timestamps. Keep the normal wire format for acceptance.
+    if request.node.get_closest_marker("acceptance") is None:
+        settings.REST_FRAMEWORK = {**settings.REST_FRAMEWORK, "DATETIME_FORMAT": "%Y-%m-%d %H:%M:%S"}
 
 
 @pytest.fixture(autouse=True)

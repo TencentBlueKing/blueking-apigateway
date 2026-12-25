@@ -141,7 +141,7 @@ class ResourceProvider(ABC):
         """取一个可编排资源，supplement 为声明对该资源的补写（见 merge_supplement）；
         资源不可编排时抛 SkillResourceUnavailableError，消息是具体原因
 
-        例如：线上实现读当前发布版本；测试里用静态数据实现，见 tests/biz/skill/static_provider.py
+        例如：线上实现读当前发布版本；测试里用静态数据实现，见 tests/utils/static_provider.py
         """
         raise NotImplementedError()
 

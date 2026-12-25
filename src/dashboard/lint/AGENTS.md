@@ -17,7 +17,11 @@ The [Makefile](../Makefile) wires the separate checks. OpenAPI exceptions live i
 [config.yaml](openapi/config.yaml). See [API data](../apigateway/apigateway/data/AGENTS.md)
 for coverage limits and [publish locks](../TESTING.md#发布锁约束) for the global rule.
 
+[Test layer rules](check_test_layers.py) check test placement, imports and
+explicit fixture, client and mock usage in the main and edition trees.
+See [test boundaries](../TESTING.md#测试分层) for the runtime checks and review criteria.
+
 For custom check changes run
-`uv run make test-fast TEST_WORKERS=0 TEST_PATHS=apigateway/tests/lint`.
+`uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/unit/lint apigateway/tests/integration/lint'`.
 For scope changes verify that an in-scope violation fails and a valid or
 out-of-scope case passes.

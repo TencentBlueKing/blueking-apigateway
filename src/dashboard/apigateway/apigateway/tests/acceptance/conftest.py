@@ -1,0 +1,138 @@
+# -*- coding: utf-8 -*-
+#
+# TencentBlueKing is pleased to support the open source community by making
+# 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
+# Copyright (C) Tencent. All rights reserved.
+# Licensed under the MIT License (the "License"); you may not use this file except
+# in compliance with the License. You may obtain a copy of the License at
+#
+#     http://opensource.org/licenses/MIT
+#
+# Unless required by applicable law or agreed to in writing, software distributed under
+# the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
+# either express or implied. See the License for the specific language governing permissions and
+# limitations under the License.
+#
+# We undertake not to change the open source license (MIT license) applicable
+# to the current version of the project delivered to anyone in the future.
+#
+from contextlib import ExitStack
+from datetime import timedelta
+
+import httpx2
+import jwt
+import pytest
+from apigw_manager.apigw.helper import make_default_public_key_manager
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from django.urls import reverse
+from django.utils import timezone
+
+from apigateway.apps.rbac.constants import GATEWAY_MEMBER_EXPIRE_DAYS, GatewayRoleEnum
+from apigateway.apps.rbac.models import GatewayMember
+
+GATEWAY_SIGNER = "acceptance-gateway"
+LOGIN_USER_INFO_URL = "https://bk-login.example.test/userinfo/"
+
+
+@pytest.fixture
+def http_client(live_server, mocker):
+    """Give each actor a separate cookie jar on this worker's ephemeral server."""
+    # Real commits run on_commit callbacks. Stop at the broker boundary, before delivery to workers.
+    mocker.patch("celery.Celery.send_task", autospec=True)
+    with ExitStack() as clients:
+
+        def create(*, headers=None):
+            client = httpx2.Client(base_url=live_server.url, headers=headers, trust_env=False)
+            return clients.enter_context(client)
+
+        yield create
+
+
+@pytest.fixture
+def anonymous_client(http_client):
+    return http_client()
+
+
+@pytest.fixture(scope="session")
+def gateway_signing_key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture
+def app_client(settings, gateway_signing_key, http_client):
+    settings.APIGW_JWT_PUBLIC_KEY_CACHE_MINUTES = 0
+    public_key = gateway_signing_key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    make_default_public_key_manager().set(GATEWAY_SIGNER, public_key.decode("ascii"))
+
+    def make_client(app_code="acceptance-app", *, username="", tenant_id=None):
+        token = jwt.encode(
+            {
+                "app": {"bk_app_code": app_code, "verified": True, "tenant_id": tenant_id or ""},
+                "user": {"bk_username": username, "verified": bool(username), "tenant_id": tenant_id or ""},
+            },
+            gateway_signing_key,
+            algorithm="RS512",
+            headers={"kid": GATEWAY_SIGNER},
+        )
+        headers = {"X-Bkapi-JWT": token}
+        if tenant_id is not None:
+            headers["X-Bk-Tenant-Id"] = tenant_id
+        return http_client(headers=headers)
+
+    return make_client
+
+
+@pytest.fixture
+def user_client(settings, mocker, http_client):
+    settings.BKAUTH_BACKEND_TYPE = "bk_token"
+    settings.BKAUTH_USER_INFO_APIGW_URL = LOGIN_USER_INFO_URL
+    settings.BKAUTH_USE_MOCKED_USER_INFO = False
+    settings.CSRF_USE_SESSIONS = False
+    # unittest_env targets .example.com. The live server needs host-only cookies.
+    settings.CSRF_COOKIE_DOMAIN = None
+    settings.SESSION_COOKIE_DOMAIN = None
+    login_accounts = {}
+
+    def get_login_account(request):
+        assert request.method == "GET"
+        assert str(request.url.copy_with(query=None)) == LOGIN_USER_INFO_URL
+        account = login_accounts.get(request.url.params["bk_token"])
+        if account is None:
+            return httpx2.Response(401, json={"error": {"message": "Unknown test login ticket"}})
+        return httpx2.Response(200, json={"data": account})
+
+    transport = httpx2.MockTransport(get_login_account)
+    with httpx2.Client(transport=transport) as bk_login:
+        mocker.patch("bkpaas_auth.core.http.get_http_client", return_value=bk_login)
+
+        def login(username, *, tenant_id="default"):
+            ticket = f"test-ticket-{username}-{tenant_id}"
+            login_accounts[ticket] = {"bk_username": username, "tenant_id": tenant_id}
+            client = http_client()
+            client.cookies["bk_token"] = ticket
+            response = client.get(reverse("accounts.userinfo"))
+            assert response.status_code == 200, response.content
+            assert response.json()["data"]["username"] == username
+            client.headers["X-CSRFToken"] = client.cookies[settings.CSRF_COOKIE_NAME]
+            return client
+
+        yield login
+
+
+@pytest.fixture
+def gateway_admin_client(user_client):
+    def login(gateway, *, username="acceptance-admin"):
+        GatewayMember.objects.create(
+            gateway=gateway,
+            username=username,
+            role=GatewayRoleEnum.ADMINISTRATOR.value,
+            expires=timezone.now() + timedelta(days=GATEWAY_MEMBER_EXPIRE_DAYS),
+            created_by=username,
+            updated_by=username,
+        )
+        return user_client(username, tenant_id=gateway.tenant_id)
+
+    return login

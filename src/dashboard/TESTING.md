@@ -1,4 +1,4 @@
-# Dashboard 单元测试
+# Dashboard 测试
 
 以下命令均在 `src/dashboard` 执行。首次准备环境：
 
@@ -11,17 +11,50 @@ uv run make edition-ee
 Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指定 Django settings，
 不需要复制环境变量或手动进入 Django 项目目录。
 
+## 测试分层
+
+所有用例放在 `apigateway/apigateway/tests/` 的三层目录中。按**要证明的行为**选择目录。
+同一个需求可以有多层证据。同一组边界输入只在能验证该规则的最低层完整枚举。
+
+| 层级 | 归属与边界 | 环境健康检查示例 |
+| --- | --- | --- |
+| [L1 单元](apigateway/apigateway/tests/unit/) | 独立验证规则、转换、校验。禁用数据库、View 和请求客户端。可用 RequestFactory 组装单个函数的输入 | [状态码上下界和重复值](apigateway/apigateway/tests/unit/apis/test_health_check_serializers.py) |
+| [L2 集成](apigateway/apigateway/tests/integration/) | 验证 API、ORM、事务、迁移或多模块契约。直接调用 View 用 `request_view`，需要中间件时用 `APIClient` | [Sync 拒绝错误配置且不写审计](apigateway/apigateway/tests/integration/apis/v2/sync/test_sync_contracts.py) |
+| [L3 验收](apigateway/apigateway/tests/acceptance/) | 按用户目标组织。使用不同角色通过本机真实 HTTP 操作并回读结果 | [配置保存成功后错误更新保留旧配置](apigateway/apigateway/tests/acceptance/stage/test_health_check_update.py) |
+
+- L1、L2 保留被测模块路径。一个源文件涉及两层时分开写。数据库唯一性校验归 L2，
+  不访问数据库的字段规则归 L1。测试数据工具放在 [utils](apigateway/apigateway/tests/utils/)，
+  只供一层使用的 Fixture 就近放置。禁止跨层导入。
+- L3 每个场景用 `@pytest.mark.acceptance("业务域.稳定场景名")` 关联验收标准。
+  用例名写清操作和预期。复用 [身份客户端](apigateway/apigateway/tests/acceptance/conftest.py)。
+  前置数据可用 DDF，过程走接口，检查业务结果、拒绝路径及失败后的状态。
+  不注入 request 身份、不替换内部业务逻辑。必要时只模拟外部依赖并说明验证边界。
+- L3 使用 pytest-django 的 `live_server` 和 `httpx2`。每个 worker 在本机随机端口启动 Django，
+  使用独立的内存 SQLite。不同 Agent 各用一个 worktree，避免共享 edition 链接和清理文件。
+  Web 使用模拟登录服务、仅限本机的 Cookie 和 CSRF，应用调用使用测试密钥签发的 JWT。
+  事务提交后正常触发回调，在 Celery 发送任务处停止。发布场景验证 Dashboard 选择的版本快照。
+  真实数据库锁、网关转发、异步下发和浏览器操作
+  仍需对应环境验证。现有 Bruno 和 BDD 要求不变。
+- `lint-check` 检查文件位置、跨层导入和显式违规调用。pytest 收集时检查数据库 Fixture 依赖、
+  迁移及验收标记。评审时仍需检查间接 Mock 和场景归属。
+- [匿名访问矩阵](apigateway/apigateway/tests/integration/apis/test_anonymous_access.py) 从 DRF 路由收集
+  应用 API，区分 v1、Web/v2 的错误结构。公开接口和独立 token 回调须单列行为断言。
+  该矩阵不代表已验证每个接口的正常业务、权限范围和写入副作用。
+
 ## 选择测试范围
 
 | 场景 | 命令 | 覆盖范围 |
 | --- | --- | --- |
-| 局部修改、回归开发 | `uv run make test-fast TEST_WORKERS=0 TEST_PATHS=apigateway/tests/path/to/test_file.py` | 指定路径的普通测试，不执行迁移 |
+| L1 单元 | `uv run make test-unit` | 仅 unit，不建测试库 |
+| L2 集成 | `uv run make test-integration` | 仅 integration，含迁移 |
+| L3 验收 | `uv run make test-acceptance` | 仅 acceptance，按当前模型建表 |
+| 局部修改、回归开发 | `uv run make test-fast TEST_WORKERS=0 TEST_PATHS=apigateway/tests/unit/path/to/test_file.py` | 指定路径的普通测试，不执行迁移 |
 | 普通测试全集快跑 | `uv run make test-fast` | 全部未标记 `migration` 的测试，不执行迁移 |
 | 迁移专项 | `uv run make test-migrations` | 标记 `migration` 的测试，启用迁移 |
 | 广泛/共享改动、CI 完整门禁 | `uv run make test` | 包含迁移测试的完整集合，启用迁移 |
 | 上轮失败项复查 | `uv run make test-lf` | pytest 缓存记录的失败项；没有记录时按 pytest 默认行为执行全部 |
 | 覆盖率 | `uv run make test-cov` | 启用迁移并统计覆盖率 |
-| 单进程调试 | `uv run make test-pdb TEST_PATHS=apigateway/tests/path/to/test_file.py` | 指定路径，失败时进入调试器 |
+| 单进程调试 | `uv run make test-pdb TEST_PATHS=apigateway/tests/unit/path/to/test_file.py` | 指定路径，失败时进入调试器 |
 
 局部修改先运行受影响测试，再按调用关系扩展范围。Python 代码修改还需
 `uv run make lint-check`。修改共享 fixture、测试配置、跨模块行为时运行完整门禁。
@@ -31,7 +64,7 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 ## 并发与筛选
 
 并行入口使用 pytest-xdist 的 `worksteal`，避免耗时较长的模块被整组分给一个 worker。
-除迁移专项外，默认 `TEST_WORKERS=auto`，由 xdist 自动探测 CPU 数，最多 8 个 worker。
+L1、L3 默认单进程，减少 worker 启动和重复收集。L2、全量和快跑默认 `TEST_WORKERS=auto`，由 xdist 自动探测 CPU 数，最多 8 个 worker。
 安装了 psutil 时，`auto` 按物理核数计数；否则使用可用 CPU 数的回退探测。
 迁移专项默认 2 个 worker，减少少量用例重复建库的开销。
 通过命令行或环境变量设置 `TEST_WORKERS` 可覆盖目标默认值；显式数字不受自动上限限制，
@@ -43,19 +76,20 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 
 ```bash
 uv run make test TEST_WORKERS=16
-uv run make test-fast TEST_WORKERS=0 TEST_PATHS=apigateway/tests/utils/test_sensitive_cleaner.py
-uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/path/to/test_file.py::TestClass::test_method'
-uv run make test-fast TEST_PATHS='apigateway/tests/biz/resource apigateway/tests/apis/web/resource'
+uv run make test-fast TEST_WORKERS=0 TEST_PATHS=apigateway/tests/unit/utils/test_sensitive_cleaner.py
+uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/unit/path/to/test_file.py::TestClass::test_method'
+uv run make test-fast TEST_PATHS='apigateway/tests/unit/biz/resource apigateway/tests/integration/biz/resource apigateway/tests/integration/apis/web/resource'
 PYTEST_ADDOPTS='--durations=20 --tb=short' uv run make test
 ```
 
+三个分层命令固定运行整层。选单个文件或场景时使用 `test-fast` 或 `test`。
 `TEST_PATHS` 相对 `src/dashboard/apigateway`，支持多个路径及 pytest nodeid。
 `test` 默认执行全集；设置 `TEST_PATHS` 或其他筛选条件后只能报告为指定范围验证。
 迁移测试在 `test-fast` 中会被排除，即使 `TEST_PATHS` 指定了该文件；请使用 `test-migrations`。
 
 ## 测试数据准备
 
-纯逻辑测试可用 `pytest.mark.no_meta_schema` 跳过默认 schema 和隐式数据库访问。
+L1 自动跳过数据库和 Schema 初始化。其他层无须默认数据时可用 `pytest.mark.no_meta_schema` 跳过默认 schema 和隐式数据库访问。
 仍需 ORM 时显式标记 `pytest.mark.django_db`。
 `fake_gateway` 只创建本地网关、管理员和认证配置。验证 IAM 同步时，在测试中显式调用成员写入流程。
 
@@ -113,7 +147,7 @@ _ = settings.REDIS_PUBLISH_LOCK_RETRY_GET_TIMES
 
 ```bash
 uv run make lint-check
-uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/utils/test_stage_publish_lock.py apigateway/tests/biz/release/test_stage_publish_lock.py'
+uv run make test-fast TEST_WORKERS=0 TEST_PATHS='apigateway/tests/unit/utils/test_stage_publish_lock.py apigateway/tests/integration/biz/release/test_stage_publish_lock.py'
 ```
 
 工厂测试验证锁键兼容、配置按调用读取及不同网关或环境的隔离；互斥测试验证三个入口的
