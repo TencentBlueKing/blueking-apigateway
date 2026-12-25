@@ -24,3 +24,11 @@ Follow each affected component's test selection, full gates and verification reu
 rules. Report skipped checks and limits. For Markdown documentation alone, check
 the diff, links and executable examples without running application lint, tests or
 builds. Product templates, fixtures and generated outputs follow their consumer's gates.
+
+## Pull request descriptions
+
+When creating or updating any PR, follow the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
+Keep all four sections in order, even for small changes. Check the original
+request or issue, the full diff against the target branch and the verification
+evidence. Flag any gaps or discrepancies. Never infer intent from commit
+messages alone or claim results you have not verified.
