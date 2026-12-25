@@ -24,6 +24,9 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "MCP detail includes public alias and v1 schema": ({ server }, assert, data, v) => {
       assert(data.is_public).to.equal(true);
+      assert(data).not.to.have.property('guideline');
+      assert(data.install.headers).to.be.an('object');
+      assert(data.install.prompt).to.include('manual setup');
       assert([data.id, data.name, data.protocol_type]).to.eql([server(v).id, server(v).name, 'streamable_http']);
       assert(data.labels).to.eql(['bruno-server']);
       assert(data.tools[0].labels.map(label => label.name)).to.eql(['bruno-tool']);
@@ -39,7 +42,7 @@ tests {
       expect(body).to.have.property('data');
       expect(body.data).to.include.all.keys(
         'id', 'name', 'title', 'description', 'is_public', 'status', 'protocol_type',
-        'oauth2_public_client_enabled', 'url', 'guideline', 'tools', 'maintainers', 'updated_time',
+        'oauth2_public_client_enabled', 'url', 'install', 'tools', 'maintainers', 'updated_time',
         'created_time'
       );
     });

@@ -620,6 +620,9 @@ for (const surface of ['inner', 'open']) {
     query: { keyword: g(v, 'mcp'), limit: 1, order_by: 'id' },
   }), { name: "inner MCP list pagination", context: { server } });
 }
+get(openMcp, 'Filter out non-official MCP servers', v => ({
+  query: { keyword: server(v).name, is_official: true }, caller: 'test',
+}), { name: "Official filter excludes the uncategorized MCP server" });
 add('POST', openMcp + 'batch-query/', 'Batch query projects the same MCP service', v => ({
   body: { names: [server(v).name], fields: 'id,name,title' },
 }), { name: "Batch query projects the same MCP service", context: { server } });
@@ -629,17 +632,25 @@ add('POST', openMcp + 'batch-query/', 'Missing MCP server returns no batch resul
 get(openMcp + 'categories/', 'Active MCP categories are sorted and unique', () => ({}), { name: "Active MCP categories are sorted and unique", context: { namesOf } }, (data, v) => { v.category = data[0].name; });
 syncMcp('mcp', 'http', v => ({ category_names: [v.category], labels: ['bruno-server'] }));
 get(openMcp, 'Filter MCP by its synced category', v => ({
-  query: { keyword: g(v, 'mcp'), category: v.category },
+  query: { keyword: g(v, 'mcp'), category: v.category }, caller: 'test',
 }), { name: "Filter MCP by its synced category", context: { server } });
 get(openMcp + '{mcp_server_id}/', 'MCP detail includes public alias and v1 schema', v => ({
-  path: { mcp_server_id: server(v).id },
+  path: { mcp_server_id: server(v).id }, caller: 'test',
 }), { name: "MCP detail includes public alias and v1 schema", context: { server } });
+get(openMcp, 'Public MCP list still requires app credentials', () => ({
+  caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
+get(openMcp + '{mcp_server_id}/', 'Public MCP detail still requires app credentials', v => ({
+  path: { mcp_server_id: server(v).id }, caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
 
 function userMcpDetail(short, isPublic) {
   get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
-    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic }, caller: 'user',
+    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic, is_official: short === 'private' ? false : undefined },
+    caller: 'user',
   }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
     v.userMcpId = data.results[0].id;
+    v.userMcpInstall = data.results[0].install;
   });
   get('/open/user/mcp-servers/{mcp_server_id}/', 'Retrieve user-visible MCP ' + short, v => ({
     path: { mcp_server_id: v.userMcpId }, caller: 'user',
@@ -728,7 +739,7 @@ get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag sta
 syncMcp('mcp', 'private', () => ({ is_public: false, labels: ['bruno-server'] }));
 userMcpDetail('private', false);
 get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
-  path: { mcp_server_id: v.userMcpId }, status: 404,
+  path: { mcp_server_id: v.userMcpId }, caller: 'test', status: 404,
 }));
 cleanup('mcp');
 
@@ -876,6 +887,9 @@ scope('app_only', ['echo']);
 scope('app_delegated', ['echo', 'public', 'personal']);
 oauthLookup(true);
 syncMcp('oauth', 'scope', () => ({ tool_names: ['echo'], oauth2_public_client_enabled: true, oauth2_personal_client_enabled: true }));
+get(openMcp, 'MCP install supports browser authorization and personal tokens', v => ({
+  query: { keyword: server(v, 'oauth', 'scope').name },
+}), { name: "MCP install supports both credentials", context: { server } });
 for (const mode of ['public', 'personal', 'app_delegated']) scope(mode, ['scope'], 'mcp-servers');
 scope('app_only', [], 'mcp-servers', 400);
 create('oauth', () => ({ oauth2_app_enabled: false }));
