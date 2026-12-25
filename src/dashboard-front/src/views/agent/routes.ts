@@ -63,6 +63,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'SkillMarket',
       topMenu: 'Agent',
       showBackIcon: true,
+      splitScroll: true,
       featureFlags: ['ENABLE_SKILL'],
       featureFlagFallback: 'AgentCli',
     },

@@ -20,7 +20,7 @@
   <div>
     <div
       class="skill-doc"
-      :class="{ 'is-embedded': embedded }"
+      :class="{ 'is-embedded': embedded, 'is-versions': tab === 'versions' }"
     >
       <div class="detail-main">
         <SkillBasicInfo
@@ -222,27 +222,76 @@ watch(() => skill?.skillId, () => {
 <style lang="scss" scoped>
 @use '@/styles/mixins' as *;
 
+$tab-header-height: 42px;
+$tab-min-height: 320px;
+$view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+
 .skill-doc {
-  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+
+  // 整页展示时占满滚动视口，三栏按剩余高度自适应并各自滚动；
+  // 仅当基本信息与页签本身撑满视口时才产生页面滚动条
+  height: var(--ag-content-view-height, #{$view-height-fallback});
   background: var(--ag-bg-page);
 }
 
-.detail-main {
-  padding: 24px;
+.skill-doc.is-embedded,
+.skill-doc.is-versions {
+  height: auto;
+  min-height: var(--ag-content-view-height, #{$view-height-fallback});
 }
 
-.is-embedded .detail-main {
+.skill-doc.is-embedded {
+  min-height: 0;
+}
+
+.detail-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 24px;
+
+  > :deep(.skill-base-info) {
+    flex-shrink: 0;
+  }
+}
+
+.skill-doc.is-embedded .detail-main {
+  flex: none;
   padding: 16px 24px 24px;
 }
 
 .tab-wrapper {
   @include surface-card;
 
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   width: 100%;
-  overflow: hidden;
+  min-height: $tab-min-height;
+
+  // 不使用 overflow: hidden，避免截断吸顶效果
+}
+
+.skill-doc.is-embedded .tab-wrapper {
+  flex: none;
+  min-height: 0;
+}
+
+// 历史版本列表按内容撑开，避免长列表溢出卡片背景或脱离吸顶容器
+.skill-doc.is-versions .tab-wrapper {
+  flex: none;
 }
 
 .tab-body {
+  flex: 1;
+  min-height: 0;
+
   // BkResizeLayout 的 aside 恒会渲染，历史版本页签没有右侧内容时会残留一条空栏和拖拽手柄，直接隐藏
   :deep(> .bk-resize-layout-aside) {
     display: none;
@@ -253,6 +302,7 @@ watch(() => skill?.skillId, () => {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
     overflow: visible;
   }
 }
@@ -289,13 +339,15 @@ watch(() => skill?.skillId, () => {
 
 .card-tab-header {
   display: flex;
-  height: 42px;
+  flex-shrink: 0;
+  height: $tab-header-height;
   background: var(--ag-bg-hover);
+  border-radius: var(--ag-radius-sm) var(--ag-radius-sm) 0 0;
 
   .card-tab-button {
     display: flex;
     align-items: center;
-    height: 42px;
+    height: $tab-header-height;
     padding: 0 24px;
     font-size: var(--ag-font-size-base);
     color: var(--ag-text-secondary);
@@ -331,7 +383,14 @@ watch(() => skill?.skillId, () => {
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   background: var(--ag-bg-surface);
+  border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+}
+
+.skill-doc.is-versions .card-tab-content {
+  overflow: visible;
 }
 
 // 查看历史版本时的版本标识，避免把历史版本内容误认为线上版本

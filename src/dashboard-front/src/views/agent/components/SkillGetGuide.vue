@@ -173,7 +173,7 @@ const installPrompt = computed(() => t('请根据 {url} 安装 Skill「{name}」
   skillId: skill.skillId,
 }));
 
-const cliInstallCommand = computed(() => `bk-cli skills install skillhub: ${skill.skillId}`);
+const cliInstallCommand = computed(() => `bk-cli skills install skillhub:${skill.skillId}`);
 
 watch(() => skill.skillId, () => {
   activeTab.value = 'universal';
@@ -181,6 +181,8 @@ watch(() => skill.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
 .config-aside {
   display: flex;
   flex-direction: column;
@@ -230,6 +232,8 @@ watch(() => skill.skillId, () => {
     flex: 1;
     min-height: 0;
     overflow: auto;
+
+    @include custom-scrollbar;
 
     // 弹窗自带左右内边距，这里只保留上下间距
     &.is-flush {

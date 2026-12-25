@@ -341,14 +341,14 @@ watch(rootNameRef, (el, _prev, onCleanup) => {
   flex: 1;
   align-items: center;
   justify-content: center;
-  min-height: 320px;
+  min-height: 0;
   font-size: var(--ag-font-size-xs);
   color: var(--ag-text-muted);
 }
 
 .skill-files-layout {
   flex: 1;
-  min-height: 320px;
+  min-height: 0;
 
   :deep(> .bk-resize-layout-aside) {
     background: var(--ag-bg-surface);
@@ -357,12 +357,16 @@ watch(rootNameRef, (el, _prev, onCleanup) => {
 
   :deep(> .bk-resize-layout-main) {
     min-width: 0;
+    min-height: 0;
     overflow: visible;
   }
 
   .file-tree {
     height: 100%;
     padding: 16px 8px;
+    overflow-y: auto;
+
+    @include custom-scrollbar;
 
     .tree-row {
       display: flex;

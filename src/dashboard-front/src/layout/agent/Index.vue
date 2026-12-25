@@ -115,6 +115,7 @@ const routerViewWrapperClass = computed(() => [
   {
     'show-notice': featureFlagStore.isEnabledNotice,
     'custom-header-view': route.meta.customHeader,
+    'is-split-scroll': route.meta.splitScroll,
   },
 ]);
 </script>
@@ -136,20 +137,36 @@ const routerViewWrapperClass = computed(() => [
       background-color: var(--ag-bg-page);
 
       .default-header-view {
-        height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+        // 供内容区（如 Skill 详情分栏滚动）与实际滚动视口保持一致的高度
+        --ag-content-view-height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+
+        height: var(--ag-content-view-height);
         overflow: auto;
         scrollbar-gutter: stable;
         background-color: var(--ag-bg-page);
 
+        // 分栏滚动路由正常不产生页面滚动条，不预留滚动条槽位，避免右侧多出 24px 以外的留白
+        &.is-split-scroll {
+          scrollbar-gutter: auto;
+        }
+
         &.show-notice {
-          height: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height) - var(--ag-notice-height));
+          --ag-content-view-height: calc(
+            100vh - var(--ag-header-height) - var(--ag-content-header-height) - var(--ag-notice-height)
+          );
+
+          height: var(--ag-content-view-height);
         }
 
         &.custom-header-view {
-          height: calc(100vh - var(--ag-header-height));
+          --ag-content-view-height: calc(100vh - var(--ag-header-height));
+
+          height: var(--ag-content-view-height);
 
           &.show-notice {
-            height: calc(100vh - var(--ag-header-height) - var(--ag-notice-height));
+            --ag-content-view-height: calc(100vh - var(--ag-header-height) - var(--ag-notice-height));
+
+            height: var(--ag-content-view-height);
           }
         }
       }
