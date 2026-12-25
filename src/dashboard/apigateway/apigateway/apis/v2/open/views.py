@@ -402,7 +402,7 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
-        description="获取公开的 MCPServer 列表",
+        description="搜索公开的 MCP Server 并获取安装指引",
         parameters=[MCPServerListInputSLZ],
         responses={status.HTTP_200_OK: MCPServerListOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -440,6 +440,7 @@ class MCPServerListApi(generics.ListAPIView):
         # Add categories map
         context["categories"] = MCPServerHandler.build_categories_map([mcp_server.id for mcp_server in page])
 
+        context["tenant_id"] = tenant_id
         output_slz = MCPServerListOutputSLZ(page, many=True, context=context)
         return self.get_paginated_response(output_slz.data)
 

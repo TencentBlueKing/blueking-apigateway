@@ -19,7 +19,7 @@
 from typing import Any, Dict, List, Optional
 
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema_serializer
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
@@ -403,7 +403,20 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerBaseOutputSLZ"
 
 
+class MCPServerInstallOutputSLZ(serializers.Serializer):
+    headers = serializers.DictField(child=serializers.CharField(), help_text="安装时附加的非敏感请求头")
+    prompt = serializers.CharField(help_text="根据协议和认证方式生成的安装指引")
+
+
 class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
+    install = serializers.SerializerMethodField(help_text="MCP Server 安装信息")
+
+    @extend_schema_field(MCPServerInstallOutputSLZ)
+    def get_install(self, obj) -> Dict[str, Any]:
+        return MCPServerHandler.build_install(
+            obj, self.get_url(obj), self.get_detail_url(obj), tenant_id=self.context["tenant_id"]
+        )
+
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListOutputSLZ"
 

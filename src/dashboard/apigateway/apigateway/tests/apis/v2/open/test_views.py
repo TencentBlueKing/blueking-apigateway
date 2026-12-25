@@ -44,6 +44,7 @@ from apigateway.apps.permission.models import AppGatewayPermission, AppResourceP
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.released_resource import ReleasedResourceData
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
 from apigateway.tests.utils.testing import get_response_json
@@ -918,6 +919,34 @@ class TestMCPServerListApiOAuth2:
         assert mcp_data is not None
         assert mcp_data["oauth2_public_client_enabled"] is False
         assert mcp_data["oauth2_personal_client_enabled"] is False
+        assert mcp_data["detail_url"] in mcp_data["install"]["prompt"]
+        assert "tools/list" not in mcp_data["install"]["prompt"]
+
+    def test_install_headers_use_request_tenant(self, request_view, fake_gateway, settings):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = TenantModeEnum.GLOBAL.value
+        fake_gateway.save(update_fields=["tenant_mode"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+            oauth2_personal_client_enabled=True,
+        )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            HTTP_X_BK_TENANT_ID="tenant-a",
+        )
+
+        assert resp.status_code == 200
+        install = resp.json()["data"]["results"][0]["install"]
+        assert install["headers"] == {"X-Bk-Tenant-Id": "tenant-a", "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
+        assert "X-Bk-Tenant-Id in install.headers matches the target tenant" in install["prompt"]
 
 
 class TestOAuthProtectedResourceApi:
@@ -2131,7 +2160,14 @@ class TestMCPServerListApiKeyword:
         result = resp.json()
         assert result["data"]["count"] == 1
         item = result["data"]["results"][0]
-        assert set(item.keys()) == set(open_serializers.MCPServerBaseOutputSLZ().fields.keys())
+        assert set(item) == set(open_serializers.MCPServerBaseOutputSLZ().fields) | {"install"}
+        assert item["install"]["headers"] == {}
+        prompt = item["install"]["prompt"]
+        assert item["url"] in prompt
+        assert "Streamable HTTP" in prompt
+        assert "OAuth2" in prompt
+        assert "Bearer" not in prompt
+        assert "install.headers" not in prompt
         assert item["id"] == matched.id
         assert item["title"] == "蓝鲸作业平台"
         assert item["categories"] == [{"name": "JobPlatform", "display_name": "作业平台"}]

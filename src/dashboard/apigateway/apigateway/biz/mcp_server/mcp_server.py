@@ -625,6 +625,29 @@ class MCPServerHandler:
             raise error_codes.NOT_FOUND.format(_("当前 MCPServer 未公开，无法访问。"))
 
     @staticmethod
+    def build_install(instance: MCPServer, mcp_url: str, detail_url: str, *, tenant_id: str | None) -> Dict[str, Any]:
+        """为公开列表生成安装指引，仅透传当前请求的租户头。"""
+        headers = {}
+        if tenant_id:
+            headers = {"X-Bk-Tenant-Id": tenant_id, "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
+
+        personal = instance.oauth2_personal_client_enabled
+        prompt = render_to_string(
+            "mcp_server/install_prompt.md",
+            context={
+                "name": instance.name,
+                "url": mcp_url,
+                "detail_url": detail_url,
+                "streamable_http": instance.protocol_type == MCPServerProtocolTypeEnum.STREAMABLE_HTTP.value,
+                "public": instance.oauth2_public_client_enabled,
+                "personal": personal,
+                "personal_token_doc_url": get_doc_link("PERSONAL_TOKEN") if personal else "",
+                "headers": headers,
+            },
+        )
+        return {"headers": headers, "prompt": prompt.strip()}
+
+    @staticmethod
     def build_guideline(
         instance: MCPServer,
         user_tenant_id: str = "",
