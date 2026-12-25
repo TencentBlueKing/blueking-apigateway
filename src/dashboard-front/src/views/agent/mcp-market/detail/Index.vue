@@ -495,7 +495,7 @@ watch(
   .top-bar {
     position: sticky;
     top: 0;
-    z-index: 999;
+    z-index: 10;
     height: 52px;
     padding: 0 24px;
     background-color: var(--ag-bg-surface);
