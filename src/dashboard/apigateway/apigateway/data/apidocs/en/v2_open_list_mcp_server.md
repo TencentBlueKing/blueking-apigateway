@@ -2,6 +2,8 @@
 
 An MCP server exposes the APIs released to a gateway stage as tools. This endpoint lists public MCP servers. The server, its gateway and its stage must all be active.
 
+This endpoint requires app credentials. No separate permission grant is needed to list servers. Listing a server does not grant access to its tools.
+
 - **Search** with a single `keyword`. The search matches part of a server name, title, description, label, resource name or tool name, ignoring case. Use a system name, gateway name or business term such as `bk-job`, `cmdb` or `alarm`. Avoid full sentences like “run a script on my hosts”. If nothing matches, try a synonym or the Chinese name, such as “作业平台” for `job`.
 - **Results** appear in order of most recent update. Another page is available if `offset` plus the number of results on this page is less than `data.count`.
 - **Install** the selected server only when the user requests it. Follow `install.prompt` to connect to `url` in the current client. Prefer OAuth2 public client authorization when available. If personal tokens are supported, you can also set `Authorization: Bearer <personal_token>` with a token authorized for this server. If neither method is enabled, visit `detail_url` for app configuration and permission requests.

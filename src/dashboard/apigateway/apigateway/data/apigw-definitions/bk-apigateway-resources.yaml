@@ -3623,7 +3623,7 @@ paths:
                                   description: 环境名称
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3636,7 +3636,7 @@ paths:
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: true
-          resourcePermissionRequired: true
+          resourcePermissionRequired: false
         descriptionEn: Search public MCP servers and get installation instructions
   /api/v2/open/mcp-servers/categories/:
     get:
@@ -3938,7 +3938,7 @@ paths:
                         description: 创建时间
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3951,7 +3951,7 @@ paths:
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: true
-          resourcePermissionRequired: true
+          resourcePermissionRequired: false
         descriptionEn: Get public MCP server details
   /api/v2/open/mcp-servers/{mcp_server_id}/permissions/:
     get:

@@ -628,11 +628,17 @@ add('POST', openMcp + 'batch-query/', 'Missing MCP server returns no batch resul
 get(openMcp + 'categories/', 'Active MCP categories are sorted and unique', () => ({}), { name: "Active MCP categories are sorted and unique", context: { namesOf } }, (data, v) => { v.category = data[0].name; });
 syncMcp('mcp', 'http', v => ({ category_names: [v.category] }));
 get(openMcp, 'Filter MCP by its synced category', v => ({
-  query: { keyword: g(v, 'mcp'), category: v.category },
+  query: { keyword: g(v, 'mcp'), category: v.category }, caller: 'test',
 }), { name: "Filter MCP by its synced category", context: { server } });
 get(openMcp + '{mcp_server_id}/', 'MCP detail includes public alias and v1 schema', v => ({
-  path: { mcp_server_id: server(v).id },
+  path: { mcp_server_id: server(v).id }, caller: 'test',
 }), { name: "MCP detail includes public alias and v1 schema", context: { server } });
+get(openMcp, 'Public MCP list still requires app credentials', () => ({
+  caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
+get(openMcp + '{mcp_server_id}/', 'Public MCP detail still requires app credentials', v => ({
+  path: { mcp_server_id: server(v).id }, caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
 
 function userMcpDetail(short, isPublic) {
   get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
@@ -727,7 +733,7 @@ get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag sta
 syncMcp('mcp', 'private', () => ({ is_public: false }));
 userMcpDetail('private', false);
 get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
-  path: { mcp_server_id: v.userMcpId }, status: 404,
+  path: { mcp_server_id: v.userMcpId }, caller: 'test', status: 404,
 }));
 cleanup('mcp');
 

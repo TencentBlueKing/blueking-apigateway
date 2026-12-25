@@ -133,23 +133,26 @@ def test_registered_v2_list_responses_use_standard_pagination_contract(registere
     assert query_parameter_names == {"limit", "offset"}
 
 
-def test_mcp_server_retrieve_auth_contracts(registered_resource_paths):
+def test_mcp_server_discovery_auth_contracts(registered_resource_paths):
     paths = registered_resource_paths
     app_path = "/api/v2/open/mcp-servers/{mcp_server_id}/"
     user_path = "/api/v2/open/user/mcp-servers/{mcp_server_id}/"
-    for path, operation_id, requires_user in [
-        (app_path, "v2_open_retrieve_mcp_server", False),
-        (user_path, "v2_open_retrieve_user_mcp_server", True),
+    for path, operation_id, requires_user, requires_permission in [
+        ("/api/v2/open/mcp-servers/", "v2_open_list_mcp_server", False, False),
+        (app_path, "v2_open_retrieve_mcp_server", False, False),
+        ("/api/v2/open/user/mcp-servers/", "v2_open_list_user_mcp_server", True, True),
+        (user_path, "v2_open_retrieve_user_mcp_server", True, True),
     ]:
         operation = paths[path]["get"]
         assert operation["operationId"] == operation_id
         resource = operation["x-bk-apigateway-resource"]
         assert resource["backend"]["path"] == f"/backend{path}"
         assert resource["isPublic"] is True
+        assert resource["allowApplyPermission"] is requires_permission
         assert resource["authConfig"] == {
             "appVerifiedRequired": True,
             "userVerifiedRequired": requires_user,
-            "resourcePermissionRequired": True,
+            "resourcePermissionRequired": requires_permission,
         }
 
     assert paths[app_path]["get"]["responses"] == paths[user_path]["get"]["responses"]
