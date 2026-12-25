@@ -1114,25 +1114,28 @@ onMounted(() => {
       }
 
       .default-header-view {
-        height: calc(100vh - 105px);
+        // 供内容区（如 Skill 详情分栏滚动）与实际滚动视口保持一致的高度
+        --ag-content-view-height: calc(100vh - 105px);
+
+        height: var(--ag-content-view-height);
         overflow: hidden auto;
 
-        &.custom-header-view {
-          height: 100%;
-          margin-top: 52px;
-          overflow: auto;
-        }
-
         &.has-stage-bar {
-          height: calc(100vh - 147px);
+          --ag-content-view-height: calc(100vh - 147px);
+
+          height: var(--ag-content-view-height);
         }
 
         &.show-notice {
-          height: calc(100vh - 145px);
+          --ag-content-view-height: calc(100vh - 145px);
+
+          height: var(--ag-content-view-height);
         }
 
         &.has-stage-bar-and-notice {
-          height: calc(100vh - 187px);
+          --ag-content-view-height: calc(100vh - 187px);
+
+          height: var(--ag-content-view-height);
         }
       }
 
