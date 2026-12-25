@@ -2207,6 +2207,66 @@ class TestGatewayResourceListApiOpenAPISchema:
 
 
 class TestMCPServerListApiCategory:
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_filter_by_official_status(self, request_view, fake_gateway, view_name):
+        fake_gateway.is_official = True
+        fake_gateway.save(update_fields=["is_official"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        official, _ = MCPServerCategory.objects.update_or_create(name="Official", defaults={"is_active": True})
+        regular = G(MCPServerCategory, name="test-tools", is_active=True)
+
+        def create_server(name, *categories):
+            server = G(
+                MCPServer,
+                gateway=fake_gateway,
+                stage=stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+                name=name,
+            )
+            server.categories.set(categories)
+
+        create_server("job-official", official, regular)
+        create_server("job-community", regular)
+        create_server("job-uncategorized")
+        create_server("other-official", official)
+
+        def list_servers(**params):
+            resp = request_view(
+                method="GET",
+                view_name=view_name,
+                app=mock.MagicMock(app_code="test"),
+                data={"keyword": "job", **params},
+            )
+            assert resp.status_code == 200
+            data = resp.json()["data"]
+            assert all(item["gateway"]["is_official"] for item in data["results"])
+            return data["count"], {item["name"]: item["is_official"] for item in data["results"]}
+
+        assert list_servers() == (3, {"job-official": True, "job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="") == list_servers()
+        assert list_servers(is_official="true") == (1, {"job-official": True})
+        assert list_servers(is_official="false") == (2, {"job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="false", limit=1)[0] == 2
+        if view_name == "openapi.v2.open.mcp_server.list":
+            assert list_servers(is_official="true", category=regular.name) == (1, {"job-official": True})
+            assert list_servers(is_official="false", category=official.name) == (0, {})
+
+        official.is_active = False
+        official.save(update_fields=["is_active"])
+        assert list_servers(is_official="true") == (0, {})
+        assert list_servers(is_official="false") == (
+            3,
+            {"job-official": False, "job-community": False, "job-uncategorized": False},
+        )
+
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_invalid_official_filter(self, request_view, view_name):
+        resp = request_view(
+            method="GET", view_name=view_name, app=mock.MagicMock(app_code="test"), data={"is_official": "invalid"}
+        )
+        assert resp.status_code == 400
+
     def test_list_with_category_filter(self, request_view, fake_gateway):
         stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
         category = G(MCPServerCategory, name="ai-tools", display_name="AI 工具", is_active=True)

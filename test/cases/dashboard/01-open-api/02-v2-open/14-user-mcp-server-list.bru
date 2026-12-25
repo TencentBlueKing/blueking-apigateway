@@ -24,6 +24,7 @@ tests {
   await flow.validate(bru, req, res, test, expect, {
     "User sees the selected MCP server": ({ server, short }, assert, data, v) => {
       assert(data.results.map(row => row.id)).to.eql([server(v, 'mcp', short).id]);
+      assert(data.results[0].is_official).to.equal(false);
       assert(data.results[0].install.headers).to.be.an('object');
       assert(data.results[0].install.prompt).to.be.a('string').and.not.empty;
     },

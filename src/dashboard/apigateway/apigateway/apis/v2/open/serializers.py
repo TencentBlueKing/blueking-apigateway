@@ -25,6 +25,7 @@ from rest_framework import serializers
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
 from apigateway.apis.validators import BKAppCodeValidator, UserManagedBKAppCodeValidator
 from apigateway.apps.mcp_server.constants import (
+    OFFICIAL_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
     MCPServerAppPermissionGrantTypeEnum,
     MCPServerLeastPrivilegeEnum,
@@ -294,6 +295,9 @@ class MCPServerListInputSLZ(serializers.Serializer):
     category = serializers.CharField(
         allow_blank=True, required=False, help_text="分类名称，精确过滤 MCPServer 所属分类"
     )
+    is_official = serializers.BooleanField(
+        required=False, allow_null=True, help_text="是否为官方 MCP Server，不传或传空则不限制"
+    )
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListInputSLZ"
@@ -365,6 +369,7 @@ class MCPServerListOutputSLZ(MCPServerConnectionOutputSLZ):
         return obj.title if obj.title else obj.name
 
     is_public = serializers.BooleanField(read_only=True, help_text="MCPServer 是否公开")
+    is_official = serializers.SerializerMethodField(help_text="是否为官方 MCP Server")
 
     labels = serializers.ListField(read_only=True, help_text="MCPServer 标签")
     resource_names = serializers.ListField(read_only=True, help_text="MCPServer 资源名称")
@@ -399,6 +404,9 @@ class MCPServerListOutputSLZ(MCPServerConnectionOutputSLZ):
     created_by = serializers.CharField(read_only=True, help_text="创建人")
     updated_time = serializers.DateTimeField(read_only=True, help_text="更新时间")
     created_time = serializers.DateTimeField(read_only=True, help_text="创建时间")
+
+    def get_is_official(self, obj) -> bool:
+        return any(category["name"] == OFFICIAL_MCP_CATEGORY_NAME for category in self.get_categories(obj))
 
     def get_categories(self, obj) -> List[Dict[str, str]]:
         return _get_categories_from_context(self.context, obj)
@@ -544,6 +552,9 @@ class UserMCPServerListInputSLZ(serializers.Serializer):
     )
     keyword = serializers.CharField(
         allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称或描述"
+    )
+    is_official = serializers.BooleanField(
+        required=False, allow_null=True, help_text="是否为官方 MCP Server，不传或传空则不限制"
     )
 
     class Meta:

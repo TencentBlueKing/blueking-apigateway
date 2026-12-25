@@ -3469,7 +3469,13 @@ paths:
           schema:
             type: string
           description: 分类名称，精确过滤 MCPServer 所属分类
-          example: official
+          example: Official
+        - name: is_official
+          in: query
+          schema:
+            type: boolean
+          description: 是否为蓝鲸官方 MCP Server，true 仅返回官方，false 仅返回非官方，不传或传空则不限制
+          example: true
         - name: limit
           in: query
           schema:
@@ -3523,6 +3529,10 @@ paths:
                             is_public:
                               type: boolean
                               description: mcp_server 是否公开
+                              example: true
+                            is_official:
+                              type: boolean
+                              description: MCP Server 是否关联已启用的 Official 分类
                               example: true
                             labels:
                               type: array
@@ -4480,6 +4490,12 @@ paths:
             type: string
           description: 筛选条件，支持模糊匹配 MCPServer 名称或描述
           example: test
+        - name: is_official
+          in: query
+          schema:
+            type: boolean
+          description: 是否为蓝鲸官方 MCP Server，true 仅返回官方，false 仅返回非官方，不传或传空则不限制
+          example: true
         - name: limit
           in: query
           schema:
@@ -4529,6 +4545,10 @@ paths:
                             is_public:
                               type: boolean
                               description: mcp_server 是否公开
+                            is_official:
+                              type: boolean
+                              description: MCP Server 是否关联已启用的 Official 分类
+                              example: true
                             status:
                               type: integer
                               description: mcp_server 状态（0：已停用，1：启用中）

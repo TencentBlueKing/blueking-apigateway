@@ -2,6 +2,8 @@
 
 查询当前用户可见的 MCP Server。使用应用和用户凭证调用，应用需获得本接口的资源权限。
 
+使用 `keyword=job&is_official=true` 可搜索蓝鲸官方提供的作业平台 MCP Server。官方标志取决于服务是否关联已启用的 `Official` 分类，`gateway.is_official` 表示所属网关是否为官方网关。
+
 每项的 `install.prompt` 提供安装指引。多租户模式下，确认目标租户与请求租户一致后，再将 `install.headers` 加入客户端配置。
 
 ### 输入参数
@@ -12,6 +14,7 @@
 |-------------|---------|-------|-----------------------------|
 | is_public   | boolean | 否     | 是否公开，true：公开，false：不公开，不传或传空则查询全部  |
 | keyword     | string  | 否     | 筛选条件，支持模糊匹配 MCPServer 名称或描述 |
+| is_official | boolean | 否 | `true` 仅返回官方服务，`false` 仅返回非官方服务，不传或传空则不限制 |
 | limit       | int     | 否     | 最大返回条目数量，默认为 10             |
 | offset      | int     | 否     | 相对于完整未分页数据的起始位置，默认为 0       |
 
@@ -29,6 +32,7 @@
         "title": "测试服务",
         "description": null,
         "is_public": true,
+        "is_official": true,
         "labels": [],
         "resource_names": [],
         "status": 1,
@@ -36,7 +40,7 @@
         "oauth2_public_client_enabled": false,
         "oauth2_personal_client_enabled": false,
         "categories": [
-          {"name": "official", "display_name": "官方"},
+          {"name": "Official", "display_name": "官方"},
           {"name": "ai", "display_name": "AI"}
         ],
         "stage": {
@@ -87,6 +91,7 @@
 | title               | string  | mcp_server 中文名/显示名称                                    |
 | description         | string  | mcp_server 描述                                          |
 | is_public           | boolean | mcp_server 是否公开                                        |
+| is_official | boolean | MCP Server 是否关联已启用的 `Official` 分类 |
 | labels              | array   | mcp_server 标签                                          |
 | resource_names      | array   | mcp_server 资源名称                                        |
 | status              | int     | mcp_server 状态（0：已停用，1：启用中）                             |

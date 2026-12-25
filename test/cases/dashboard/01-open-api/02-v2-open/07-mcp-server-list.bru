@@ -25,8 +25,13 @@ tests {
     "inner MCP list pagination": ({ server }, assert, data, v) => {
       const row = data.results[0];
       assert([data.count, row.id]).to.eql([1, server(v).id]);
+      assert(row.is_official).to.equal(false);
       assert(row.install.prompt).to.include(row.detail_url);
       assert(row.install.prompt).to.include('manual setup');
+    },
+    "Official filter excludes the uncategorized MCP server": (_, assert, data) => {
+      assert(data.count).to.equal(0);
+      assert(data.results).to.eql([]);
     },
     "MCP install supports both credentials": ({ server }, assert, data, v) => {
       const row = data.results.find(item => item.id === server(v, 'oauth', 'scope').id);

@@ -619,6 +619,9 @@ for (const surface of ['inner', 'open']) {
     query: { keyword: g(v, 'mcp'), limit: 1, order_by: 'id' },
   }), { name: "inner MCP list pagination", context: { server } });
 }
+get(openMcp, 'Filter out non-official MCP servers', v => ({
+  query: { keyword: server(v).name, is_official: true }, caller: 'test',
+}), { name: "Official filter excludes the uncategorized MCP server" });
 add('POST', openMcp + 'batch-query/', 'Batch query projects the same MCP service', v => ({
   body: { names: [server(v).name], fields: 'id,name,title' },
 }), { name: "Batch query projects the same MCP service", context: { server } });
@@ -642,7 +645,7 @@ get(openMcp + '{mcp_server_id}/', 'Public MCP detail still requires app credenti
 
 function userMcpDetail(short, isPublic) {
   get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
-    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic }, caller: 'user',
+    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic, is_official: false }, caller: 'user',
   }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
     v.userMcpId = data.results[0].id;
     v.userMcpInstall = data.results[0].install;
