@@ -43,7 +43,7 @@
             }"
             @change="() => handleGoPage(activeMenuKey)"
           >
-            <template #trigger="{ selected }">
+            <template #trigger>
               <div class="gateway-select-trigger">
                 <div
                   class="gateway-selector-prefix gateway-kind-icon"
@@ -62,7 +62,7 @@
                     :style="{ '--gateway-kind-bg-hover': getGatewayKind.hoverBgColor }"
                   />
                 </div>
-                <span class="gateway-select-name">{{ selected[0]?.label }}</span>
+                <span class="gateway-select-name">{{ getGatewayFullName(selectedGateway) }}</span>
                 <BkTag
                   v-if="selectedGateway?.is_deprecated"
                   v-bk-tooltips="{
@@ -620,8 +620,12 @@ const getKindInfo = (kind?: number | null) => {
 
 // 左上角前缀图标跟随当前选中网关的类型
 const getGatewayKind = computed(() => getKindInfo(gatewayStore.currentGateway?.kind));
-// 当前选中的网关列表项，用于展示弃用标记及说明
-const selectedGateway = computed(() => gatewayList.value.find(item => item.id === gatewayId.value));
+// 当前选中的网关：优先取列表项，列表尚未加载或缺少当前网关时回退到守卫已加载的网关详情
+const selectedGateway = computed(() => {
+  const current = gatewayStore.currentGateway;
+  return gatewayList.value.find(item => item.id === gatewayId.value)
+    ?? (current?.id === gatewayId.value ? current : undefined);
+});
 
 const setBreadcrumbTitle = (payload: typeof route) => {
   const { title, aiTitle = '', standardTitle = '' } = payload?.meta ?? {};
