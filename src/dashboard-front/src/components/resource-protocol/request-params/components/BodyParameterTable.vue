@@ -20,6 +20,7 @@
   <div
     class="body-parameter-table"
     :class="{ 'is-readonly': readonly }"
+    :style="tableStyle"
   >
     <div class="body-parameter-table__scroll">
       <table>
@@ -69,7 +70,7 @@
             >
               <div
                 class="field-name"
-                :style="{ paddingLeft: `${12 + item.depth * 22}px` }"
+                :style="{ paddingLeft: `${getSchemaFieldIndent(item.depth)}px` }"
               >
                 <span
                   class="type-icon"
@@ -77,12 +78,14 @@
                 >
                   {{ getTypeInitial(item.row.type) }}
                 </span>
-                <span
+                <BkOverflowTitle
                   v-if="readonly || item.isRoot || item.isArrayItem"
-                  class="readonly-value field-name__text"
+                  class="field-name__text"
+                  type="tips"
+                  resizeable
                 >
                   {{ getFieldName(item) }}
-                </span>
+                </BkOverflowTitle>
                 <BkInput
                   v-else
                   v-model="item.row.name"
@@ -166,12 +169,17 @@
                 'control-cell': !readonly && !['array', 'object', 'schema'].includes(item.row.type),
               }"
             >
-              <span
+              <div
                 v-if="readonly"
                 class="readonly-value"
               >
-                {{ formatValue(item.row.options.default) }}
-              </span>
+                <BkOverflowTitle
+                  type="tips"
+                  resizeable
+                >
+                  {{ formatValue(item.row.options.default) }}
+                </BkOverflowTitle>
+              </div>
               <span
                 v-else-if="['array', 'object', 'schema'].includes(item.row.type)"
                 class="color-#c4c6cc"
@@ -196,17 +204,22 @@
               />
             </td>
 
-            <!-- Schema 说明在查看态展示文本，编辑态可直接输入。 -->
+            <!-- 查看态单行截断过长说明并提供提示，编辑态可直接输入。 -->
             <td
               class="w-auto"
               :class="{ 'control-cell': !readonly }"
             >
-              <span
+              <div
                 v-if="readonly"
                 class="readonly-value"
               >
-                {{ item.row.description || '--' }}
-              </span>
+                <BkOverflowTitle
+                  type="tips"
+                  resizeable
+                >
+                  {{ item.row.description || '--' }}
+                </BkOverflowTitle>
+              </div>
               <BkInput
                 v-else
                 v-model="item.row.description"
@@ -275,7 +288,11 @@
 </template>
 
 <script lang="ts" setup>
-import { schemaFieldTypeLabel } from '../../schema-fields';
+import {
+  getSchemaFieldIndent,
+  getSchemaNameColumnMinWidth,
+  schemaFieldTypeLabel,
+} from '../../schema-fields';
 import FieldSettingsPopover from './FieldSettingsPopover.vue';
 import {
   createRequestField,
@@ -321,7 +338,21 @@ const booleanOptions = [
   },
 ];
 
+const BASE_NAME_COLUMN_WIDTH = 260;
+const BASE_EDITABLE_TABLE_MIN_WIDTH = 1020;
+const BASE_READONLY_TABLE_MIN_WIDTH = 800;
+
 const flatRows = computed(() => flattenRequestFields(body.value.root));
+const maxDepth = computed(() => flatRows.value.reduce((max, item) => Math.max(max, item.depth), 0));
+const nameColumnWidth = computed(() => getSchemaNameColumnMinWidth(maxDepth.value, BASE_NAME_COLUMN_WIDTH));
+const tableMinWidth = computed(() => {
+  const baseTableMinWidth = readonly ? BASE_READONLY_TABLE_MIN_WIDTH : BASE_EDITABLE_TABLE_MIN_WIDTH;
+  return baseTableMinWidth + (nameColumnWidth.value - BASE_NAME_COLUMN_WIDTH);
+});
+const tableStyle = computed(() => ({
+  '--name-column-width': `${nameColumnWidth.value}px`,
+  '--table-min-width': `${tableMinWidth.value}px`,
+}));
 
 /** 将默认值格式化为只读表格可展示的文本。 */
 const formatValue = (value: unknown) => {
@@ -474,19 +505,17 @@ const removeField = (item: IFlatRequestFieldRow) => {
 
   table {
     width: 100%;
-    min-width: 1020px;
+    min-width: var(--table-min-width, 1020px);
     table-layout: fixed;
     border-collapse: collapse;
   }
 
-  &.is-readonly table {
-    min-width: 800px;
-  }
-
   th,
   td {
+    box-sizing: border-box;
     height: 44px;
     padding: 0 12px;
+    overflow: hidden;
     font-size: var(--ag-font-size-xs);
     text-align: left;
     border-right: 1px solid var(--ag-border-color-light);
@@ -517,7 +546,7 @@ const removeField = (item: IFlatRequestFieldRow) => {
   }
 
   .name-column {
-    width: 260px;
+    width: var(--name-column-width, 260px);
     padding-left: 0;
   }
 
@@ -536,7 +565,9 @@ const removeField = (item: IFlatRequestFieldRow) => {
     height: 44px;
 
     &__text {
+      flex: 1;
       min-width: 0;
+      line-height: 20px;
     }
 
     &__editor {
@@ -628,9 +659,8 @@ const removeField = (item: IFlatRequestFieldRow) => {
 
   .readonly-value {
     display: block;
+    min-width: 0;
     line-height: 20px;
-    word-break: break-all;
-    white-space: normal;
   }
 
   .row-actions {
