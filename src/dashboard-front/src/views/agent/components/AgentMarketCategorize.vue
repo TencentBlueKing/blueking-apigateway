@@ -28,7 +28,6 @@
       <BkInput
         v-model="keyword"
         type="search"
-        size="small"
         clearable
         :placeholder="t('搜索标签')"
       />
