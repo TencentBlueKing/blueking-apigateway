@@ -15,10 +15,10 @@
 
 | 参数名称    | 参数类型 | 必选 | 描述                   |
 | ----------- | -------- |----| ---------------------- |
-| display_name | string/null | 否 | 网关展示名，最长 64 字符；创建时不填或为空默认为 name，更新时不填保持不变，传空值恢复为 name |
-| display_name_en | string/null | 否 | 英文展示名，最长 64 字符，以英文字母开头，仅支持英文字母、数字、空格和横杠；不填或为空表示清空 |
+| display_name | string | 否 | 网关展示名，最长 64 字符。创建时省略或传空值默认使用网关名，更新时省略则保持不变，传空值恢复为网关名 |
+| display_name_en | string | 否 | 英文展示名，最长 64 字符，以英文字母开头，仅支持英文字母、数字、空格和横杠。省略或传空值表示清空 |
 | description | string | 否 | 网关描述，最长 512 个字符 |
-| description_en | string/null | 否 | 网关英文描述，最长 512 个字符 |
+| description_en | string | 否 | 网关英文描述，最长 512 个字符，可传 `null` |
 | maintainers | array[string] | 否 | 网关管理员，更新时仅新增管理员 |
 | is_public | boolean | 否 | 网关是否公开。新建或更新时省略均设为 `false` |
 | status | integer | 否 | 新建网关状态，1 启用（默认），0 停用。更新时忽略 |

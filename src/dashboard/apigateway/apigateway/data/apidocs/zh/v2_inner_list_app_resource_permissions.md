@@ -50,10 +50,10 @@
 | name              | string | 资源名称 |
 | gateway_name      | string | 网关名称 |
 | gateway_display_name | string | 所属网关的展示名 |
-| gateway_id        | int/null | 网关 ID，找不到对应网关时为 `null` |
+| gateway_id        | int | 网关 ID，找不到对应网关时为 `null` |
 | description       | string | 资源描述 |
-| description_en    | string/null | 资源英文描述 |
-| expires_in        | int/null | 剩余有效秒数，永久有效或无需权限时为 `null` |
+| description_en    | string | 资源英文描述，未设置时可能为 `null` |
+| expires_in        | int | 剩余有效秒数，永久有效或无需权限时为 `null` |
 | permission_level  | string | 权限级别 |
 | permission_status | string | 权限状态 |
 | permission_action | string | 权限操作 |

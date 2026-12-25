@@ -55,6 +55,8 @@
 
 #### data.results
 
+告警未提供的 `gateway_name`、`stage`、`resource_id`、`resource_name`、`request_id` 和 `message` 字段可能为 `null`。
+
 | 参数名称 | 参数类型 | 描述 |
 |---|---|---|
 | id | int | 告警记录 ID |
@@ -62,9 +64,9 @@
 | status | string | 告警状态 |
 | status_display | string | 告警状态描述 |
 | created_time | string | 告警创建时间 |
-| gateway_name | string/null | 网关名称 |
-| stage | string/null | 环境名称 |
-| resource_id | int/null | 资源 ID |
-| resource_name | string/null | 资源名称 |
-| request_id | string/null | 请求 ID，可用于工具箱联动排查 |
-| message | string/null | 告警消息 |
+| gateway_name | string | 网关名称 |
+| stage | string | 环境名称 |
+| resource_id | int | 资源 ID |
+| resource_name | string | 资源名称 |
+| request_id | string | 请求 ID，可用于工具箱联动排查 |
+| message | string | 告警消息 |

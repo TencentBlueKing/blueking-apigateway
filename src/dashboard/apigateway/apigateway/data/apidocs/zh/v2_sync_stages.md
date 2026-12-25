@@ -45,7 +45,7 @@ config 参数说明（属于 backends）
 | `loadbalance` | string | 是 | 支持 `roundrobin`、`weighted-roundrobin`、`chash`、`ewma`、`least_conn` |
 | `hash_on` | string | 条件必填 | `chash` 必填，支持 `vars`、`header`、`cookie`、`vars_combinations` |
 | `key` | string | 条件必填 | `chash` 必填。使用 `vars_combinations` 时须以 `$` 开头 |
-| `checks` | object/null | 否 | 健康检查，配置时须提供主动检查 `active`，可选被动检查 `passive` |
+| `checks` | object | 否 | 健康检查，可传 `null`。配置时须提供主动检查 `active`，可选被动检查 `passive` |
 | `hosts` | array[object] | 是 | 至少提供一个后端服务地址，参考下方 **hosts 参数说明** |
 
 主动和被动检查均支持 `type`（默认 `http`，也支持 `https`、`tcp`）、`healthy` 和 `unhealthy`。主动检查还支持 `timeout`（秒）、`concurrency`（1 至 100）、`http_path` 和 `https_verify_certificate`。

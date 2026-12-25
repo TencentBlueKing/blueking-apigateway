@@ -85,7 +85,7 @@ Use `gateway.name` to look up the gateway's APIs.
 | id | int | MCP server ID |
 | name | string | Server name |
 | title | string | Display name |
-| description | string or null | Server description |
+| description | string | Server description. May be `null` if unset. |
 | is_public | boolean | Whether the server is public |
 | labels | array | Server labels |
 | resource_names | array | Gateway resource names |

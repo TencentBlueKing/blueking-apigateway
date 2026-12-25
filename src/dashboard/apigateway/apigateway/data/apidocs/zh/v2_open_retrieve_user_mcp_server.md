@@ -102,7 +102,7 @@
 | id               | int      | mcp_server ID                                                |
 | name             | string   | mcp_server 名称                                              |
 | title            | string   | mcp_server 中文名/显示名称                                   |
-| description      | string/null | MCP Server 描述 |
+| description      | string | MCP Server 描述，未设置时可能为 `null` |
 | is_public        | boolean  | mcp_server 是否公开                                          |
 | labels           | array    | MCP Server 标签名称列表，每项为字符串 |
 | categories       | array    | mcp_server 分类列表，每项包含 name（英文标识）和 display_name（显示名称） |

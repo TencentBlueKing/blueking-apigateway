@@ -74,20 +74,22 @@
 
 #### data.results
 
+日志中未记录的字段返回 `null`。
+
 | 参数名称 | 参数类型 | 描述 |
 |---|---|---|
-| request_id | string/null | 请求 ID |
-| timestamp | int/null | 请求时间戳 |
-| gateway_name | string/null | 网关名称 |
-| stage | string/null | 环境名称 |
-| resource_id | int/null | 资源 ID |
-| resource_name | string/null | 资源名称 |
-| method | string/null | 请求方法 |
-| http_host | string/null | 请求域名 |
-| http_path | string/null | 请求路径 |
-| status | int/null | 响应状态码 |
-| request_duration | int/null | 请求耗时 |
-| llm_summary | object/null | LLM 调用摘要，模型代理请求返回摘要，其他请求为 null |
-| code_name | string/null | 状态码名称 |
-| error | string/null | 错误信息 |
-| response_desc | string/null | 响应说明 |
+| request_id | string | 请求 ID |
+| timestamp | int | 请求时间戳 |
+| gateway_name | string | 网关名称 |
+| stage | string | 环境名称 |
+| resource_id | int | 资源 ID |
+| resource_name | string | 资源名称 |
+| method | string | 请求方法 |
+| http_host | string | 请求域名 |
+| http_path | string | 请求路径 |
+| status | int | 响应状态码 |
+| request_duration | int | 请求耗时 |
+| llm_summary | object | LLM 调用摘要，非模型代理请求返回 `null` |
+| code_name | string | 状态码名称 |
+| error | string | 错误信息 |
+| response_desc | string | 响应说明 |
