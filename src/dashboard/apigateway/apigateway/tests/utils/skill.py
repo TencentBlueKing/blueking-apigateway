@@ -169,17 +169,21 @@ def break_declaration_fields(data) -> dict:
     return data
 
 
-RESPONSE_SCHEMA = {"type": "object", "properties": {"result": {"type": "boolean"}}}
-PARAMETERS = [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]
-SCHEMA = {
-    "parameters": PARAMETERS,
-    "responses": {
-        "200": {
-            "description": "ok",
-            "content": {"application/json": {"schema": RESPONSE_SCHEMA}},
-        }
-    },
-}
-RESPONSES = SCHEMA["responses"]
-TASK_ID = {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}
-SUPPLEMENT_BODY = {"content": {"application/json": {"schema": {"properties": {"name": {"type": "string"}}}}}}
+def task_parameter() -> dict:
+    return {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}
+
+
+def task_response_schema() -> dict:
+    return {"type": "object", "properties": {"result": {"type": "boolean"}}}
+
+
+def task_responses() -> dict:
+    return {"200": {"description": "ok", "content": {"application/json": {"schema": task_response_schema()}}}}
+
+
+def task_schema() -> dict:
+    return {"parameters": [task_parameter()], "responses": task_responses()}
+
+
+def make_supplement_body() -> dict:
+    return {"content": {"application/json": {"schema": {"properties": {"name": {"type": "string"}}}}}}

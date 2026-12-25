@@ -16,8 +16,11 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import pytest
 from django.test import Client
 from django.urls import reverse
+
+pytestmark = pytest.mark.no_meta_schema
 
 
 class TestUserApplicationListApi:

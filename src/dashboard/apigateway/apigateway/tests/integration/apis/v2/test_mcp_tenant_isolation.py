@@ -85,6 +85,15 @@ def _create_apply_records(tenant_mcp_servers):
 
 
 class TestOpenMCPServerTenantIsolation:
+    @pytest.mark.no_meta_schema
+    def test_legacy_batch_query_requires_explicit_app_permission(self, registered_resource_paths):
+        operation = registered_resource_paths["/api/v2/open/mcp-servers/batch-query/"]["post"]
+        registration = operation["x-bk-apigateway-resource"]
+        assert registration["isPublic"] is False
+        assert registration["allowApplyPermission"] is False
+        assert registration["authConfig"]["appVerifiedRequired"] is True
+        assert registration["authConfig"]["resourcePermissionRequired"] is True
+
     @pytest.mark.parametrize(("lookup_key", "attribute"), [("ids", "id"), ("names", "name")])
     def test_batch_query_filters_by_gateway_tenant(self, request_view, tenant_mcp_servers, lookup_key, attribute):
         response = request_view(

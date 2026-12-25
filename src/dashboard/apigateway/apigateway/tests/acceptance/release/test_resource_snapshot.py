@@ -76,7 +76,7 @@ def edited_catalog(app_client, gateway_admin_client, fake_stage, fake_default_ba
 
 
 def _deployment_jobs(broker_sends):
-    return [kwargs for _, kwargs in broker_sends(release_gateway_by_registry.name)]
+    return [(args, kwargs) for _, args, kwargs in broker_sends(release_gateway_by_registry.name)]
 
 
 @pytest.mark.acceptance("release.selected-version-keeps-resource-snapshot")
@@ -97,7 +97,7 @@ def test_publish_uses_selected_snapshot_after_resource_edit(edited_catalog, fake
     assert release["resource_version_display"] == "1.0.0"
     assert release["stage"]["id"] == fake_stage.id
     assert release["status"] == "doing"
-    assert _deployment_jobs(broker_sends) == [{"publish_id": release["id"], "data_plane_id": plane_id}]
+    assert _deployment_jobs(broker_sends) == [((), {"publish_id": release["id"], "data_plane_id": plane_id})]
 
     release_resources = admin.get(
         reverse("gateway.releases.available_resources", kwargs={**gateway_id, "stage_id": fake_stage.id})
@@ -130,7 +130,7 @@ def test_second_publish_is_blocked_only_on_the_busy_stage(
     assert first.status_code == 200, first.content
     first_release = first.json()["data"]
     assert first_release["status"] == "doing"
-    first_job = {"publish_id": first_release["id"], "data_plane_id": plane_id}
+    first_job = ((), {"publish_id": first_release["id"], "data_plane_id": plane_id})
     assert _deployment_jobs(broker_sends) == [first_job]
     blocked = admin.post(publish, json={"stage_id": fake_stage.id, "resource_version_id": revised["id"]})
     assert blocked.status_code == 400, blocked.content
@@ -142,7 +142,7 @@ def test_second_publish_is_blocked_only_on_the_busy_stage(
     assert second_release["status"] == "doing"
     assert _deployment_jobs(broker_sends) == [
         first_job,
-        {"publish_id": second_release["id"], "data_plane_id": plane_id},
+        ((), {"publish_id": second_release["id"], "data_plane_id": plane_id}),
     ]
 
     history = admin.get(reverse("gateway.release_histories.list", kwargs=gateway_id))

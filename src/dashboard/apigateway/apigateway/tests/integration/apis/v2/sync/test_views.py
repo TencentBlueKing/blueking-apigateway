@@ -18,13 +18,16 @@
 #
 
 import json
+from io import BytesIO
 from types import SimpleNamespace
+from zipfile import ZipFile
 
 import pytest
 from ddf import G
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.urls import reverse
 from django.utils.translation import override
 from rest_framework.test import APIClient
@@ -103,6 +106,40 @@ def test_archive_upload_size_limit(
         assert response.status_code == 201
         parser.assert_called_once()
         importer.assert_called_once_with(docs=[])
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=IntegrityError,
+    reason="Duplicate language/resource entries still cause a uniqueness error on first import (see #3680).",
+)
+def test_duplicate_archive_docs_do_not_cause_a_server_error(
+    request_view, fake_gateway, disable_app_permission, caplog
+):
+    G(Resource, gateway=fake_gateway, name="orders")
+    archive = BytesIO()
+    with ZipFile(archive, "w") as bundle:
+        bundle.writestr("en/orders.md", "First")
+        bundle.writestr("en/sub/orders.md", "Second")
+
+    response = request_view(
+        method="POST",
+        view_name="openapi.v2.sync.resource_doc.import",
+        path_params={"gateway_name": fake_gateway.name},
+        gateway=fake_gateway,
+        format="multipart",
+        data={"file": SimpleUploadedFile("docs.zip", archive.getvalue())},
+    )
+    # Only the known constraint violation is expected. Other server errors must fail.
+    if response.status_code == 500:
+        for record in caplog.records:
+            if (
+                record.exc_info
+                and isinstance(error := record.exc_info[1], IntegrityError)
+                and "UNIQUE constraint failed: support_resource_doc." in str(error)
+            ):
+                raise error
+    assert response.status_code < 500, response.data
 
 
 def _model_backend(name="openai-primary"):

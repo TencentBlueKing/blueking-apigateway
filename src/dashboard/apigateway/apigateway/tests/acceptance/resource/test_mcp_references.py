@@ -26,7 +26,7 @@ from apigateway.core.models import Release, Stage
 
 @pytest.mark.acceptance("resource.delete-check-reflects-mcp-tools")
 def test_delete_check_tracks_tool_aliases_after_rebinding(
-    admin, fake_gateway, fake_release, fake_resource, fake_resource1, fake_resource2
+    admin, user_client, fake_gateway, fake_release, fake_resource, fake_resource1, fake_resource2
 ):
     primary = fake_release.stage
     secondary = G(Stage, gateway=fake_gateway, name="other", status=1)
@@ -35,10 +35,9 @@ def test_delete_check_tracks_tool_aliases_after_rebinding(
     second = G(MCPServer, gateway=fake_gateway, stage=secondary, name="store-secondary")
     gateway = {"gateway_id": fake_gateway.id}
 
-    def bind(server, resource, alias):
+    def bind(client, server, resource, alias):
         url = reverse("mcp_server.retrieve_update_destroy", kwargs={**gateway, "mcp_server_id": server.id})
-        response = admin.patch(url, json={"resource_names": [resource.name], "tool_names": [alias]})
-        assert response.status_code == 204, response.content
+        return client.patch(url, json={"resource_names": [resource.name], "tool_names": [alias]})
 
     def references():
         url = reverse("resource.delete_check", kwargs=gateway)
@@ -55,9 +54,18 @@ def test_delete_check_tracks_tool_aliases_after_rebinding(
             for item in response.json()["data"]
         )
 
-    bind(first, fake_resource, "lookup")
-    bind(second, fake_resource, "find")
+    for server, alias in ((first, "lookup"), (second, "find")):
+        bound = bind(admin, server, fake_resource, alias)
+        assert bound.status_code == 204, bound.content
     untouched = (second.id, secondary.id, fake_resource.name, fake_resource.id, "find")
-    assert references() == [(first.id, primary.id, fake_resource.name, fake_resource.id, "lookup"), untouched]
-    bind(first, fake_resource1, "list_items")
+    original = [(first.id, primary.id, fake_resource.name, fake_resource.id, "lookup"), untouched]
+    assert references() == original
+
+    forbidden = bind(user_client("outsider"), first, fake_resource1, "list_items")
+    assert forbidden.status_code == 403, forbidden.content
+    assert forbidden.json()["error"]["code"] == "NO_PERMISSION"
+    assert references() == original
+
+    rebound = bind(admin, first, fake_resource1, "list_items")
+    assert rebound.status_code == 204, rebound.content
     assert references() == [(first.id, primary.id, fake_resource1.name, fake_resource1.id, "list_items"), untouched]

@@ -16,6 +16,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import pytest
+
+pytestmark = pytest.mark.no_meta_schema
+
 
 class TestSDKDocApi:
     def test_retrieve(self, request_view):

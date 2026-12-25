@@ -26,7 +26,13 @@ from apigateway.biz.skill.resource_loader import (
 from apigateway.biz.skill.schema_converter import WHOLE_BODY_PARAM, ResourceParam, ResponseField, SchemaType
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Stage
-from apigateway.tests.utils.skill import PARAMETERS, RESPONSE_SCHEMA, RESPONSES, SCHEMA, SUPPLEMENT_BODY, TASK_ID
+from apigateway.tests.utils.skill import (
+    make_supplement_body,
+    task_parameter,
+    task_response_schema,
+    task_responses,
+    task_schema,
+)
 from apigateway.tests.utils.skill_db import release_resources
 
 pytestmark = pytest.mark.django_db
@@ -56,7 +62,7 @@ def _assert_unavailable(gateway: str, stage: str, resource: str, reason: str) ->
 
 class TestReleasedResourceProvider:
     def test_from_schema(self):
-        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
 
@@ -76,14 +82,14 @@ class TestReleasedResourceProvider:
             ResourceParam(name="task_id", location="path", required=True, schema={"type": "integer"})
         ]
         assert definition.responses == [ResponseField(field="result", type=T({"type": "boolean"}))]
-        assert definition.response_schema == RESPONSE_SCHEMA
+        assert definition.response_schema == task_response_schema()
         assert definition.warnings == []
         assert definition.errors == []
 
     def test_nullable_array_response_lookup(self):
         tags = {"type": ["array", "null"], "items": {"type": "string", "enum": ["a", "b"]}}
         schema = {
-            **SCHEMA,
+            **task_schema(),
             "responses": {"200": {"content": {"application/json": {"schema": {"properties": {"tags": tags}}}}}},
         }
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
@@ -109,16 +115,16 @@ class TestReleasedResourceProvider:
         [
             pytest.param({}, f"{NO_REQUEST}; {NO_RESPONSE}", id="empty"),
             pytest.param({"none_schema": True}, NO_RESPONSE, id="no-request-params-no-response"),
-            pytest.param({"parameters": PARAMETERS}, NO_RESPONSE, id="request-only"),
-            pytest.param({"responses": SCHEMA["responses"]}, NO_REQUEST, id="response-only"),
+            pytest.param({"parameters": [task_parameter()]}, NO_RESPONSE, id="request-only"),
+            pytest.param({"responses": task_responses()}, NO_REQUEST, id="response-only"),
             pytest.param(
-                {"parameters": PARAMETERS, "responses": {"204": {"description": "ok"}}},
+                {"parameters": [task_parameter()], "responses": {"204": {"description": "ok"}}},
                 NO_RESPONSE,
                 id="response-without-fields",
             ),
             pytest.param(
                 {
-                    "parameters": PARAMETERS,
+                    "parameters": [task_parameter()],
                     "responses": {
                         "200": {
                             "description": "ok",
@@ -142,7 +148,7 @@ class TestReleasedResourceProvider:
         assert (str(err.value), err.value.supplementable) == (reason, True)
 
     def test_declared_no_request_params_with_response(self):
-        schema = {"none_schema": True, "responses": SCHEMA["responses"]}
+        schema = {"none_schema": True, "responses": task_responses()}
         release_resources(
             "bk-sops", "prod", [{**RESOURCE, "path": "/get_task_status/"}], schemas={"get_task_status": schema}
         )
@@ -158,7 +164,7 @@ class TestReleasedResourceProvider:
             **RESOURCE,
             "auth": {**RESOURCE_AUTH, "oauth2_public_client_enabled": True, "oauth2_personal_client_enabled": True},
         }
-        release_resources("bk-sops", "prod", [resource], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [resource], schemas={"get_task_status": task_schema()})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
 
@@ -166,7 +172,9 @@ class TestReleasedResourceProvider:
         assert definition.data.oauth2_personal_client_enabled is True
 
     def test_not_public_warning(self):
-        release_resources("bk-sops", "prod", [{**RESOURCE, "is_public": False}], schemas={"get_task_status": SCHEMA})
+        release_resources(
+            "bk-sops", "prod", [{**RESOURCE, "is_public": False}], schemas={"get_task_status": task_schema()}
+        )
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
 
@@ -180,7 +188,7 @@ class TestReleasedResourceProvider:
                     "multipart/form-data": {"schema": {"type": "object", "properties": {"file": {"type": "string"}}}}
                 }
             },
-            "responses": SCHEMA["responses"],
+            "responses": task_responses(),
         }
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
@@ -193,7 +201,10 @@ class TestReleasedResourceProvider:
 
     def test_non_object_json_body_is_whole_body_param(self):
         body = {"type": "array", "items": {"type": "integer"}}
-        schema = {**SCHEMA, "requestBody": {"required": True, "content": {"application/json": {"schema": body}}}}
+        schema = {
+            **task_schema(),
+            "requestBody": {"required": True, "content": {"application/json": {"schema": body}}},
+        }
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
@@ -212,7 +223,7 @@ class TestReleasedResourceProvider:
         ],
     )
     def test_file_response(self, content):
-        schema = {**SCHEMA, "responses": {"200": {"description": "ok", "content": content}}}
+        schema = {**task_schema(), "responses": {"200": {"description": "ok", "content": content}}}
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
@@ -227,7 +238,7 @@ class TestReleasedResourceProvider:
         }
         if required is not None:
             request_body["required"] = required
-        schema = {**SCHEMA, "requestBody": request_body}
+        schema = {**task_schema(), "requestBody": request_body}
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
@@ -247,7 +258,11 @@ class TestReleasedResourceProvider:
         ],
     )
     def test_same_name_in_different_locations_is_error(self, extra, locations):
-        schema = {**SCHEMA, **extra} if "requestBody" in extra else {**SCHEMA, "parameters": [*PARAMETERS, extra]}
+        schema = (
+            {**task_schema(), **extra}
+            if "requestBody" in extra
+            else {**task_schema(), "parameters": [task_parameter(), extra]}
+        )
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
@@ -255,14 +270,16 @@ class TestReleasedResourceProvider:
         assert definition.errors == [f"bk-sops.get_task_status：参数 task_id 同时出现在 {locations}，with 无法区分"]
 
     def test_any_method_is_error(self):
-        release_resources("bk-sops", "prod", [{**RESOURCE, "method": "ANY"}], schemas={"get_task_status": SCHEMA})
+        release_resources(
+            "bk-sops", "prod", [{**RESOURCE, "method": "ANY"}], schemas={"get_task_status": task_schema()}
+        )
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
 
         assert definition.errors == ["bk-sops.get_task_status：方法为 ANY，SKILL.md 无法确定调用方法"]
 
     def test_path_placeholder_without_path_param_is_error(self):
-        schema = {**SCHEMA, "parameters": [{"name": "task_id", "in": "query", "schema": {"type": "integer"}}]}
+        schema = {**task_schema(), "parameters": [{"name": "task_id", "in": "query", "schema": {"type": "integer"}}]}
         release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": schema})
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status")
@@ -278,44 +295,44 @@ class TestReleasedResourceProvider:
         ],
     )
     def test_missing(self, gateway, stage, resource, reason):
-        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
 
         _assert_unavailable(gateway, stage, resource, reason)
 
     def test_stage_without_release(self):
-        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
         G(Stage, gateway=gateway, name="test", status=StageStatusEnum.ACTIVE.value)
 
         _assert_unavailable("bk-sops", "test", "get_task_status", "环境 test 未发布")
 
     def test_inactive_gateway(self):
-        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
         gateway.status = GatewayStatusEnum.INACTIVE.value
         gateway.save(update_fields=["status"])
 
         _assert_unavailable("bk-sops", "prod", "get_task_status", "网关 bk-sops 未启用")
 
     def test_inactive_stage(self):
-        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        gateway = release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
         Stage.objects.filter(gateway=gateway, name="prod").update(status=StageStatusEnum.INACTIVE.value)
 
         _assert_unavailable("bk-sops", "prod", "get_task_status", "环境 prod 未启用")
 
     @pytest.mark.parametrize("kind", [ResourceKindEnum.AI.value, "unknown"])
     def test_not_standard_resource(self, kind):
-        release_resources("bk-sops", "prod", [{**RESOURCE, "kind": kind}], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [{**RESOURCE, "kind": kind}], schemas={"get_task_status": task_schema()})
 
         _assert_unavailable("bk-sops", "prod", "get_task_status", f"资源类型为 {kind}，只有普通资源可以编排")
 
     def test_disabled_stage(self):
         release_resources(
-            "bk-sops", "prod", [{**RESOURCE, "disabled_stages": ["prod"]}], schemas={"get_task_status": SCHEMA}
+            "bk-sops", "prod", [{**RESOURCE, "disabled_stages": ["prod"]}], schemas={"get_task_status": task_schema()}
         )
 
         _assert_unavailable("bk-sops", "prod", "get_task_status", "资源在环境 prod 已禁用")
 
     def test_reason_translated(self):
-        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
 
         with override("en"):
             _assert_unavailable(
@@ -323,7 +340,7 @@ class TestReleasedResourceProvider:
             )
 
     def test_cached_per_stage(self, django_assert_num_queries):
-        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
         provider = ReleasedResourceProvider()
         provider.get_resource("bk-sops", "prod", "get_task_status")
         with pytest.raises(SkillResourceUnavailableError):
@@ -338,7 +355,7 @@ class TestReleasedResourceProvider:
 
     def test_supplement_fills_missing_definitions(self):
         release_resources("bk-sops", "prod", [RESOURCE])
-        supplement = {"parameters": SCHEMA["parameters"], "responses": SCHEMA["responses"]}
+        supplement = task_schema()
 
         definition = ReleasedResourceProvider().get_resource("bk-sops", "prod", "get_task_status", supplement)
 
@@ -357,7 +374,10 @@ class TestReleasedResourceProvider:
             "bk-sops",
             "prod",
             [RESOURCE, {**RESOURCE, "resource": "upload", "method": "POST"}],
-            schemas={"get_task_status": {"parameters": [TASK_ID]}, "upload": {"parameters": [TASK_ID]}},
+            schemas={
+                "get_task_status": {"parameters": [task_parameter()]},
+                "upload": {"parameters": [task_parameter()]},
+            },
         )
         array_body = {"type": "array", "items": {"type": "string"}}
         file_content = {"application/zip": {"schema": {"type": "string", "format": "binary"}}}
@@ -378,7 +398,7 @@ class TestReleasedResourceProvider:
             "upload",
             {
                 "requestBody": {"content": {"multipart/form-data": {"schema": {"type": "object"}}}},
-                "responses": RESPONSES,
+                "responses": task_responses(),
             },
         )
 
@@ -391,11 +411,11 @@ class TestReleasedResourceProvider:
     def test_supplemented_body_keeps_gateway_required(self):
         request_body = {"required": True, "content": {"application/json": {"schema": {"type": "object"}}}}
         release_resources(
-            "bk-sops", "prod", [RESOURCE], schemas={"get_task_status": {**SCHEMA, "requestBody": request_body}}
+            "bk-sops", "prod", [RESOURCE], schemas={"get_task_status": {**task_schema(), "requestBody": request_body}}
         )
 
         definition = ReleasedResourceProvider().get_resource(
-            "bk-sops", "prod", "get_task_status", {"requestBody": SUPPLEMENT_BODY}
+            "bk-sops", "prod", "get_task_status", {"requestBody": make_supplement_body()}
         )
 
         assert definition.body_required is True
@@ -404,9 +424,9 @@ class TestReleasedResourceProvider:
         ]
 
     def test_supplement_cannot_make_unreleased_resource_available(self):
-        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": SCHEMA})
+        release_resources("bk-sops", "prod", [RESOURCE], schemas={"get_task_status": task_schema()})
 
         with pytest.raises(SkillResourceUnavailableError, match="get_task_list"):
             ReleasedResourceProvider().get_resource(
-                "bk-sops", "prod", "get_task_list", {"responses": SCHEMA["responses"]}
+                "bk-sops", "prod", "get_task_list", {"responses": task_responses()}
             )

@@ -18,6 +18,10 @@
 #
 from unittest import mock
 
+import pytest
+
+pytestmark = pytest.mark.no_meta_schema
+
 
 class TestItsmCallbackApi:
     def _build_callback_data(self, callback_token="cb-token"):

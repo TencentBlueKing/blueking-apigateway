@@ -24,7 +24,9 @@ from apigateway.tests.acceptance.helpers import read
 
 
 @pytest.mark.acceptance("resource.response-only-schema-and-deprecation-snapshots")
-def test_versions_keep_response_schema_and_deprecation_when_draft_changes(admin, fake_gateway, fake_backend):
+def test_versions_keep_response_schema_and_deprecation_when_draft_changes(
+    admin, user_client, fake_gateway, fake_backend
+):
     GatewayJWTHandler.create_jwt(fake_gateway)
     gateway = {"gateway_id": fake_gateway.id}
     gateway_url = reverse("gateways.retrieve_update_destroy", kwargs=gateway)
@@ -67,7 +69,13 @@ def test_versions_keep_response_schema_and_deprecation_when_draft_changes(admin,
     assert gateway_marked.status_code == 204, gateway_marked.content
     first = snapshot("1.0.0")
 
-    changed = admin.put(detail_url, json={**payload, "openapi_schema": updated})
+    edit = {**payload, "openapi_schema": updated}
+    forbidden = user_client("outsider").put(detail_url, json=edit)
+    assert forbidden.status_code == 403, forbidden.content
+    assert forbidden.json()["error"]["code"] == "NO_PERMISSION"
+    assert read(admin, detail_url)["schema"] == original
+
+    changed = admin.put(detail_url, json=edit)
     assert changed.status_code == 204, changed.content
     assert read(admin, detail_url)["is_deprecated"] is True
     cleared = admin.patch(deprecation_url, json={"is_deprecated": False})

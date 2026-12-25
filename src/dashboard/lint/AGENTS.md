@@ -18,8 +18,8 @@ The [Makefile](../Makefile) wires the separate checks. OpenAPI exceptions live i
 for coverage limits and [publish locks](../TESTING.md#发布锁约束) for the global rule.
 
 [Test layer rules](check_test_layers.py) check test placement, imports and
-explicit fixture, client and mock usage in the main and in-tree edition sources.
-External editions linked into `editions/` are checked through the active overlay
+explicit fixture, client and mock usage in the main and tracked EE sources.
+External editions linked or copied into `editions/` are checked through the active overlay
 in `tests/`. Activate each affected edition before checking it. Its tests must
 use the same layer directories and explicit database declarations.
 See [test boundaries](../TESTING.md#测试分层) for the runtime checks and review criteria.

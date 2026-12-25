@@ -29,7 +29,7 @@ from apigateway.core.constants import GatewayKindEnum
 from apigateway.core.models import GatewayRelatedApp
 
 
-def _assert_provider_credentials(admin, probe_url, backend_id, stage_id, instances, credentials, mocker):
+def _assert_provider_credentials(admin, probe_url, backend_id, stage_id, instances, credentials):
     # Simulate DNS and the provider's HTTP response. The connectivity endpoint must
     # restore each credential from saved configuration and put it on the outbound request.
     getaddrinfo = socket.getaddrinfo
@@ -39,12 +39,14 @@ def _assert_provider_credentials(admin, probe_url, backend_id, stage_id, instanc
             return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("192.0.2.1", port))]
         return getaddrinfo(host, port, *args, **kwargs)
 
-    mocker.patch.object(socket, "getaddrinfo", side_effect=resolve)
     for instance in instances:
         provider_response = requests.Response()
         provider_response.status_code = 200
         provider_response._content = b'{"data":[{"id":"available-model"}]}'
-        with patch.object(HTTPAdapter, "send", autospec=True, return_value=provider_response) as send:
+        with (
+            patch.object(socket, "getaddrinfo", side_effect=resolve),
+            patch.object(HTTPAdapter, "send", autospec=True, return_value=provider_response) as send,
+        ):
             result = admin.post(
                 probe_url,
                 json={"backend_id": backend_id, "config": {"stage_id": stage_id, "instance": instance}},
@@ -60,7 +62,7 @@ def _assert_provider_credentials(admin, probe_url, backend_id, stage_id, instanc
 
 @pytest.mark.acceptance("backend.ai-masks-bound-to-instance")
 def test_web_update_restores_only_matching_synced_instance_masks(
-    app_client, gateway_admin_client, fake_gateway, mocker
+    app_client, gateway_admin_client, fake_gateway, monkeypatch, tmp_path
 ):
     fake_gateway.kind = GatewayKindEnum.AI.value
     fake_gateway.save(update_fields=["kind"])
@@ -126,15 +128,26 @@ def test_web_update_restores_only_matching_synced_instance_masks(
     assert {item["name"]: item["api_key"] for item in updated} == masks
 
     probe_url = reverse("backend.test-connection", kwargs={"gateway_id": fake_gateway.id})
-    _assert_provider_credentials(admin, probe_url, row["id"], stage_id, updated, credentials, mocker)
+    # Requests prepares the provider request before the mocked HTTP transport.
+    with monkeypatch.context() as provider_env:
+        provider_env.setenv("no_proxy", "api.openai.com")
+        provider_env.delenv("REQUESTS_CA_BUNDLE", raising=False)
+        provider_env.delenv("CURL_CA_BUNDLE", raising=False)
+        provider_env.setenv("NETRC", str(tmp_path / "netrc"))
+        _assert_provider_credentials(admin, probe_url, row["id"], stage_id, updated, credentials)
 
     first, second = original
-    for invalid in (
-        [{**first, "name": "renamed"}, second],
-        [{**first, "api_key": second["api_key"]}, {**second, "api_key": first["api_key"]}],
-        [*original, {**second, "name": "extra", "api_key": "another-secret", "priority": 0}],
+    for invalid, reason in (
+        ([{**first, "name": "renamed"}, second], "掩码无法恢复"),
+        ([{**first, "api_key": second["api_key"]}, {**second, "api_key": first["api_key"]}], "掩码无法恢复"),
+        (
+            [*original, {**second, "name": "extra", "api_key": "another-secret", "priority": 0}],
+            "最多只能配置一个备用实例",
+        ),
     ):
         rejected = update(invalid, "must not persist", 120)
         assert rejected.status_code == 400, rejected.content
-        assert rejected.json()["error"]["code"] == "INVALID_ARGUMENT"
+        error = rejected.json()["error"]
+        assert error["code"] == "INVALID_ARGUMENT"
+        assert reason in error["message"]
         assert read() == before

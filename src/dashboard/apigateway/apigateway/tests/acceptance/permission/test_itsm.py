@@ -113,7 +113,7 @@ def test_itsm_callback_validates_ticket_and_ignores_duplicates(
         _assert_approval_grants(issued, projected, kind, fake_resource1, permission_server)
     else:
         assert (issued, projected) == ([], [])
-    expected_backfills = [(expected_task, {**expected_kwargs, "ticket_id": ticket["id"]})]
+    expected_backfills = [(expected_task, (), {**expected_kwargs, "ticket_id": ticket["id"]})]
     assert broker_sends(*BACKFILL_TASKS) == expected_backfills
 
     conflicting = {**body, "ticket": {**ticket, "approve_result": not ticket["approve_result"]}}
@@ -125,7 +125,7 @@ def test_itsm_callback_validates_ticket_and_ignores_duplicates(
 
 
 @pytest.mark.acceptance("permission.unknown-itsm-ticket-creates-no-history")
-def test_unknown_callback_acknowledged_without_record(app_client, itsm_transport):
+def test_unknown_callback_acknowledged_without_record(app_client, itsm_transport, broker_sends):
     itsm = app_client("acceptance-itsm")
     platform = app_client("developer-center")
     requester = app_client(REQUESTER)
@@ -152,3 +152,4 @@ def test_unknown_callback_acknowledged_without_record(app_client, itsm_transport
     assert app_grants(requester) == []
     calls, _ = itsm_transport
     assert not calls
+    assert broker_sends(*BACKFILL_TASKS) == []

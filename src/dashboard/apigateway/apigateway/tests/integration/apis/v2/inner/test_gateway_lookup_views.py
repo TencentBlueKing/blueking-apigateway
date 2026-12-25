@@ -55,6 +55,7 @@ def _make_snapshot(
     )
 
 
+@pytest.mark.no_meta_schema
 def test_gateway_lookup_and_retrieve_urls_do_not_collide():
     assert reverse("openapi.v2.inner.gateway.lookup") == "/backend/api/v2/inner/gateways/-/lookup/"
     assert (
@@ -66,6 +67,7 @@ def test_gateway_lookup_and_retrieve_urls_do_not_collide():
     )
 
 
+@pytest.mark.no_meta_schema
 def test_gateway_released_resource_url():
     assert (
         reverse(

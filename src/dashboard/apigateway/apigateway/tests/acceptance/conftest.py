@@ -22,6 +22,7 @@ from datetime import timedelta
 from inspect import signature
 from unittest.mock import patch
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx2
 import jwt
@@ -31,6 +32,8 @@ from celery import Celery
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from ddf import G
+from django.conf import settings
+from django.core.handlers.wsgi import WSGIHandler
 from django.core.signals import request_started
 from django.test import override_settings
 from django.urls import reverse
@@ -45,6 +48,8 @@ from apigateway.core.models import Proxy, Resource
 
 GATEWAY_SIGNER = "acceptance-gateway"
 LOGIN_USER_INFO_URL = "https://bk-login.example.test/userinfo/"
+SCENARIO_HEADER = "X-Acceptance-Scenario"
+_SCENARIO_ID = pytest.StashKey[str]()
 
 
 @pytest.fixture
@@ -55,28 +60,27 @@ def broker_sends(mocker):
 
     def sent(*task_names):
         messages = (send_signature.bind(*call.args, **call.kwargs).arguments for call in send.call_args_list)
-        return [(msg["name"], msg.get("kwargs")) for msg in messages if msg["name"] in task_names]
+        return [
+            (msg["name"], tuple(msg.get("args") or ()), msg.get("kwargs"))
+            for msg in messages
+            if msg["name"] in task_names
+        ]
 
     return sent
 
 
-@pytest.fixture(scope="session")
-def live_server(request):
-    # The WSGI middleware reads the public key cache settings when the server starts.
-    with override_settings(APIGW_JWT_PUBLIC_KEY_CACHE_MINUTES=0):
-        return request.getfixturevalue("live_server")
-
-
 @pytest.fixture
-def http_client(live_server, broker_sends):
+def http_client(live_server, broker_sends, request):
     """Give each actor a separate cookie jar on this worker's ephemeral server."""
+    scenario_id = uuid4().hex
+    request.node.stash[_SCENARIO_ID] = scenario_id
     with ExitStack() as clients:
 
         def create(*, headers=None):
             # Avoid delayed ACK stalls on live_server's loopback sockets. Cookies stay with the actor.
             client = httpx2.Client(
                 base_url=live_server.url,
-                headers={"Connection": "close", **(headers or {})},
+                headers={"Connection": "close", **(headers or {}), SCENARIO_HEADER: scenario_id},
                 timeout=15.0,
                 trust_env=False,
             )
@@ -120,15 +124,27 @@ def app_client(gateway_signing_key, http_client):
     return make_client
 
 
+@pytest.fixture(autouse=True)
+def user_login_settings(request):
+    if "user_client" not in request.fixturenames:
+        yield
+        return
+
+    # Enter before the pytest-django settings fixture so test overrides unwind first.
+    # Use host-only cookies on loopback.
+    with override_settings(
+        BKAUTH_USER_INFO_APIGW_URL=LOGIN_USER_INFO_URL,
+        BKAUTH_BACKEND_TYPE="bk_token",
+        BKAUTH_USE_MOCKED_USER_INFO=False,
+        CSRF_USE_SESSIONS=False,
+        CSRF_COOKIE_DOMAIN=None,
+        SESSION_COOKIE_DOMAIN=None,
+    ):
+        yield
+
+
 @pytest.fixture
-def user_client(settings, http_client):
-    settings.BKAUTH_USER_INFO_APIGW_URL = LOGIN_USER_INFO_URL
-    settings.BKAUTH_BACKEND_TYPE = "bk_token"
-    settings.BKAUTH_USE_MOCKED_USER_INFO = False
-    settings.CSRF_USE_SESSIONS = False
-    # unittest_env targets .example.com. The live server needs host-only cookies.
-    settings.CSRF_COOKIE_DOMAIN = None
-    settings.SESSION_COOKIE_DOMAIN = None
+def user_client(http_client):
     login_accounts = {}
 
     def get_login_account(request):
@@ -150,7 +166,8 @@ def user_client(settings, http_client):
             login_accounts[ticket] = {"bk_username": username, "tenant_id": tenant_id}
             client = http_client()
             client.cookies["bk_token"] = ticket
-            response = client.get(reverse("accounts.userinfo"))
+            # Preparing the cookie jar does not count as exercising the scenario.
+            response = client.get(reverse("accounts.userinfo"), headers={SCENARIO_HEADER: "login-bootstrap"})
             assert response.status_code == 200, response.content
             assert response.json()["data"]["username"] == username
             client.headers["X-CSRFToken"] = client.cookies[settings.CSRF_COOKIE_NAME]
@@ -180,13 +197,22 @@ def gateway_admin_client(user_client):
 
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_call(item):
-    """A declared fixture or an in-process client is not a live HTTP exchange."""
-    port = urlsplit(item.funcargs["live_server"].url).port
+    """Require a live HTTP exchange during the test beyond login setup."""
+    port = str(urlsplit(item.funcargs["live_server"].url).port)
+    scenario_id = item.stash.get(_SCENARIO_ID, None)
+    scenario_header = "HTTP_" + SCENARIO_HEADER.upper().replace("-", "_")
     received = False
 
-    def observe(sender, environ, **kwargs):
+    def observe(sender, environ=None, **kwargs):
         nonlocal received
-        if environ.get("SERVER_PORT") == str(port):
+        if (
+            scenario_id
+            and isinstance(sender, type)
+            and issubclass(sender, WSGIHandler)
+            and environ is not None
+            and environ.get(scenario_header) == scenario_id
+            and environ.get("SERVER_PORT") == port
+        ):
             received = True
 
     request_started.connect(observe)
@@ -194,7 +220,7 @@ def pytest_runtest_call(item):
         result = yield
     finally:
         request_started.disconnect(observe)
-    assert received, "L3 must send an HTTP request to live_server during the test"
+    assert received, "L3 must send a business HTTP request to live_server during the test"
     return result
 
 
@@ -241,7 +267,7 @@ def fake_resource(make_resource):
 
 
 @pytest.fixture
-def fake_resource1(make_resource, fake_resource):
+def fake_resource1(make_resource):
     return make_resource("orders")
 
 

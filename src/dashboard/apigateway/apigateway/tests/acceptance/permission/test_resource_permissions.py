@@ -43,6 +43,7 @@ def test_only_approved_resources_reach_the_workbench_and_grants(
     approval = reverse("permissions.app-permission-apply.approval", kwargs=gateway)
     rejected = resource_request(app_client(REQUESTER, username=APPLICANT), fake_gateway, fake_resource1)
     assert rejected.status_code == 403, rejected.content
+    assert rejected.json()["error"]["code"] == "NO_PERMISSION"
     assert data(admin.get(pending))["results"] == []
     assert data(owner.get(applied))["results"] == []
 

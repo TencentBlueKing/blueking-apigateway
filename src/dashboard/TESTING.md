@@ -31,6 +31,7 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 - L3 每个场景用 `@pytest.mark.acceptance("业务域.稳定场景名")` 关联验收标准。
   也可以用 `scenario=` 指定场景名。不同测试函数不得共用同一个场景名，同一函数的参数化用例可共用。
   用例名写清操作和预期。复用 [身份客户端](apigateway/apigateway/tests/acceptance/conftest.py)。
+  在用例体内通过该场景的客户端发起业务请求。登录初始化、进程内调用和无关的后台请求均不计入。
   前置数据可用 DDF，过程走接口，检查业务结果、拒绝路径及失败后的状态。
   不注入 request 身份、不替换内部业务逻辑。必要时只模拟外部依赖并说明验证边界。
 - L3 使用 pytest-django 的 `live_server` 和 `httpx2`。每个 worker 在本机随机端口启动 Django，
@@ -63,8 +64,15 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 | [mcp_server](apigateway/apigateway/tests/acceptance/mcp_server/) | 管理端编辑后不同调用者看到的服务、别名、标签和安装信息 |
 | [skill](apigateway/apigateway/tests/acceptance/skill/) | 安装包内容、版本覆盖确认及归档前后的下载权限 |
 
-以下两项未作为验收标准，需另行确认行为后再补回归。旧版 MCP 批查的同租户私有服务可见性
-需确认兼容约定。同一压缩包内同资源同语言的重复文档需明确冲突处理方式，并覆盖新建和更新两条路径。
+以下两项在 L2 跟踪，尚未确定的业务规则不计入 L3 验收。
+
+- [旧版 MCP 批查](https://github.com/TencentBlueKing/blueking-apigateway/pull/3661) 已废弃。
+  [回归测试](apigateway/apigateway/tests/integration/apis/v2/test_mcp_tenant_isolation.py)
+  约束接口私有注册、应用授权和租户范围。已授权应用能否查询同租户私有服务仍需确认。
+- [归档导入](https://github.com/TencentBlueKing/blueking-apigateway/pull/3680#issuecomment-7515273684)
+  已处理 ConfigMap 隐藏目录。普通目录中同资源同语言的文档重复时，首次导入会返回 500。
+  [同步接口测试](apigateway/apigateway/tests/integration/apis/v2/sync/test_views.py) 用严格 xfail 跟踪该错误。
+  待明确拒绝或去重策略后，补齐新建与更新的结果断言。
 
 ## 选择测试范围
 
@@ -101,10 +109,12 @@ L1 默认 4 个 worker，L3 默认单进程。L2、全量和快跑默认 `TEST_W
 [分组入口](apigateway/apigateway/tests/integration_groups.py) 在建库前按 pytest 标记和 Django 类声明分配用例，
 迁移标记优先。各组均启用真实迁移，独立建库。入口核对完整用例 ID 和各组并集，漏跑、重复或任一组失败都会返回非零。
 各组实时输出进度。每个完成收集的 worker 独立写清单，允许崩溃后替补。
+各组结束时将实际收到 teardown 报告的用例与该组清单核对，跳过和 setup 失败也计入。
 各组临时缓存分开写，完成后合并失败记录供 `test-lf` 使用。清单缺失或校验失败时保留旧记录和本次已知失败。
 
 `TEST_WORKERS=0` 可单进程调试。少于 6 个 worker 或通过命令行、`PYTEST_ADDOPTS` 传入筛选、报告等参数时，
-L2 沿用单次 pytest 调用。仅传 `--durations=…`、`--durations-min=…`、`--tb=…` 时仍支持分组。
+L2 沿用单次 pytest 调用。禁用缓存或使用 `--` 分隔路径时也沿用单次调用。
+仅传 `--durations=…`、`--durations-min=…`、`--tb=…` 时仍支持分组。
 `make test` 保留原有全量门禁，不启用该分组。
 
 测试命令沿用 Python 的字节码缓存设置。默认情况下，后续运行可复用 `__pycache__`

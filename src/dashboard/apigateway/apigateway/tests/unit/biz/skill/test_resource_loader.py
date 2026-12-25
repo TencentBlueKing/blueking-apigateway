@@ -21,18 +21,24 @@ from apigateway.biz.skill.resource_loader import (
     MergedSchema,
     merge_supplement,
 )
-from apigateway.tests.utils.skill import RESPONSE_SCHEMA, RESPONSES, SCHEMA, SUPPLEMENT_BODY, TASK_ID
+from apigateway.tests.utils.skill import (
+    make_supplement_body,
+    task_parameter,
+    task_response_schema,
+    task_responses,
+    task_schema,
+)
 
 
 class TestMergeSupplement:
     def test_without_supplement(self):
-        assert merge_supplement(SCHEMA, None) == MergedSchema(SCHEMA)
+        assert merge_supplement(task_schema(), None) == MergedSchema(task_schema())
 
     def test_fill_missing(self):
-        result = merge_supplement({}, {"parameters": [TASK_ID], "responses": RESPONSES})
+        result = merge_supplement({}, task_schema())
 
         assert result == MergedSchema(
-            schema={"parameters": [TASK_ID], "responses": RESPONSES},
+            schema=task_schema(),
             supplemented=["参数 task_id（path）", "响应"],
             response_supplemented=True,
         )
@@ -40,9 +46,9 @@ class TestMergeSupplement:
     def test_gateway_definition_wins(self):
         gateway_param = {"name": "task_id", "in": "path", "required": True, "schema": {"type": "string"}}
         body = {"content": {"application/json": {"schema": {"properties": {"note": {"type": "string"}}}}}}
-        schema = {"parameters": [gateway_param], "requestBody": body, "responses": RESPONSES}
+        schema = {"parameters": [gateway_param], "requestBody": body, "responses": task_responses()}
         supplement = {
-            "parameters": [TASK_ID, {"name": "scope", "in": "query", "schema": {"type": "string"}}],
+            "parameters": [task_parameter(), {"name": "scope", "in": "query", "schema": {"type": "string"}}],
             "requestBody": {"content": {"application/json": {"schema": {"type": "array"}}}},
             "responses": {"200": {"content": {"text/plain": {}}}},
         }
@@ -50,7 +56,7 @@ class TestMergeSupplement:
         result = merge_supplement(schema, supplement)
 
         assert result.schema["parameters"] == [gateway_param, supplement["parameters"][1]]
-        assert (result.schema["requestBody"], result.schema["responses"]) == (body, RESPONSES)
+        assert (result.schema["requestBody"], result.schema["responses"]) == (body, task_responses())
         assert result.supplemented == ["参数 scope（query）"]
         assert result.ignored == ["参数 task_id（path）", "请求体", "响应"]
         assert result.response_supplemented is False
@@ -63,7 +69,7 @@ class TestMergeSupplement:
         ],
     )
     def test_defined_request_body_wins(self, request_body):
-        result = merge_supplement({"requestBody": request_body}, {"requestBody": SUPPLEMENT_BODY})
+        result = merge_supplement({"requestBody": request_body}, {"requestBody": make_supplement_body()})
 
         assert (result.schema["requestBody"], result.ignored) == (request_body, ["请求体"])
 
@@ -76,9 +82,9 @@ class TestMergeSupplement:
         ],
     )
     def test_undefined_request_body_replaced(self, request_body):
-        result = merge_supplement({"requestBody": request_body}, {"requestBody": SUPPLEMENT_BODY})
+        result = merge_supplement({"requestBody": request_body}, {"requestBody": make_supplement_body()})
 
-        assert (result.schema["requestBody"], result.supplemented) == (SUPPLEMENT_BODY, ["请求体"])
+        assert (result.schema["requestBody"], result.supplemented) == (make_supplement_body(), ["请求体"])
 
     @pytest.mark.parametrize(
         "responses",
@@ -93,17 +99,17 @@ class TestMergeSupplement:
         ],
     )
     def test_undefined_responses_replaced(self, responses):
-        result = merge_supplement({"responses": responses}, {"responses": RESPONSES})
+        result = merge_supplement({"responses": responses}, {"responses": task_responses()})
 
-        assert (result.schema["responses"], result.supplemented) == (RESPONSES, ["响应"])
+        assert (result.schema["responses"], result.supplemented) == (task_responses(), ["响应"])
         assert result.response_supplemented is True
 
     def test_default_response_with_fields_is_defined(self):
         default_responses = {
-            "default": {"description": "", "content": {"application/json": {"schema": RESPONSE_SCHEMA}}}
+            "default": {"description": "", "content": {"application/json": {"schema": task_response_schema()}}}
         }
 
-        result = merge_supplement({"responses": default_responses}, {"responses": RESPONSES})
+        result = merge_supplement({"responses": default_responses}, {"responses": task_responses()})
 
         assert (result.schema["responses"], result.ignored) == (default_responses, ["响应"])
         assert result.response_supplemented is False
@@ -111,7 +117,7 @@ class TestMergeSupplement:
     def test_file_response_with_schema_is_defined(self):
         file_responses = {"200": {"content": {"application/octet-stream": {"schema": {"format": "binary"}}}}}
 
-        result = merge_supplement({"responses": file_responses}, {"responses": RESPONSES})
+        result = merge_supplement({"responses": file_responses}, {"responses": task_responses()})
 
         assert (result.schema["responses"], result.ignored) == (file_responses, ["响应"])
         assert result.response_supplemented is False
@@ -121,9 +127,9 @@ class TestMergeSupplement:
         """content type 写得不准的空占位不算定义；不补写时仍按文件响应处理，见 test_file_response"""
         responses = {"200": {"description": "ok", "content": {content_type: {}}}}
 
-        result = merge_supplement({"responses": responses}, {"responses": RESPONSES})
+        result = merge_supplement({"responses": responses}, {"responses": task_responses()})
 
-        assert (result.schema["responses"], result.supplemented, result.ignored) == (RESPONSES, ["响应"], [])
+        assert (result.schema["responses"], result.supplemented, result.ignored) == (task_responses(), ["响应"], [])
         assert result.response_supplemented is True
 
     @pytest.mark.parametrize(
@@ -143,18 +149,18 @@ class TestMergeSupplement:
         request_body = {"content": {"application/json": {"schema": {"type": "object"}}}}
         if gateway_required is not None:
             request_body["required"] = gateway_required
-        supplement_body = dict(SUPPLEMENT_BODY)
+        supplement_body = make_supplement_body()
         if supplement_required is not None:
             supplement_body["required"] = supplement_required
 
         result = merge_supplement({"requestBody": request_body}, {"requestBody": supplement_body})
 
         assert result.schema["requestBody"].get("required") == expected
-        assert result.schema["requestBody"]["content"] == SUPPLEMENT_BODY["content"]
+        assert result.schema["requestBody"]["content"] == make_supplement_body()["content"]
         assert (result.supplemented, result.ignored) == (["请求体"], ignored)
 
     def test_empty_parameters_means_no_request_params(self):
-        result = merge_supplement({"responses": RESPONSES}, {"parameters": []})
+        result = merge_supplement({"responses": task_responses()}, {"parameters": []})
 
         assert result.schema["parameters"] == []
         assert result.supplemented == ["请求参数（无）"]
@@ -162,8 +168,8 @@ class TestMergeSupplement:
     @pytest.mark.parametrize(
         "schema",
         [
-            pytest.param({"none_schema": True, "responses": RESPONSES}, id="none-schema"),
-            pytest.param({"requestBody": SUPPLEMENT_BODY, "responses": RESPONSES}, id="body-only"),
+            pytest.param({"none_schema": True, "responses": task_responses()}, id="none-schema"),
+            pytest.param({"requestBody": make_supplement_body(), "responses": task_responses()}, id="body-only"),
         ],
     )
     def test_empty_parameters_adds_nothing_when_request_defined(self, schema):
@@ -173,23 +179,25 @@ class TestMergeSupplement:
         schema = {"none_schema": True}
         body = {"content": {"application/json": {"schema": {"type": "object"}}}}
 
-        result = merge_supplement(schema, {"parameters": [TASK_ID], "requestBody": body, "responses": RESPONSES})
+        result = merge_supplement(
+            schema, {"parameters": [task_parameter()], "requestBody": body, "responses": task_responses()}
+        )
 
         assert result.schema == {
             "none_schema": True,
-            "parameters": [TASK_ID],
+            "parameters": [task_parameter()],
             "requestBody": body,
-            "responses": RESPONSES,
+            "responses": task_responses(),
         }
         assert (result.supplemented, result.ignored) == (["参数 task_id（path）", "请求体", "响应"], [])
 
     def test_published_schema_not_modified(self):
         schema = {"parameters": [{"name": "scope", "in": "query", "schema": {"type": "string"}}]}
-        supplement = {"parameters": [TASK_ID], "responses": RESPONSES}
+        supplement = task_schema()
 
         merged = merge_supplement(schema, supplement).schema
         merged["parameters"][1]["schema"]["type"] = "string"
         merged["responses"]["200"]["description"] = "changed"
 
         assert schema == {"parameters": [{"name": "scope", "in": "query", "schema": {"type": "string"}}]}
-        assert (TASK_ID["schema"], RESPONSES["200"]["description"]) == ({"type": "integer"}, "ok")
+        assert supplement == task_schema()

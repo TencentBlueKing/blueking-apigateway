@@ -102,6 +102,12 @@ def request_identity_assignment(node: ast.AST) -> bool:
     )
 
 
+def first_argument(node: ast.Call, keyword: str) -> ast.expr | None:
+    if node.args:
+        return node.args[0]
+    return next((kw.value for kw in node.keywords if kw.arg == keyword), None)
+
+
 def patch_target(node: ast.Call, aliases: dict[str, str]) -> str:
     patcher = resolved_name(node.func, aliases)
     if patcher not in {
@@ -116,7 +122,8 @@ def patch_target(node: ast.Call, aliases: dict[str, str]) -> str:
         "monkeypatch.setattr",
     }:
         return ""
-    target = next(iter(node.args), None) or next((kw.value for kw in node.keywords if kw.arg == "target"), None)
+    keyword = "in_dict" if patcher.endswith(".dict") else "target"
+    target = first_argument(node, keyword)
     if isinstance(target, ast.Constant) and isinstance(target.value, str):
         return target.value
     return resolved_name(target, aliases) if target is not None else ""
@@ -152,8 +159,14 @@ def acceptance_call_issue(node: ast.Call, aliases: dict[str, str]) -> str | None
 
 def node_issue(node: ast.arg | ast.Name | ast.Attribute | ast.Call, layer: str, aliases: dict[str, str]) -> str | None:
     blocked = VIEW_HELPERS | (UNIT_FIXTURES if layer == "unit" else {"rf", "async_rf"})
-    if isinstance(node, ast.arg) and node.arg in blocked:
-        return f"{layer} tests cannot take the {node.arg} fixture."
+    fixture = node.arg if isinstance(node, ast.arg) else None
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "getfixturevalue":
+        arg = first_argument(node, "argname")
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            fixture = arg.value
+            blocked |= CLIENT_FIXTURES
+    if fixture in blocked:
+        return f"{layer} tests cannot take the {fixture} fixture."
     if isinstance(node, ast.Name) and node.id in VIEW_HELPERS:
         return f"{layer} tests cannot use {node.id}."
     if layer == "acceptance" and request_identity_assignment(node):
@@ -185,7 +198,14 @@ def check_file(path: Path, root: Path) -> list[tuple[int, str]]:
     if layer in {"unit", "acceptance"}:
         aliases = {local: name for _, name, local in imports if not name.startswith(f"{local}.")}
         for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                node.name.startswith("test_")
+                or any(
+                    resolved_name(decorator.func if isinstance(decorator, ast.Call) else decorator, aliases)
+                    == "pytest.fixture"
+                    for decorator in node.decorator_list
+                )
+            ):
                 issues.extend(
                     (arg.lineno, f"{layer} tests cannot take the {arg.arg} fixture.")
                     for arg in node.args.args + node.args.kwonlyargs
@@ -201,11 +221,10 @@ def check_file(path: Path, root: Path) -> list[tuple[int, str]]:
 
 def main() -> int:
     failed = False
-    # editionctl links the active overlay into tests/. Check in-tree sources
-    # even before activation, without linting unrelated external checkouts.
+    # EE is versioned here. External editions (linked or copied) are checked
+    # through tests/ only when editionctl activates them.
     seen = set()
-    editions = sorted((PACKAGE / "editions").glob("*"))
-    for root in (PACKAGE / "tests", *(edition / "tests" for edition in editions if not edition.is_symlink())):
+    for root in (PACKAGE / "tests", PACKAGE / "editions/ee/tests"):
         for path in sorted(root.rglob("*.py")):
             source = path.resolve()
             if source in seen:

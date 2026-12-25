@@ -15,6 +15,12 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+
+import pytest
+
+pytestmark = pytest.mark.no_meta_schema
+
+
 class TestSDKListApi:
     def test_list(self, mocker, faker, request_view):
         mocker.patch(

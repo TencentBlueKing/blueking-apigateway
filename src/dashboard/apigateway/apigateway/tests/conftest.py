@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 from ddf import C, G, teach
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 
 from apigateway.apps.data_plane.constants import DEFAULT_DATA_PLANE_NAME
@@ -54,6 +54,13 @@ FAKE_USERNAME = "admin"
 
 
 # pytest fixtures
+
+
+@pytest.fixture(scope="session")
+def live_server(request):
+    # Disable the public key cache before middleware starts on the shared server.
+    with override_settings(APIGW_JWT_PUBLIC_KEY_CACHE_MINUTES=0):
+        yield request.getfixturevalue("live_server")
 
 
 _TEST_ROOT = Path(__file__).parent
@@ -99,6 +106,13 @@ def _check_unit(item):
     # Skip both the implicit django_db marker and seed rows. pytest-django blocks unmarked SQL.
     if not item.get_closest_marker("no_meta_schema"):
         item.add_marker(pytest.mark.no_meta_schema)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_fixture_setup(fixturedef, request):
+    # Dynamically requested fixtures are absent from item.fixturenames at collection.
+    if fixturedef.argname in _UNIT_DB_FIXTURES and request.node.path.is_relative_to(_TEST_ROOT / "unit"):
+        pytest.fail(f"{request.node.nodeid}: database tests belong under tests/integration/")
 
 
 def _check_layer(item, scenarios):
@@ -236,7 +250,7 @@ def fake_default_backend(fake_gateway, fake_stage, faker):
 
 # FIXME: remove this, replaced with fake_resource_version_v2
 @pytest.fixture
-def fake_resource_version(faker, fake_gateway, fake_resource1, fake_resource2):
+def fake_resource_version(faker, fake_gateway, fake_resource, fake_resource1, fake_resource2):
     resource_version = G(
         ResourceVersion, gateway=fake_gateway, version=faker.pystr(), schema_version=ResourceVersionSchemaEnum.V2.value
     )

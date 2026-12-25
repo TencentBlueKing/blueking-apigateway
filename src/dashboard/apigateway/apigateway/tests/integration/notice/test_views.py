@@ -1,4 +1,7 @@
+import pytest
 from django.contrib.auth.models import AnonymousUser
+
+pytestmark = pytest.mark.no_meta_schema
 
 
 class TestGetCurrentInformation:

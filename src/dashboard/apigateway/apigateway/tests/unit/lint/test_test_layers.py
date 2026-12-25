@@ -17,6 +17,20 @@ CHECK_FILE = runpy.run_path(str(GUARD))["check_file"]
         ("unit/test_x.py", "import rest_framework.test as t\nt.APIClient()", "rest_framework.test.APIClient"),
         ("unit/test_x.py", "def test_bad(django_db_blocker): pass", "django_db_blocker fixture"),
         ("unit/test_x.py", "def test_bad(client): pass", "client fixture"),
+        ("unit/conftest.py", 'def foo(request): request.getfixturevalue("db")', "db fixture"),
+        ("unit/test_x.py", 'request.getfixturevalue(argname="django_db_blocker")', "django_db_blocker fixture"),
+        ("acceptance/test_x.py", 'request.getfixturevalue("client")', "client fixture"),
+        ("unit/conftest.py", "import pytest\n@pytest.fixture\ndef bad(client): pass", "client fixture"),
+        (
+            "acceptance/conftest.py",
+            "from pytest import fixture as fx\n@fx()\nasync def bad(*, async_client): pass",
+            "async_client fixture",
+        ),
+        (
+            "acceptance/test_x.py",
+            'from unittest.mock import patch\npatch.dict(in_dict="apigateway.core.models.CONFIG")',
+            "cannot patch internal",
+        ),
         ("acceptance/test_x.py", "from rest_framework import test\ntest.APIClient()", "rest_framework.test.APIClient"),
         ("acceptance/test_x.py", "import django.test\ndjango.test.RequestFactory()", "django.test.RequestFactory"),
         ("acceptance/test_x.py", "from apigateway.tests.utils.testing import create_request", "cannot import"),
@@ -126,6 +140,10 @@ def test_guard_rejects_explicit_layer_violations(tmp_path, path, source, message
 @pytest.mark.parametrize(
     ("path", "source"),
     [
+        (
+            "acceptance/helpers.py",
+            "def read(client): pass",
+        ),
         ("utils/testing.py", "from rest_framework.test import APIRequestFactory"),
         (
             "unit/test_example.py",
@@ -160,16 +178,21 @@ def test_guard_allows_shared_helpers_and_supported_clients(tmp_path, path, sourc
     assert CHECK_FILE(sample, tmp_path) == []
 
 
-def test_active_overlay_is_checked_once_and_inactive_external_checkout_is_ignored(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("symlink", [True, False])
+def test_active_overlay_is_checked_once_and_inactive_external_checkout_is_ignored(
+    tmp_path, monkeypatch, capsys, symlink
+):
     monkeypatch.chdir(tmp_path)
     package = tmp_path / "apigateway/apigateway"
-    dormant = tmp_path / "external/tests"
+    te = package / "editions/te"
+    dormant = (tmp_path / "external" if symlink else te) / "tests"
     dormant.mkdir(parents=True)
     (dormant / "test_old_layout.py").write_text("def test_old(): pass")
     source = package / "editions/ee/tests/unit/test_bad.py"
     source.parent.mkdir(parents=True)
     source.write_text("from django.test import TestCase")
-    (package / "editions/te").symlink_to(dormant.parent)
+    if symlink:
+        te.symlink_to(dormant.parent)
     active = package / "tests/unit/test_bad.py"
     active.parent.mkdir(parents=True)
     active.symlink_to(source)
@@ -177,3 +200,8 @@ def test_active_overlay_is_checked_once_and_inactive_external_checkout_is_ignore
     (diagnostic,) = capsys.readouterr().out.splitlines()
     assert "tests/unit/test_bad.py" in diagnostic
     assert "django.test.TestCase" in diagnostic
+
+    # The same external source must be checked once activated by editionctl.
+    (package / "tests/test_old_layout.py").symlink_to(dormant / "test_old_layout.py")
+    assert runpy.run_path(str(GUARD))["main"]() == 1
+    assert "Place the test in" in capsys.readouterr().out

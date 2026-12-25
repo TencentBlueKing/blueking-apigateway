@@ -73,4 +73,4 @@ def test_foreign_label_rejects_whole_batch_before_writes_or_success_audits(
     assert untouched == original[2]
     (audit,) = successes()
     assert audit["data_after"]["label_ids"] == [local.id]
-    assert set(audit["op_object_id"].split(";")) == {str(i) for i in payload["ids"]}
+    assert sorted(audit["op_object_id"].split(";")) == sorted(str(resource_id) for resource_id in payload["ids"])

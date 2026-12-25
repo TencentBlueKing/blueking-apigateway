@@ -46,7 +46,10 @@ def test_changing_and_removing_a_variable_is_local_to_one_stage(
     replace(fake_stage, {"region": "east"})
     replace(second_stage, {"region": "west"})
     outsider = user_client("outsider")
-    assert outsider.put(url(second_stage), json={"vars": {}}).status_code == 403
+    rejected = outsider.put(url(second_stage), json={"vars": {}})
+    assert rejected.status_code == 403, rejected.content
+    assert rejected.json()["error"]["code"] == "NO_PERMISSION"
+    assert admin.get(url(second_stage)).json()["data"]["vars"] == {"region": "west"}
     for values in ({"region": "central"}, {}):
         replace(fake_stage, values)
         assert admin.get(url(fake_stage)).json()["data"]["vars"] == values
@@ -90,7 +93,9 @@ def test_changing_stage_backend_leaves_other_stage_unchanged(
         "loadbalance": "roundrobin",
         "hosts": [{"scheme": "https", "host": "new.example.com", "weight": 100}],
     }
-    assert user_client("outsider").put(url, json=payload).status_code == 403
+    rejected = user_client("outsider").put(url, json=payload)
+    assert rejected.status_code == 403, rejected.content
+    assert rejected.json()["error"]["code"] == "NO_PERMISSION"
     assert configs()[fake_stage.id] == ("www.example.com", 30)
     update = admin.put(url, json=payload)
     assert update.status_code == 204, update.content
@@ -145,6 +150,8 @@ def test_rebinding_a_resource_only_frees_an_unpublished_backend(
     result = admin.delete(url(backend))
     assert result.status_code == (400 if published else 204), result.content
     if published:
-        assert fake_stage.name in result.json()["error"]["message"]
+        error = result.json()["error"]
+        assert error["code"] == "FAILED_PRECONDITION"
+        assert fake_stage.name in error["message"]
     assert admin.get(url(backend)).status_code == (200 if published else 404)
     assert admin.get(url(fake_default_backend)).status_code == 200

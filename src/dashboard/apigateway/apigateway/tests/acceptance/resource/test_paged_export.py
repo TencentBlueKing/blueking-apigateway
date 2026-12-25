@@ -34,7 +34,7 @@ def catalog(make_resource, fake_gateway):
 
 
 @pytest.mark.acceptance("resource.cross-page-selection-exports-selected-routes")
-def test_export_includes_selected_routes_from_each_page(admin, fake_gateway, catalog):
+def test_export_includes_selected_routes_from_each_page(admin, user_client, fake_gateway, catalog):
     gateway = {"gateway_id": fake_gateway.id}
     list_url = reverse("resource.list_create", kwargs=gateway)
     export_url = reverse("resource.export", kwargs=gateway)
@@ -50,14 +50,20 @@ def test_export_includes_selected_routes_from_each_page(admin, fake_gateway, cat
     assert ids == sorted(set(ids), reverse=True)
     selected = first[0], second[-1]
 
-    exported = admin.post(
-        export_url,
-        json={
-            "export_type": "selected",
-            "file_type": "json",
-            "resource_ids": [item["id"] for item in selected] + [catalog.id],
-        },
-    )
+    payload = {
+        "export_type": "selected",
+        "file_type": "json",
+        "resource_ids": [item["id"] for item in selected] + [catalog.id],
+    }
+    forbidden = user_client("outsider").post(export_url, json=payload)
+    assert forbidden.status_code == 403, forbidden.content
+    assert forbidden.json()["error"]["code"] == "NO_PERMISSION"
+
+    invalid = admin.post(export_url, json={**payload, "file_type": "unsupported"})
+    assert invalid.status_code == 400, invalid.content
+    assert invalid.json()["error"]["code"] == "INVALID_ARGUMENT"
+
+    exported = admin.post(export_url, json=payload)
     assert exported.status_code == 200, exported.content
     assert "attachment" in exported.headers["Content-Disposition"]
     paths = exported.json()["paths"]

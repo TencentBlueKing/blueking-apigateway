@@ -16,6 +16,10 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import os
+import shutil
+from pathlib import Path
+
 import pytest
 
 from apigateway.tests import conftest as project_tests
@@ -120,3 +124,31 @@ def test_rejects_misplaced_tests_at_collection(pytester, monkeypatch, layer, sou
     result = pytester.runpytest_inprocess("--collect-only", "--ds=apigateway.settings", "-q", "-p", "no:pretty")
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     assert message in result.stderr.str()
+
+
+def test_dynamic_db_fixture_is_blocked_even_when_integration_tests_created_tables(pytester, monkeypatch):
+    tests = Path(project_tests.__file__).parent
+    monkeypatch.setenv("PYTHONPATH", str(tests.parents[1]), prepend=os.pathsep)
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    shutil.copyfile(tests / "conftest.py", pytester.path / "conftest.py")
+    pytester.makeini("[pytest]\nmarkers = no_meta_schema: skip schema creation")
+    (pytester.mkdir("integration") / "test_db.py").write_text("def test_create_tables(db): pass")
+    (pytester.mkdir("unit") / "test_dynamic.py").write_text(
+        """
+import pytest
+from apigateway.core.models import Gateway
+
+@pytest.fixture
+def gateway_count(request):
+    request.getfixturevalue("db")
+    return Gateway.objects.count()
+
+def test_dynamic(gateway_count):
+    assert gateway_count >= 0
+"""
+    )
+    result = pytester.runpytest_subprocess(
+        "integration", "unit", "--ds=apigateway.settings", "--nomigrations", "-p", "no:pretty", timeout=45
+    )
+    result.assert_outcomes(passed=1, errors=1)
+    assert "database tests belong under tests/integration/" in result.stdout.str()

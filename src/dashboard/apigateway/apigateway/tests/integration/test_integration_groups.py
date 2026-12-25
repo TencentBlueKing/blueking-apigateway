@@ -18,7 +18,12 @@ def group_pytest(pytester, monkeypatch):
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     monkeypatch.setenv("PYTHONPATH", str(Path(integration_groups.__file__).resolve().parents[2]), prepend=os.pathsep)
-    pytester.makeini("[pytest]\nmarkers = migration: test database migrations")
+    pytester.makeini("""
+        [pytest]
+        markers =
+            migration: test database migrations
+            django_db: declare databases for classification
+    """)
 
     def run(*args):
         return pytester.run(
@@ -73,6 +78,102 @@ def test_replaced_worker_keeps_failed_test_available_for_rerun(pytester, group_p
     assert cache.get("cache/lastfailed", {}) == {current: True}
 
 
+def test_worker_crash_before_scheduling_cannot_clear_unrun_failure(pytester, group_pytest):
+    pytester.makeconftest(
+        """
+        import os
+        import time
+
+        def pytest_xdist_node_collection_finished(node, ids):
+            manifest = node.config.option.integration_partition
+            if manifest and manifest.name == "ordinary" and ids:
+                manifest.with_suffix(".ready").touch()
+
+        def pytest_sessionstart(session):
+            config = session.config
+            manifest = config.option.integration_partition
+            worker = getattr(config, "workerinput", {}).get("workerid")
+            if manifest and manifest.name == "ordinary" and worker == "gw0":
+                for _ in range(500):
+                    if manifest.with_suffix(".ready").exists():
+                        break
+                    time.sleep(.01)
+                os._exit(2)
+        """
+    )
+    pytester.makepyfile(
+        test_api="""
+        import pytest
+
+        def test_unrun(): assert False
+
+        @pytest.mark.migration
+        def test_backfill(): pass
+        """,
+    )
+    cache = pytest.Cache.for_config(pytester.parseconfig(), _ispytest=True)
+    previous = "test_api.py::test_unrun"
+    cache.set("cache/lastfailed", {previous: True})
+
+    result = group_pytest("-p", "xdist.plugin", "-n", "6", "--dist", "worksteal", "--max-worker-restart=0", "-v")
+
+    assert (result.ret, cache.get("cache/lastfailed", {})) == (pytest.ExitCode.USAGE_ERROR, {previous: True})
+    result.stdout.fnmatch_lines(["*crashed and worker restarting disabled*"])
+    result.stderr.fnmatch_lines(["*L2 group ordinary:*1 missing*"])
+
+
+def test_groups_count_setup_errors_and_skips_as_completed(pytester, group_pytest):
+    pytester.makepyfile(
+        test_outcomes="""
+        import pytest
+
+        def test_passes(): pass
+
+        @pytest.fixture
+        def broken_setup():
+            raise ValueError("setup failure")
+
+        @pytest.mark.migration
+        def test_setup_error(broken_setup): pass
+
+        @pytest.mark.django_db(databases=["default", "bkcore"])
+        @pytest.mark.skip(reason="not available")
+        def test_skips(): pass
+        """
+    )
+    cache = pytest.Cache.for_config(pytester.parseconfig(), _ispytest=True)
+    cache.set(
+        "cache/lastfailed",
+        {"test_outcomes.py::test_passes": True, "test_outcomes.py::test_skips": True},
+    )
+
+    result = group_pytest("-p", "xdist.plugin", "-n", "6", "--dist", "worksteal")
+
+    assert result.ret == pytest.ExitCode.TESTS_FAILED
+    result.stdout.fnmatch_lines(["*3 test IDs verified across 3 groups*"])
+    assert cache.get("cache/lastfailed", {}) == {"test_outcomes.py::test_setup_error": True}
+
+
+def test_stepwise_reset_clears_parent_cache(pytester, group_pytest):
+    pytester.makepyfile(test_api="def test_resolved(): pass")
+    cache = pytest.Cache.for_config(pytester.parseconfig(), _ispytest=True)
+    key = "cache/stepwise"
+    cache.set(
+        key,
+        {
+            "last_failed": "test_api.py::test_resolved",
+            "last_test_count": 1,
+            "last_cache_date_str": "2026-01-01T00:00:00",
+        },
+    )
+
+    result = group_pytest("-p", "xdist.plugin", "-n", "6", "--dist", "worksteal", "--sw-reset")
+
+    assert result.ret == pytest.ExitCode.OK
+    result.stdout.no_fnmatch_line("*L2 database groups*")
+    assert cache.get(key, {})["last_failed"] is None
+
+
 def test_collect_only_with_xdist_uses_single_session(pytester, group_pytest):
     pytester.makepyfile("def test_never_called(): assert False")
     result = group_pytest("-p", "xdist.plugin", "-n", "6", "--collect-only")
@@ -94,6 +195,26 @@ def test_junit_report_with_xdist_uses_single_session(pytester, group_pytest):
     assert result.ret == pytest.ExitCode.OK
     result.stdout.no_fnmatch_line("*L2 database groups*")
     assert 'name="test_in_report"' in (pytester.path / "report.xml").read_text()
+
+
+@pytest.mark.parametrize(
+    "args",
+    [("--", "test_api.py"), ("-p", "no:cacheprovider"), ("--stepwise-skip",), ("--stepwise-reset",)],
+)
+def test_arguments_that_require_a_single_session_do_not_start_groups(pytester, monkeypatch, args):
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    config = pytester.parseconfig(*args)
+    config.option.integration_partition = None
+    config.option.tx = ["popen"] * 6
+    config.option.dist = "worksteal"
+    config.option.basetemp = None
+
+    def stop_group(args, manifest, workers):
+        # Stop at the subprocess boundary to avoid starting recursive pytest runs.
+        return pytest.ExitCode.INTERRUPTED
+
+    monkeypatch.setattr(integration_groups, "_run_group", stop_group)
+    assert integration_groups.pytest_cmdline_main(config) is None
 
 
 def test_django_test_cases_must_opt_into_additional_databases():
@@ -164,6 +285,7 @@ def test_group_failure_is_available_for_last_failed_rerun(pytester, monkeypatch)
     def run_group(args, manifest, workers):
         selected = [current] if manifest.name == "ordinary" else []
         manifest.with_name(f"{manifest.name}.main.json").write_text(json.dumps([[current], selected]))
+        manifest.with_suffix(".completed").write_text(json.dumps(selected))
         if not selected:
             return pytest.ExitCode.NO_TESTS_COLLECTED
         if status != pytest.ExitCode.OK:
@@ -211,10 +333,12 @@ def test_invalid_manifest_preserves_known_failures(pytester, monkeypatch, ordina
         if manifest.name == "ordinary":
             if ordinary_manifest is not None:
                 path.write_text(ordinary_manifest)
+            manifest.with_suffix(".completed").write_text(json.dumps(["unexpected"]))
             child = pytest.Cache(manifest.with_suffix(".cache"), config, _ispytest=True)
             child.set("cache/lastfailed", {current: True})
             return pytest.ExitCode.TESTS_FAILED
         path.write_text(json.dumps([[previous, current], []]))
+        manifest.with_suffix(".completed").write_text("[]")
         return pytest.ExitCode.NO_TESTS_COLLECTED
 
     monkeypatch.setattr(integration_groups, "_run_group", run_group)
