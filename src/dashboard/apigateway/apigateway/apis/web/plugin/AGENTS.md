@@ -19,7 +19,9 @@
   compilation filters stage plugins at publication.
 
 For catalog-only edits inspect actual fixture records and schema references.
-Test affected [Web CRUD](../../../tests/apis/web/plugin/) and
-[service plugin behavior](../../../tests/service/plugin/).
+Test Web CRUD at the [unit](../../../tests/unit/apis/web/plugin/) and
+[integration](../../../tests/integration/apis/web/plugin/) levels. Cover affected service
+behavior in [unit](../../../tests/unit/service/plugin/) and
+[integration](../../../tests/integration/service/plugin/) tests.
 Changes to compatibility sets need an explicit product classification and tests.
 Include controller tests for publishing changes.

@@ -65,6 +65,18 @@ test:
 		$(PYTEST_COMMON_ARGS) --migrations $(TEST_PATHS)
 	$(TEST_CLEAN)
 
+# Layer targets select a fixed directory. Use test-fast TEST_PATHS=... for individual cases.
+.PHONY: test-unit test-integration test-acceptance
+test-unit: DEFAULT_TEST_WORKERS = 4
+test-acceptance: DEFAULT_TEST_WORKERS = 0
+test-unit test-acceptance:
+	$(PYTEST_RUN) $(PYTEST_COMMON_ARGS) --nomigrations apigateway/tests/$(@:test-%=%)
+	$(TEST_CLEAN)
+
+test-integration:
+	$(PYTEST_RUN) $(PYTEST_COMMON_ARGS) --migrations -p apigateway.tests.integration_groups apigateway/tests/integration
+	$(TEST_CLEAN)
+
 .PHONY: test-fast
 test-fast:
 	$(PYTEST_RUN) \
