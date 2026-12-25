@@ -304,10 +304,7 @@
                   </div>
                 </template>
                 <div class="panel-content">
-                  <ServerPrompts
-                    :server="mcpServerInfo"
-                    page="market"
-                  />
+                  <ServerPrompts :server="mcpServerInfo" />
                 </div>
               </BkTabPanel>
               <BkTabPanel
@@ -489,14 +486,24 @@ watch(
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+$top-bar-height: 52px;
+$tab-min-height: 320px;
+$view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+
 .mcp-market-detail-wrapper {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+
+  // 常规态占满滚动视口，各栏按剩余高度独立滚动；
+  // 视口过矮时由页签最小高度撑开，退化为页面整体滚动
+  height: var(--ag-content-view-height, #{$view-height-fallback});
 
   .top-bar {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    height: 52px;
+    flex-shrink: 0;
+    height: $top-bar-height;
     padding: 0 24px;
     background-color: var(--ag-bg-surface);
     box-shadow: var(--ag-shadow-header);
@@ -510,12 +517,16 @@ watch(
 
   .main {
     box-sizing: border-box;
-    padding: 0 24px;
-    margin: 24px auto;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 24px;
     background-color: var(--ag-bg-page);
 
     .base-info {
       box-sizing: border-box;
+      flex-shrink: 0;
       padding: 16px;
       margin-bottom: 16px;
       background-color: var(--ag-bg-surface);
@@ -599,14 +610,28 @@ watch(
   }
 
   .tab-wrapper {
-    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: $tab-min-height;
+    border-radius: var(--ag-radius-sm);
+
+    > .bk-resize-layout {
+      flex: 1;
+      min-height: 0;
+    }
 
     .mcp-tab {
       height: 100%;
+      min-height: 0;
 
       :deep(.bk-tab-content) {
+        min-height: 0;
         padding: 0;
+        overflow-y: auto;
         background-color: var(--ag-bg-surface);
+
+        @include custom-scrollbar($horizontal: true);
 
         .panel-content {
           height: 100%;
@@ -614,8 +639,16 @@ watch(
       }
     }
 
+    // 右侧接入配置栏独立滚动，不带动整页（不影响 ServerTools 内部左侧工具列表）
+    :deep(.bk-resize-layout-right > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+      overflow-y: auto;
+
+      @include custom-scrollbar($horizontal: true);
+    }
+
     :deep(.bk-resize-layout-left) {
       height: 100%;
+      min-height: 0;
     }
 
     .bk-resize-layout-right {

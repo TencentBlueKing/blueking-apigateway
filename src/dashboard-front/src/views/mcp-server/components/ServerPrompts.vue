@@ -34,10 +34,7 @@
           class="left-aside-wrap"
           :class="promptCollapseMargin"
         >
-          <main
-            class="mcp-prompt-list custom-scroll-bar"
-            :style="{ height: setPageMaxH }"
-          >
+          <main class="mcp-prompt-list custom-scroll-bar">
             <div
               v-for="prompt in promptList"
               :key="prompt.id"
@@ -68,11 +65,11 @@
         </div>
       </template>
       <template #main>
-        <BkLoading :loading="promptDetailLoading">
-          <div
-            class="w-full pl-24px pr-24px mt-16px mb-16px main-content-wrap"
-            :style="{ height: setPageMaxH }"
-          >
+        <BkLoading
+          :loading="promptDetailLoading"
+          class="main-content-loading"
+        >
+          <div class="w-full main-content-wrap">
             <div
               v-if="Object.keys(curPromptData)?.length"
               class="w-full p-16px pb-8px prompt-detail-content"
@@ -136,7 +133,6 @@
 </template>
 
 <script lang="ts" setup>
-import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getServer } from '@/services/source/gateway/mcp-server/server';
 import type { IMCPServerPrompt } from '@/types/mcp-server';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
@@ -145,29 +141,19 @@ type MCPServerType = Awaited<ReturnType<typeof getServer>>;
 
 interface IProps {
   server: MCPServerType
-  page?: string
 }
 
-const { server, page = 'server' } = defineProps<IProps>();
+const { server } = defineProps<IProps>();
 
 const emit = defineEmits<{ 'update-count': [count: number] }>();
 
 const { t } = useI18n();
-const featureFlagStore = useFeatureFlag();
 
 const mcpPromptRef = useTemplateRef<HTMLDivElement>('mcpPromptRef');
 const curPromptData = ref<IMCPServerPrompt>({} as IMCPServerPrompt);
 const promptCollapseMargin = ref('mt-16px');
 const promptDetailLoading = ref(false);
 
-const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
-const setPageMaxH = computed(() => {
-  if (page === 'market') {
-    return '100%';
-  }
-  const offsetH = isShowNoticeAlert.value ? 440 : 400;
-  return `calc(100vh - ${offsetH}px)`;
-});
 const promptList = computed<IMCPServerPrompt[]>(() => {
   const results = (server?.prompts ?? []) as IMCPServerPrompt[];
   if (results.length) {
@@ -214,15 +200,35 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 @use '@/styles/mixins' as *;
 
 .mcp-prompt-wrapper {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
   box-shadow: var(--ag-shadow-card);
 
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
   .left-aside-wrap {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
     background-color: var(--ag-bg-surface);
     border-radius: var(--ag-radius-sm);
 
+    &.hidden {
+      display: none;
+    }
+
     .mcp-prompt-list {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
 
       .prompt-item {
@@ -245,7 +251,18 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
     }
   }
 
+  .main-content-loading {
+    box-sizing: border-box;
+    height: 100%;
+    padding: 16px 24px;
+  }
+
   .main-content-wrap {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+
     .prompt-detail-content {
       color: var(--ag-text-secondary);
       border: 1px solid var(--ag-border-color);
@@ -260,7 +277,7 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 }
 
 .custom-scroll-bar {
-  @include custom-scrollbar;
+  @include custom-scrollbar($horizontal: true);
 
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -269,5 +286,6 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
 
 :deep(.bk-resize-layout.bk-resize-layout-left) {
   flex: 1;
+  min-height: 0;
 }
 </style>

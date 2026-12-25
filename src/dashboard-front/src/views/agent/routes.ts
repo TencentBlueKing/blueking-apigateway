@@ -39,6 +39,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'McpMarket',
       topMenu: 'Agent',
       customHeader: true,
+      splitScroll: true,
     },
   },
   {
