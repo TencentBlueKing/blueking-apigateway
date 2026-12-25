@@ -449,7 +449,7 @@ class MCPServerListApi(generics.ListAPIView):
             is_public=True,
             order_by="-updated_time",
         )
-        queryset = MCPServerHandler.apply_official_filter(queryset, slz.validated_data.get("is_official"))
+        queryset = MCPServerHandler.with_official_status(queryset, slz.validated_data.get("is_official"))
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
@@ -704,7 +704,7 @@ class UserMCPServerListApi(generics.ListAPIView):
             gateway__status=GatewayStatusEnum.ACTIVE.value,
             stage__status=StageStatusEnum.ACTIVE.value,
         )
-        queryset = MCPServerHandler.apply_official_filter(queryset, slz.validated_data.get("is_official"))
+        queryset = MCPServerHandler.with_official_status(queryset, slz.validated_data.get("is_official"))
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)

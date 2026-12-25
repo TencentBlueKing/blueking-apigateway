@@ -645,7 +645,8 @@ get(openMcp + '{mcp_server_id}/', 'Public MCP detail still requires app credenti
 
 function userMcpDetail(short, isPublic) {
   get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
-    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic, is_official: false }, caller: 'user',
+    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic, is_official: short === 'private' ? false : undefined },
+    caller: 'user',
   }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
     v.userMcpId = data.results[0].id;
     v.userMcpInstall = data.results[0].install;

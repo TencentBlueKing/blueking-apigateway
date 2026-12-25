@@ -696,17 +696,15 @@ class MCPServerHandler:
         )
 
     @staticmethod
-    def apply_official_filter(queryset: QuerySet, is_official: Optional[bool]) -> QuerySet:
-        """按启用的官方分类筛选，非官方也包含未分类的服务。"""
-        if is_official is None:
-            return queryset
-
-        official = Exists(
-            MCPServerCategory.objects.filter(
-                mcp_servers=OuterRef("pk"), name=OFFICIAL_MCP_CATEGORY_NAME, is_active=True
-            )
+    def with_official_status(queryset: QuerySet, is_official: Optional[bool]) -> QuerySet:
+        """用同一分类判断标注和筛选官方服务，未分类的服务也属于非官方。"""
+        official = MCPServerCategory.objects.filter(
+            mcp_servers=OuterRef("pk"), name=OFFICIAL_MCP_CATEGORY_NAME, is_active=True
         )
-        return queryset.filter(official if is_official else ~official)
+        queryset = queryset.annotate(official_status=Exists(official))
+        if is_official is not None:
+            queryset = queryset.filter(official_status=is_official)
+        return queryset
 
     @staticmethod
     def apply_category_filter(queryset: QuerySet, categories: List[str]) -> QuerySet:
