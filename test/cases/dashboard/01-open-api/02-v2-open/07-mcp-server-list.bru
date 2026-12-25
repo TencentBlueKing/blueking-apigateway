@@ -22,7 +22,27 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "inner MCP list pagination": ({ server }, assert, data, v) => assert([data.count, data.results[0].id]).to.eql([1, server(v).id]),
+    "inner MCP list pagination": ({ server }, assert, data, v) => {
+      const row = data.results[0];
+      assert([data.count, row.id]).to.eql([1, server(v).id]);
+      assert(row.is_official).to.equal(false);
+      assert(row.install.prompt).to.include(row.detail_url);
+      assert(row.install.prompt).to.include('manual setup');
+    },
+    "Official filter excludes the uncategorized MCP server": (_, assert, data) => {
+      assert(data.count).to.equal(0);
+      assert(data.results).to.eql([]);
+    },
+    "MCP install supports both credentials": ({ server }, assert, data, v) => {
+      const row = data.results.find(item => item.id === server(v, 'oauth', 'scope').id);
+      assert(row.install.headers).to.be.an('object');
+      assert(row.install.headers).not.to.have.property('Authorization');
+      assert(row.install.headers).not.to.have.property('X-Bkapi-Authorization');
+      assert(row.install.prompt).to.include(row.url);
+      assert(row.install.prompt).to.include('Streamable HTTP');
+      assert(row.install.prompt).to.include('OAuth2');
+      assert(row.install.prompt).to.include('Authorization: Bearer <personal_token>');
+    },
     "Filter MCP by its synced category": ({ server }, assert, data, v) => assert(data.results.map(row => row.id)).to.eql([server(v).id]),
   });
 

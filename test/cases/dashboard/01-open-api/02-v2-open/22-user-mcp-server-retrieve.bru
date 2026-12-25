@@ -25,6 +25,8 @@ tests {
     "User MCP detail matches the listed server": ({ isPublic }, assert, data, v) => {
       assert(data.id).to.equal(v.userMcpId);
       assert(data.is_public).to.equal(isPublic);
+      assert(data.install).to.eql(v.userMcpInstall);
+      assert(data.guideline).to.be.a('string').and.not.empty;
       assert(data.tools.map(tool => tool.tool_name)).to.eql(['echo_alias']);
     },
   });

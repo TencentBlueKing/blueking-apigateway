@@ -19,7 +19,7 @@
 from typing import Any, Dict, List, Optional, cast
 
 from django.utils.translation import gettext as _
-from drf_spectacular.utils import extend_schema_serializer
+from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
 from apigateway.apis.v2.validators import validate_comma_separated_ints, validate_comma_separated_names
@@ -54,12 +54,6 @@ from apigateway.service.mcp import (
     build_mcp_server_permission_approval_url,
 )
 from apigateway.service.utils import get_resource_url
-
-
-def _get_mcp_server_url_from_context(context, obj) -> str:
-    least_privileges = context.get("least_privileges", {})
-    least_privilege = least_privileges.get(obj.id, "")
-    return MCPServerHandler.get_mcp_server_url(obj, least_privilege)
 
 
 def _get_categories_from_context(context, obj) -> List[Dict[str, str]]:
@@ -300,6 +294,9 @@ class MCPServerListInputSLZ(serializers.Serializer):
     category = serializers.CharField(
         allow_blank=True, required=False, help_text="分类名称，精确过滤 MCPServer 所属分类"
     )
+    is_official = serializers.BooleanField(
+        required=False, allow_null=True, help_text="是否为官方 MCP Server，不传或传空则不限制"
+    )
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListInputSLZ"
@@ -343,7 +340,25 @@ class MCPServerPermissionBaseOutputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerPermissionBaseOutputSLZ"
 
 
-class MCPServerBaseOutputSLZ(serializers.Serializer):
+class MCPServerInstallOutputSLZ(serializers.Serializer):
+    headers = serializers.DictField(child=serializers.CharField(), help_text="安装时附加的非敏感请求头")
+    prompt = serializers.CharField(help_text="根据协议和认证方式生成的安装指引")
+
+
+class MCPServerConnectionOutputSLZ(serializers.Serializer):
+    url = serializers.SerializerMethodField(help_text="MCPServer 访问 URL")
+    install = serializers.SerializerMethodField(help_text="MCP Server 安装信息")
+
+    def get_url(self, obj) -> str:
+        least_privilege = self.context.get("least_privileges", {}).get(obj.id, "")
+        return MCPServerHandler.get_mcp_server_url(obj, least_privilege)
+
+    @extend_schema_field(MCPServerInstallOutputSLZ)
+    def get_install(self, obj) -> Dict[str, Any]:
+        return MCPServerHandler.build_install(obj, self.get_url(obj), tenant_id=self.context["tenant_id"])
+
+
+class MCPServerListOutputSLZ(MCPServerConnectionOutputSLZ):
     id = serializers.IntegerField(read_only=True, help_text="MCPServer ID")
     name = serializers.CharField(read_only=True, help_text="MCPServer 名称")
     title = serializers.SerializerMethodField(help_text="MCPServer 中文名/显示名称")
@@ -353,6 +368,7 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
         return obj.title if obj.title else obj.name
 
     is_public = serializers.BooleanField(read_only=True, help_text="MCPServer 是否公开")
+    is_official = serializers.BooleanField(source="official_status", read_only=True, help_text="是否为官方 MCP Server")
 
     labels = serializers.ListField(read_only=True, help_text="MCPServer 标签")
     resource_names = serializers.ListField(read_only=True, help_text="MCPServer 资源名称")
@@ -381,7 +397,6 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
     gateway = serializers.SerializerMethodField(help_text="MCPServer 网关")
 
     tools_count = serializers.IntegerField(read_only=True, help_text="MCPServer 工具数量")
-    url = serializers.SerializerMethodField(help_text="MCPServer 访问 URL")
     detail_url = serializers.SerializerMethodField(help_text="MCPServer 网关站点详情 URL")
 
     updated_by = serializers.CharField(read_only=True, help_text="更新人")
@@ -398,18 +413,10 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
     def get_gateway(self, obj) -> Dict[str, Any]:
         return self.context["gateways"][obj.gateway.id]
 
-    def get_url(self, obj) -> str:
-        return _get_mcp_server_url_from_context(self.context, obj)
-
     def get_detail_url(self, obj) -> str:
         return build_mcp_server_detail_url(obj.id)
 
     class Meta:
-        ref_name = "apigateway.apis.v2.open.serializers.MCPServerBaseOutputSLZ"
-
-
-class MCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
-    class Meta:  # ty: ignore[incompatible-attribute-override]
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerListOutputSLZ"
 
 
@@ -542,12 +549,15 @@ class UserMCPServerListInputSLZ(serializers.Serializer):
     keyword = serializers.CharField(
         allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称或描述"
     )
+    is_official = serializers.BooleanField(
+        required=False, allow_null=True, help_text="是否为官方 MCP Server，不传或传空则不限制"
+    )
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.UserMCPServerListInputSLZ"
 
 
-class UserMCPServerListOutputSLZ(MCPServerBaseOutputSLZ):
+class UserMCPServerListOutputSLZ(MCPServerListOutputSLZ):
     application_url = serializers.SerializerMethodField(help_text="应用态 URL")
     least_privilege = serializers.SerializerMethodField(help_text="最低权限")
 
@@ -730,7 +740,7 @@ class MCPServerPromptOutputSLZ(serializers.Serializer):
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerPromptOutputSLZ"
 
 
-class MCPServerRetrieveOutputSLZ(serializers.Serializer):
+class MCPServerRetrieveOutputSLZ(MCPServerConnectionOutputSLZ):
     """MCPServer 详情输出序列化器"""
 
     id = serializers.IntegerField(read_only=True, help_text="MCPServer ID")
@@ -754,8 +764,6 @@ class MCPServerRetrieveOutputSLZ(serializers.Serializer):
     oauth2_personal_client_enabled = serializers.BooleanField(
         read_only=True, help_text="是否开启 OAuth2 个人客户端模式，开启后将会对 bk_app_code=personal 的应用进行授权"
     )
-    url = serializers.SerializerMethodField(help_text="MCPServer 访问 URL")
-    guideline = serializers.CharField(read_only=True, help_text="MCPServer 使用指南")
     tools = serializers.ListField(child=MCPServerToolOutputSLZ(), help_text="MCPServer 工具列表")
     prompts = serializers.SerializerMethodField(help_text="MCPServer Prompts 列表")
     prompts_count = serializers.SerializerMethodField(help_text="MCPServer Prompts 数量")
@@ -776,9 +784,6 @@ class MCPServerRetrieveOutputSLZ(serializers.Serializer):
     def get_categories(self, obj) -> list:
         return self.context.get("categories", [])
 
-    def get_url(self, obj) -> str:
-        return _get_mcp_server_url_from_context(self.context, obj)
-
     def get_user_custom_doc(self, obj) -> str:
         return self.context.get("user_custom_doc", "")
 
@@ -795,6 +800,13 @@ class MCPServerRetrieveOutputSLZ(serializers.Serializer):
                 prompt_data["content"] = ""
             result.append(prompt_data)
         return MCPServerPromptOutputSLZ(result, many=True).data
+
+
+class UserMCPServerRetrieveOutputSLZ(MCPServerRetrieveOutputSLZ):
+    guideline = serializers.CharField(read_only=True, help_text="MCPServer 使用指南")
+
+    class Meta:  # ty: ignore[incompatible-attribute-override]
+        ref_name = "apigateway.apis.v2.open.serializers.UserMCPServerRetrieveOutputSLZ"
 
 
 class GetDatetimeInputSLZ(serializers.Serializer):

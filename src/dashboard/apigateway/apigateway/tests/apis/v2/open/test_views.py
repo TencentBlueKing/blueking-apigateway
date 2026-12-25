@@ -1037,6 +1037,47 @@ class TestMCPServerListApiOAuth2:
         assert mcp_data is not None
         assert mcp_data["oauth2_public_client_enabled"] is False
         assert mcp_data["oauth2_personal_client_enabled"] is False
+        assert mcp_data["detail_url"] in mcp_data["install"]["prompt"]
+        assert "tools/list" not in mcp_data["install"]["prompt"]
+
+    def test_install_matches_across_list_and_retrieve(self, request_view, fake_gateway, settings, mocker):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = TenantModeEnum.GLOBAL.value
+        fake_gateway.save(update_fields=["tenant_mode"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+            oauth2_personal_client_enabled=True,
+        )
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels", return_value=([], {})
+        )
+
+        installs = []
+        for prefix in ["openapi.v2.open", "openapi.v2.open.user"]:
+            for action in ["list", "retrieve"]:
+                resp = request_view(
+                    method="GET",
+                    view_name=f"{prefix}.mcp_server.{action}",
+                    path_params={"mcp_server_id": server.id} if action == "retrieve" else {},
+                    app=mock.MagicMock(app_code="test"),
+                    HTTP_X_BK_TENANT_ID="tenant-a",
+                )
+                assert resp.status_code == 200
+                data = resp.json()["data"]
+                item = data["results"][0] if action == "list" else data
+                assert item["id"] == server.id
+                assert item["url"] in item["install"]["prompt"]
+                installs.append(item["install"])
+
+        install = installs[0]
+        assert all(result == install for result in installs)
+        assert install["headers"] == {"X-Bk-Tenant-Id": "tenant-a", "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
+        assert "X-Bk-Tenant-Id in install.headers matches the target tenant" in install["prompt"]
 
 
 class TestOAuthProtectedResourceApi:
@@ -1163,7 +1204,8 @@ class TestMCPServerRetrieveApi:
         assert result["data"]["name"] == "test-mcp-server"
         assert result["data"]["title"] == "Test MCP Server"
         assert result["data"]["is_public"] is True
-        assert "guideline" in result["data"]
+        assert ("guideline" in result["data"]) is bool(username)
+        assert result["data"]["install"]["headers"] == {}
         assert "tools" in result["data"]
         assert "maintainers" in result["data"]
         assert "oauth2_public_client_enabled" in result["data"]
@@ -1402,6 +1444,8 @@ class TestMCPServerRetrieveApi:
         result = resp.json()
         assert result["data"]["id"] == mcp_server.id
         assert result["data"]["is_public"] is False
+        assert result["data"]["guideline"]
+        assert f"/{fake_gateway.id}/mcp/detail/{mcp_server.id}" in result["data"]["install"]["prompt"]
 
     def test_retrieve_private_mcp_server_by_non_maintainer(self, request_view, fake_gateway, mocker):
         """测试非维护者无法获取私有的 MCPServer 详情"""
@@ -2163,6 +2207,66 @@ class TestGatewayResourceListApiOpenAPISchema:
 
 
 class TestMCPServerListApiCategory:
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_filter_by_official_status(self, request_view, fake_gateway, view_name):
+        fake_gateway.is_official = True
+        fake_gateway.save(update_fields=["is_official"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        official, _ = MCPServerCategory.objects.update_or_create(name="Official", defaults={"is_active": True})
+        regular = G(MCPServerCategory, name="test-tools", is_active=True)
+
+        def create_server(name, *categories):
+            server = G(
+                MCPServer,
+                gateway=fake_gateway,
+                stage=stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+                name=name,
+            )
+            server.categories.set(categories)
+
+        create_server("job-official", official, regular)
+        create_server("job-community", regular)
+        create_server("job-uncategorized")
+        create_server("other-official", official)
+
+        def list_servers(**params):
+            resp = request_view(
+                method="GET",
+                view_name=view_name,
+                app=mock.MagicMock(app_code="test"),
+                data={"keyword": "job", **params},
+            )
+            assert resp.status_code == 200
+            data = resp.json()["data"]
+            assert all(item["gateway"]["is_official"] for item in data["results"])
+            return data["count"], {item["name"]: item["is_official"] for item in data["results"]}
+
+        assert list_servers() == (3, {"job-official": True, "job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="") == list_servers()
+        assert list_servers(is_official="true") == (1, {"job-official": True})
+        assert list_servers(is_official="false") == (2, {"job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="false", limit=1)[0] == 2
+        if view_name == "openapi.v2.open.mcp_server.list":
+            assert list_servers(is_official="true", category=regular.name) == (1, {"job-official": True})
+            assert list_servers(is_official="false", category=official.name) == (0, {})
+
+        official.is_active = False
+        official.save(update_fields=["is_active"])
+        assert list_servers(is_official="true") == (0, {})
+        assert list_servers(is_official="false") == (
+            3,
+            {"job-official": False, "job-community": False, "job-uncategorized": False},
+        )
+
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_invalid_official_filter(self, request_view, view_name):
+        resp = request_view(
+            method="GET", view_name=view_name, app=mock.MagicMock(app_code="test"), data={"is_official": "invalid"}
+        )
+        assert resp.status_code == 400
+
     def test_list_with_category_filter(self, request_view, fake_gateway):
         stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
         category = G(MCPServerCategory, name="ai-tools", display_name="AI 工具", is_active=True)
@@ -2337,7 +2441,14 @@ class TestMCPServerListApiKeyword:
         result = resp.json()
         assert result["data"]["count"] == 1
         item = result["data"]["results"][0]
-        assert set(item.keys()) == set(open_serializers.MCPServerBaseOutputSLZ().fields.keys())
+        assert set(item) == set(open_serializers.MCPServerListOutputSLZ().fields)
+        assert item["install"]["headers"] == {}
+        prompt = item["install"]["prompt"]
+        assert item["url"] in prompt
+        assert "Streamable HTTP" in prompt
+        assert "OAuth2" in prompt
+        assert "Bearer" not in prompt
+        assert "install.headers" not in prompt
         assert item["id"] == matched.id
         assert item["title"] == "蓝鲸作业平台"
         assert item["categories"] == [{"name": "JobPlatform", "display_name": "作业平台"}]
