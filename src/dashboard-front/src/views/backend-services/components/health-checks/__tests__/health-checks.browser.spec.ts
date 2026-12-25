@@ -57,6 +57,31 @@ const createHost = (checks?: Record<string, unknown>) => {
   };
 };
 
+/**
+ * BkTagInput 的失焦回调使用 200ms 定时器且未在卸载时清理，回调中会直接访问输入框 DOM。
+ * 当输入框仍处于聚焦态时，回调隐藏输入框会再次触发 focusout 并排入新的 200ms 定时器，
+ * 因此卸载前需等待 focus 变化与内部定时器静默，避免卸载后定时器访问已置空的 DOM 引用。
+ */
+const waitTagInputIdle = async (container: HTMLElement, quietMs = 350) => {
+  let lastFocusActivity = performance.now();
+  const markFocusActivity = () => {
+    lastFocusActivity = performance.now();
+  };
+  container.addEventListener('focusin', markFocusActivity, true);
+  container.addEventListener('focusout', markFocusActivity, true);
+  try {
+    while (performance.now() - lastFocusActivity < quietMs) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, 250);
+      });
+    }
+  }
+  finally {
+    container.removeEventListener('focusin', markFocusActivity, true);
+    container.removeEventListener('focusout', markFocusActivity, true);
+  }
+};
+
 describe('HealthChecks 浏览器表单校验与折叠热区回归', () => {
   it('开启主动检查且状态码留空或超时/并发为负数时阻断校验并自动展开面板，点击右侧展开箭头可切换折叠态', async () => {
     const { Host, healthChecksRef } = createHost({
@@ -185,7 +210,7 @@ describe('HealthChecks 浏览器表单校验与折叠热区回归', () => {
       });
       expect(healthChecksRef.value!.getValue()?.active?.healthy.http_statuses).toEqual([200, 201]);
 
-      // 输入非法状态码 199 并失焦：等待失焦校验与提示完成后再卸载，避免残留定时器访问已卸载 DOM
+      // 输入非法状态码 199 并失焦，等待失焦校验与提示完成后再断言状态码保持不变
       await userEvent.click(firstTagTrigger);
       await userEvent.type(firstTagInput, '199');
       await userEvent.click(heading);
@@ -198,6 +223,8 @@ describe('HealthChecks 浏览器表单校验与折叠热区回归', () => {
       expect(await healthChecksRef.value!.validate()).toBe(true);
     }
     finally {
+      // 等待 BkTagInput 内部失焦/重聚焦定时器静默后再卸载，避免卸载后定时器访问已置空的 DOM 引用
+      await waitTagInputIdle(screen.container);
       await screen.unmount();
     }
   });
