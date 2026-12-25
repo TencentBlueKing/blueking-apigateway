@@ -79,6 +79,9 @@ def test_private_mcp_server_detail_requires_user_entrypoint_and_gateway_admin(
     assert visible.status_code == 200, visible.content
     assert visible.json()["data"]["id"] == public_server.id
 
+    app_list = application.get(reverse("openapi.v2.open.mcp_server.list"), params={"keyword": private_server.name})
+    assert app_list.status_code == 200, app_list.content
+    assert app_list.json()["data"]["results"] == []
     for client in (application, admin):
         response = client.get(app_url)
         assert response.status_code == 404, response.content
@@ -99,12 +102,22 @@ def test_public_mcp_server_is_visible_only_to_its_tenant(app_client, public_serv
     settings.ENABLE_MULTI_TENANT_MODE = True
     url = reverse("openapi.v2.open.mcp_server.retrieve", kwargs={"mcp_server_id": public_server.id})
 
-    allowed = app_client(tenant_id=public_server.gateway.tenant_id).get(url)
+    same_tenant = app_client(tenant_id=public_server.gateway.tenant_id)
+    other_tenant = app_client(tenant_id="another-tenant")
+    allowed = same_tenant.get(url)
     assert allowed.status_code == 200, allowed.content
     assert allowed.json()["data"]["id"] == public_server.id
 
-    outside = app_client(tenant_id="another-tenant").get(url)
+    outside = other_tenant.get(url)
     assert outside.status_code == 404, outside.content
+
+    for client, expected in ((same_tenant, [public_server.id]), (other_tenant, [])):
+        listed = client.get(reverse("openapi.v2.open.mcp_server.list"), params={"keyword": public_server.name})
+        assert listed.status_code == 200, listed.content
+        assert [item["id"] for item in listed.json()["data"]["results"]] == expected
+        batch = client.post(reverse("openapi.v2.open.mcp_server.batch_query"), json={"names": [public_server.name]})
+        assert batch.status_code == 200, batch.content
+        assert [item["id"] for item in batch.json()["data"]] == expected
 
     missing = app_client().get(url)
     assert missing.status_code == 400, missing.content

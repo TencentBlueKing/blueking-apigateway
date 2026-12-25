@@ -25,13 +25,11 @@ from django.urls import reverse
 from etcd3.client import MultiEndpointEtcd3Client
 
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
-from apigateway.core.models import GatewayRelatedApp
+from apigateway.core.models import BackendConfig, GatewayRelatedApp, Stage
 
 
-@pytest.mark.acceptance("release.selected-version-keeps-resource-snapshot")
-def test_publish_uses_selected_snapshot_after_resource_edit(
-    app_client, gateway_admin_client, fake_stage, fake_default_backend, mocker
-):
+@pytest.fixture
+def edited_catalog(app_client, gateway_admin_client, fake_stage, fake_default_backend, mocker):
     # Keep publish validation and release history real. Only the external Redis
     # and etcd boundaries are simulated, and queued deployment is out of scope.
     mocker.patch.dict("apigateway.utils.redis_utils.REDIS_CLIENTS", {"default": fakeredis.FakeRedis()})
@@ -73,6 +71,13 @@ def test_publish_uses_selected_snapshot_after_resource_edit(
     (version,) = versions.json()["data"]["results"]
 
     assert sync("/new-items", allow_route_change=True)["updated"] == [{"id": resource_id}]
+    return admin, version["id"], resource_id
+
+
+@pytest.mark.acceptance("release.selected-version-keeps-resource-snapshot")
+def test_publish_uses_selected_snapshot_after_resource_edit(edited_catalog, fake_stage):
+    admin, version_id, resource_id = edited_catalog
+    gateway_id = {"gateway_id": fake_stage.gateway_id}
     editable = admin.get(reverse("resource.list_create", kwargs=gateway_id))
     assert editable.status_code == 200, editable.content
     (resource,) = editable.json()["data"]["results"]
@@ -80,7 +85,7 @@ def test_publish_uses_selected_snapshot_after_resource_edit(
 
     published = admin.post(
         reverse("gateway.release.create", kwargs=gateway_id),
-        json={"stage_id": fake_stage.id, "resource_version_id": version["id"]},
+        json={"stage_id": fake_stage.id, "resource_version_id": version_id},
     )
     assert published.status_code == 200, published.content
     release = published.json()["data"]
@@ -94,3 +99,40 @@ def test_publish_uses_selected_snapshot_after_resource_edit(
     assert release_resources.status_code == 200, release_resources.content
     (released,) = release_resources.json()["data"]
     assert (released["id"], released["path"]) == (resource_id, "/items")
+
+
+@pytest.mark.acceptance("release.in-progress-blocks-only-its-own-stage")
+def test_second_publish_is_blocked_only_on_the_busy_stage(edited_catalog, fake_stage, fake_default_backend):
+    admin, original_version, _ = edited_catalog
+    gateway = fake_stage.gateway
+    other = G(Stage, gateway=gateway, name="secondary", status=1)
+    config = BackendConfig.objects.get(stage=fake_stage, backend=fake_default_backend)
+    G(BackendConfig, gateway=gateway, stage=other, backend=fake_default_backend, _config=config.config)
+
+    gateway_id = {"gateway_id": gateway.id}
+    versions_url = reverse("gateway.resource_version.list_create", kwargs=gateway_id)
+    created = admin.post(versions_url, json={"version": "2.0.0", "comment": "Revised catalog"})
+    assert created.status_code == 201, created.content
+    versions = admin.get(versions_url, params={"keyword": "2.0.0"})
+    assert versions.status_code == 200, versions.content
+    (revised,) = versions.json()["data"]["results"]
+
+    publish = reverse("gateway.release.create", kwargs=gateway_id)
+    first = admin.post(publish, json={"stage_id": fake_stage.id, "resource_version_id": original_version})
+    assert first.status_code == 200, first.content
+    assert first.json()["data"]["status"] == "doing"
+    blocked = admin.post(publish, json={"stage_id": fake_stage.id, "resource_version_id": revised["id"]})
+    assert blocked.status_code == 400, blocked.content
+    assert blocked.json()["error"]["code"] == "FAILED_PRECONDITION"
+    accepted = admin.post(publish, json={"stage_id": other.id, "resource_version_id": revised["id"]})
+    assert accepted.status_code == 200, accepted.content
+    assert accepted.json()["data"]["status"] == "doing"
+
+    history = admin.get(reverse("gateway.release_histories.list", kwargs=gateway_id))
+    assert history.status_code == 200, history.content
+    events = history.json()["data"]
+    assert events["count"] == 2
+    assert {row["stage"]["id"]: (row["id"], row["resource_version_display"]) for row in events["results"]} == {
+        fake_stage.id: (first.json()["data"]["id"], "1.0.0"),
+        other.id: (accepted.json()["data"]["id"], "2.0.0"),
+    }

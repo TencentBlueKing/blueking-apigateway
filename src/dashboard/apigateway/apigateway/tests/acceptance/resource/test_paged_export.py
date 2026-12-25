@@ -16,45 +16,33 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
-
 import pytest
-from ddf import G
 from django.urls import reverse
 
-from apigateway.core.models import GatewayRelatedApp, Resource
+from apigateway.core.models import Resource
+
+from .helpers import openapi, read
 
 
 @pytest.mark.acceptance("resource.cross-page-selection-exports-selected-routes")
-def test_export_includes_selected_routes_from_each_page(
-    app_client, gateway_admin_client, fake_gateway, fake_default_backend
-):
-    G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code="gateway-deployer")
-    deployer = app_client("gateway-deployer")
-    admin = gateway_admin_client(fake_gateway)
+def test_export_includes_selected_routes_from_each_page(deployer, admin, fake_gateway, fake_default_backend):
     sync_url = reverse("openapi.v2.sync.gateway.resources.sync", kwargs={"gateway_name": fake_gateway.name})
     gateway = {"gateway_id": fake_gateway.id}
     list_url = reverse("resource.list_create", kwargs=gateway)
     export_url = reverse("resource.export", kwargs=gateway)
 
-    document = {
-        "openapi": "3.0.0",
-        "info": {"title": "Cross-page selection", "version": "1.0.0"},
-        "paths": {
-            f"/items/{i}": {"get": {"operationId": f"get_item_{i}", "responses": {"200": {"description": "OK"}}}}
-            for i in range(4)
-        },
+    paths = {
+        f"/items/{i}": {"get": {"operationId": f"get_item_{i}", "responses": {"200": {"description": "OK"}}}}
+        for i in range(4)
     }
-    created = deployer.post(sync_url, json={"content": json.dumps(document)})
+    created = deployer.post(sync_url, json={"content": openapi(paths)})
     assert created.status_code == 200, created.content
     assert len(created.json()["data"]["added"]) == 4
     # Make the page boundary independent of timestamp precision in the test database.
     Resource.objects.filter(gateway=fake_gateway).update(updated_time=fake_gateway.updated_time)
 
     def page(offset):
-        response = admin.get(list_url, params={"limit": 2, "offset": offset})
-        assert response.status_code == 200, response.content
-        data = response.json()["data"]
+        data = read(admin, list_url, limit=2, offset=offset)
         assert data["count"] == 4
         return data["results"]
 

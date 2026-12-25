@@ -43,7 +43,10 @@ def http_client(live_server, mocker):
     with ExitStack() as clients:
 
         def create(*, headers=None):
-            client = httpx2.Client(base_url=live_server.url, headers=headers, trust_env=False)
+            # Avoid delayed ACK stalls on live_server's loopback sockets. Cookies stay with the actor.
+            client = httpx2.Client(
+                base_url=live_server.url, headers={"Connection": "close", **(headers or {})}, trust_env=False
+            )
             return clients.enter_context(client)
 
         yield create
