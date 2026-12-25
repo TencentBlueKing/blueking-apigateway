@@ -24,7 +24,7 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 
@@ -690,6 +690,19 @@ class MCPServerHandler:
                 "oauth2_personal_client_enabled": instance.oauth2_personal_client_enabled,
             },
         )
+
+    @staticmethod
+    def apply_official_filter(queryset: QuerySet, is_official: Optional[bool]) -> QuerySet:
+        """按启用的官方分类筛选，非官方也包含未分类的服务。"""
+        if is_official is None:
+            return queryset
+
+        official = Exists(
+            MCPServerCategory.objects.filter(
+                mcp_servers=OuterRef("pk"), name=OFFICIAL_MCP_CATEGORY_NAME, is_active=True
+            )
+        )
+        return queryset.filter(official if is_official else ~official)
 
     @staticmethod
     def apply_category_filter(queryset: QuerySet, categories: List[str]) -> QuerySet:

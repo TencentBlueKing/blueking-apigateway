@@ -162,6 +162,20 @@ def test_mcp_server_discovery_auth_contracts():
         }
 
 
+def test_mcp_server_official_filter_contracts():
+    registered_resource_paths = yaml_loads(RESOURCE_DEFINITION_PATH.read_text())["paths"]
+    for path in ["/api/v2/open/mcp-servers/", "/api/v2/open/user/mcp-servers/"]:
+        operation = registered_resource_paths[path]["get"]
+        param = next(p for p in operation["parameters"] if p["name"] == "is_official")
+        assert param["in"] == "query"
+        assert param["schema"]["type"] == "boolean"
+        assert not param.get("required", False)
+        response = operation["responses"]["200"]["content"]["application/json"]["schema"]["properties"]["data"]
+        fields = response["properties"]["results"]["items"]["properties"]
+        assert fields["is_official"]["type"] == "boolean"
+        assert fields["gateway"]["properties"]["is_official"]["type"] == "boolean"
+
+
 def test_mcp_server_install_contracts():
     registered_resource_paths = yaml_loads(RESOURCE_DEFINITION_PATH.read_text())["paths"]
 
