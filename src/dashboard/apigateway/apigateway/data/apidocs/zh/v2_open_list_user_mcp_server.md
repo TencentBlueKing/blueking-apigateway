@@ -1,7 +1,8 @@
 ### 描述
 
-获取 mcp_server 列表
+查询当前用户可见的 MCP Server。使用应用和用户凭证调用，应用需获得本接口的资源权限。
 
+每项的 `install.prompt` 提供安装指引。多租户模式下，确认目标租户与请求租户一致后，再将 `install.headers` 加入客户端配置。
 
 ### 输入参数
 
@@ -52,8 +53,12 @@
           "is_official": true
         },
         "tools_count": 0,
-        "url": "",
-        "detail_url": "",
+        "url": "https://test.com/api/bk-apigateway/prod/api/v2/mcp-servers/test/application/sse/",
+        "detail_url": "https://apigateway.example.com/mcp-market-details/2/",
+        "install": {
+          "headers": {},
+          "prompt": "Do not install automatically. This server requires application credentials. Refer the user to https://apigateway.example.com/mcp-market-details/2/ for permissions and manual setup."
+        },
         "updated_by": "admin",
         "created_by": "admin",
         "application_url": "https://test.com/api/bk-apigateway/prod/api/v2/mcp-servers/test/application/sse/",
@@ -92,6 +97,9 @@
 | tools_count         | int     | mcp_server 工具数量                                        |
 | url                 | string  | mcp_server 访问 URL，根据最低权限级别自适应返回普通 URL 或应用态 URL |
 | detail_url          | string  | mcp_server 网关站点详情地址                                    |
+| install | object | 当前 MCP Server 的安装信息 |
+| install.headers | object | 安装所需的附加请求头，不含凭证，单租户模式下为 `{}` |
+| install.prompt | string | 根据协议和认证方式生成的英文安装指引 |
 | updated_by          | string  | 更新人                                                    |
 | created_by          | string  | 创建人                                                    |
 | application_url     | string  | 应用态 URL                                                |

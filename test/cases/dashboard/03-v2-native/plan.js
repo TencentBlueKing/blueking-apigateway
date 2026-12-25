@@ -645,6 +645,7 @@ function userMcpDetail(short, isPublic) {
     query: { keyword: server(v, 'mcp', short).name, is_public: isPublic }, caller: 'user',
   }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
     v.userMcpId = data.results[0].id;
+    v.userMcpInstall = data.results[0].install;
   });
   get('/open/user/mcp-servers/{mcp_server_id}/', 'Retrieve user-visible MCP ' + short, v => ({
     path: { mcp_server_id: v.userMcpId }, caller: 'user',

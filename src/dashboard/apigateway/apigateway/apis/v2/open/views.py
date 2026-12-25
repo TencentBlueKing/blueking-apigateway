@@ -113,6 +113,7 @@ from .serializers import (
     ParseDatetimeStrToTimestampOutputSLZ,
     UserMCPServerListInputSLZ,
     UserMCPServerListOutputSLZ,
+    UserMCPServerRetrieveOutputSLZ,
 )
 
 if TYPE_CHECKING:
@@ -773,6 +774,7 @@ class UserMCPServerListApi(generics.ListAPIView):
             page,
             many=True,
             context={
+                "tenant_id": tenant_id,
                 "gateways": gateways,
                 "stages": stages,
                 "least_privileges": least_privileges,
@@ -1068,7 +1070,8 @@ class MCPServerRetrieveApi(generics.RetrieveAPIView):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        context = MCPServerHandler.build_retrieve_context(instance, check_public=True)
+        context = MCPServerHandler.build_retrieve_context(instance, check_public=True, include_guideline=False)
+        context["tenant_id"] = get_request_tenant_id(request)
         serializer = self.get_serializer(instance, context=context)
         return OKJsonResponse(data=serializer.data)
 
@@ -1077,13 +1080,13 @@ class MCPServerRetrieveApi(generics.RetrieveAPIView):
     name="get",
     decorator=extend_schema(
         description="获取用户可见的 MCP Server 详情",
-        responses={status.HTTP_200_OK: MCPServerRetrieveOutputSLZ()},
+        responses={status.HTTP_200_OK: UserMCPServerRetrieveOutputSLZ()},
         tags=["OpenAPI.V2.Open"],
     ),
 )
 class UserMCPServerRetrieveApi(generics.RetrieveAPIView):
     permission_classes = [OpenAPIV2Permission]
-    serializer_class = MCPServerRetrieveOutputSLZ
+    serializer_class = UserMCPServerRetrieveOutputSLZ
     lookup_url_kwarg = "mcp_server_id"
 
     def get_queryset(self):
@@ -1101,6 +1104,7 @@ class UserMCPServerRetrieveApi(generics.RetrieveAPIView):
             check_public=True,
             username=request.user.username,
         )
+        context["tenant_id"] = get_request_tenant_id(request)
 
         serializer = self.get_serializer(instance, context=context)
         return OKJsonResponse(data=serializer.data)

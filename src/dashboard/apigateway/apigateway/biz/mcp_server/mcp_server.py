@@ -69,7 +69,7 @@ from apigateway.common.exceptions import RequestValidationError
 from apigateway.components import bkaidev
 from apigateway.core.constants import GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ResourceVersion, Stage
-from apigateway.service.mcp import build_mcp_server_application_url, build_mcp_server_url
+from apigateway.service.mcp import build_mcp_server_application_url, build_mcp_server_detail_url, build_mcp_server_url
 from apigateway.service.resource import get_resource_id_to_labels_by_label_ids
 from apigateway.service.resource_version import (
     get_resource_id_to_schema_by_resource_version,
@@ -629,12 +629,18 @@ class MCPServerHandler:
             raise error_codes.NOT_FOUND.format(_("当前 MCPServer 未公开，无法访问。"))
 
     @staticmethod
-    def build_install(instance: MCPServer, mcp_url: str, detail_url: str, *, tenant_id: str | None) -> Dict[str, Any]:
-        """为公开列表生成安装指引，仅透传当前请求的租户头。"""
+    def build_install(instance: MCPServer, mcp_url: str, *, tenant_id: str | None) -> Dict[str, Any]:
+        """为列表和详情生成安装指引，仅透传当前请求的租户头。"""
         headers = {}
         if tenant_id:
             headers = {"X-Bk-Tenant-Id": tenant_id, "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
 
+        # 非公开服务无法通过 MCP 市场访问，管理员需前往网关管理页。
+        detail_url = (
+            build_mcp_server_detail_url(instance.id)
+            if instance.is_public
+            else f"{settings.DASHBOARD_FE_URL}/{instance.gateway_id}/mcp/detail/{instance.id}"
+        )
         personal = instance.oauth2_personal_client_enabled
         prompt = render_to_string(
             "mcp_server/install_prompt.md",
@@ -890,6 +896,7 @@ class MCPServerHandler:
         check_public: bool = False,
         username: Optional[str] = None,
         user_tenant_id: str = "",
+        include_guideline: bool = True,
     ) -> Dict[str, Any]:
         """校验 MCPServer 状态并构建 retrieve 所需的上下文数据
 
@@ -900,6 +907,7 @@ class MCPServerHandler:
             check_public: 是否检查公开性（open/marketplace 接口需要，inner 接口不需要）
             username: 当前用户名，用于公开性检查
             user_tenant_id: 用户租户 ID，用于 guideline 渲染
+            include_guideline: 是否生成使用指南
 
         Returns:
             序列化所需的 context 字典
@@ -907,12 +915,10 @@ class MCPServerHandler:
         MCPServerHandler.validate_access(instance, check_public=check_public, username=username)
 
         least_privileges = MCPServerHandler.get_least_privileges_by_server([instance])
-        least_privilege = least_privileges.get(instance.id, "")
-
-        guideline = MCPServerHandler.build_guideline(
-            instance, user_tenant_id=user_tenant_id, least_privilege=least_privilege
-        )
-        instance.guideline = guideline
+        if include_guideline:
+            instance.guideline = MCPServerHandler.build_guideline(
+                instance, user_tenant_id=user_tenant_id, least_privilege=least_privileges.get(instance.id, "")
+            )
 
         tool_resources, labels = MCPServerHandler.get_tools_resources_and_labels(
             gateway_id=instance.gateway.id,

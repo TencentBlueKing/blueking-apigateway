@@ -155,4 +155,19 @@ def test_mcp_server_discovery_auth_contracts(registered_resource_paths):
             "resourcePermissionRequired": requires_permission,
         }
 
-    assert paths[app_path]["get"]["responses"] == paths[user_path]["get"]["responses"]
+
+def test_mcp_server_install_contracts(registered_resource_paths):
+    def fields(path):
+        response = registered_resource_paths[path]["get"]["responses"]["200"]
+        return response["content"]["application/json"]["schema"]["properties"]["data"]["properties"]
+
+    public_detail = fields("/api/v2/open/mcp-servers/{mcp_server_id}/")
+    user_detail = fields("/api/v2/open/user/mcp-servers/{mcp_server_id}/")
+    assert "guideline" not in public_detail
+    assert user_detail["guideline"]["type"] == "string"
+    assert {key: value for key, value in user_detail.items() if key != "guideline"} == public_detail
+
+    install = public_detail["install"]
+    assert set(install["properties"]) == {"headers", "prompt"}
+    for path in ["/api/v2/open/mcp-servers/", "/api/v2/open/user/mcp-servers/"]:
+        assert fields(path)["results"]["items"]["properties"]["install"] == install

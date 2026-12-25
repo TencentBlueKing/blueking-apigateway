@@ -1040,12 +1040,12 @@ class TestMCPServerListApiOAuth2:
         assert mcp_data["detail_url"] in mcp_data["install"]["prompt"]
         assert "tools/list" not in mcp_data["install"]["prompt"]
 
-    def test_install_headers_use_request_tenant(self, request_view, fake_gateway, settings):
+    def test_install_matches_across_list_and_retrieve(self, request_view, fake_gateway, settings, mocker):
         settings.ENABLE_MULTI_TENANT_MODE = True
         fake_gateway.tenant_mode = TenantModeEnum.GLOBAL.value
         fake_gateway.save(update_fields=["tenant_mode"])
         stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
-        G(
+        server = G(
             MCPServer,
             gateway=fake_gateway,
             stage=stage,
@@ -1053,16 +1053,29 @@ class TestMCPServerListApiOAuth2:
             is_public=True,
             oauth2_personal_client_enabled=True,
         )
-
-        resp = request_view(
-            method="GET",
-            view_name="openapi.v2.open.mcp_server.list",
-            app=mock.MagicMock(app_code="test"),
-            HTTP_X_BK_TENANT_ID="tenant-a",
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels", return_value=([], {})
         )
 
-        assert resp.status_code == 200
-        install = resp.json()["data"]["results"][0]["install"]
+        installs = []
+        for prefix in ["openapi.v2.open", "openapi.v2.open.user"]:
+            for action in ["list", "retrieve"]:
+                resp = request_view(
+                    method="GET",
+                    view_name=f"{prefix}.mcp_server.{action}",
+                    path_params={"mcp_server_id": server.id} if action == "retrieve" else {},
+                    app=mock.MagicMock(app_code="test"),
+                    HTTP_X_BK_TENANT_ID="tenant-a",
+                )
+                assert resp.status_code == 200
+                data = resp.json()["data"]
+                item = data["results"][0] if action == "list" else data
+                assert item["id"] == server.id
+                assert item["url"] in item["install"]["prompt"]
+                installs.append(item["install"])
+
+        install = installs[0]
+        assert all(result == install for result in installs)
         assert install["headers"] == {"X-Bk-Tenant-Id": "tenant-a", "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
         assert "X-Bk-Tenant-Id in install.headers matches the target tenant" in install["prompt"]
 
@@ -1191,7 +1204,8 @@ class TestMCPServerRetrieveApi:
         assert result["data"]["name"] == "test-mcp-server"
         assert result["data"]["title"] == "Test MCP Server"
         assert result["data"]["is_public"] is True
-        assert "guideline" in result["data"]
+        assert ("guideline" in result["data"]) is bool(username)
+        assert result["data"]["install"]["headers"] == {}
         assert "tools" in result["data"]
         assert "maintainers" in result["data"]
         assert "oauth2_public_client_enabled" in result["data"]
@@ -1430,6 +1444,8 @@ class TestMCPServerRetrieveApi:
         result = resp.json()
         assert result["data"]["id"] == mcp_server.id
         assert result["data"]["is_public"] is False
+        assert result["data"]["guideline"]
+        assert f"/{fake_gateway.id}/mcp/detail/{mcp_server.id}" in result["data"]["install"]["prompt"]
 
     def test_retrieve_private_mcp_server_by_non_maintainer(self, request_view, fake_gateway, mocker):
         """测试非维护者无法获取私有的 MCPServer 详情"""
@@ -2365,7 +2381,7 @@ class TestMCPServerListApiKeyword:
         result = resp.json()
         assert result["data"]["count"] == 1
         item = result["data"]["results"][0]
-        assert set(item) == set(open_serializers.MCPServerBaseOutputSLZ().fields) | {"install"}
+        assert set(item) == set(open_serializers.MCPServerListOutputSLZ().fields)
         assert item["install"]["headers"] == {}
         prompt = item["install"]["prompt"]
         assert item["url"] in prompt
