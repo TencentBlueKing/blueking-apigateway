@@ -16,7 +16,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, TypedDict, cast
 
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema_serializer
@@ -116,7 +116,7 @@ class GatewayListOutputSLZ(serializers.Serializer):
     def get_maintainers(self, obj):
         return self.context["gateway_administrators_map"].get(obj.id, [])
 
-    def get_doc_maintainers(self, obj):
+    def get_doc_maintainers(self, obj) -> dict:
         return build_gateway_doc_maintainers(obj, self.get_maintainers(obj))
 
     def get_kind(self, obj):
@@ -655,11 +655,9 @@ class GatewayResourceDetailOutputSLZ(serializers.Serializer):
         help_text="资源类型",
     )
     description = SerializerTranslatedField(
-        default_field="description_i18n",
-        translated_fields={"en": "description_en"},
-        read_only=True,
-        help_text="资源描述",
+        translated_fields={"en": "description_en"}, read_only=True, help_text="当前语言的资源描述"
     )
+    description_en = serializers.CharField(read_only=True, default="", help_text="资源描述（英文）")
     method = serializers.CharField(read_only=True, help_text="请求方法")
     path = serializers.CharField(read_only=True, help_text="资源路径")
     match_subpath = serializers.BooleanField(read_only=True, help_text="是否匹配子路径")
@@ -675,6 +673,11 @@ class GatewayResourceDetailOutputSLZ(serializers.Serializer):
 
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.GatewayResourceDetailOutputSLZ"
+
+
+class MCPServerToolLabel(TypedDict):
+    id: int
+    name: str
 
 
 class MCPServerToolOutputSLZ(serializers.Serializer):
@@ -697,7 +700,7 @@ class MCPServerToolOutputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.v2.open.serializers.MCPServerToolOutputSLZ"
 
-    def get_labels(self, obj):
+    def get_labels(self, obj) -> list[MCPServerToolLabel]:
         return self.context["labels"].get(obj.id, [])
 
     def get_tool_name(self, obj) -> str:
@@ -738,7 +741,7 @@ class MCPServerRetrieveOutputSLZ(serializers.Serializer):
     title = serializers.SerializerMethodField(help_text="MCPServer 中文名/显示名称")
     description = serializers.CharField(read_only=True, help_text="MCPServer 描述")
     is_public = serializers.BooleanField(read_only=True, help_text="MCPServer 是否公开")
-    labels = serializers.SerializerMethodField(help_text="MCPServer 标签")
+    labels = serializers.ListField(child=serializers.CharField(), read_only=True, help_text="MCPServer 标签")
     categories = serializers.SerializerMethodField(help_text="MCPServer 分类列表")
     status = serializers.ChoiceField(
         read_only=True, help_text="MCPServer 状态", choices=MCPServerStatusEnum.get_choices()
@@ -769,9 +772,6 @@ class MCPServerRetrieveOutputSLZ(serializers.Serializer):
 
     def get_title(self, obj) -> str:
         return obj.title if obj.title else obj.name
-
-    def get_labels(self, obj) -> list:
-        return self.context.get("labels", [])
 
     def get_categories(self, obj) -> list:
         return self.context.get("categories", [])

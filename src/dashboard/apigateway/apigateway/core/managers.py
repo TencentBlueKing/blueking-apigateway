@@ -370,6 +370,7 @@ class ReleasedResourceManager(models.Manager):
         resource_auth_config = json.loads(resource["contexts"]["resource_auth"]["config"])
         return {
             "id": resource["id"],
+            "kind": resource.get("kind") or ResourceKindEnum.STANDARD.value,
             "name": resource["name"],
             "description": resource.get("description") or "",
             "description_en": resource.get("description_en", ""),

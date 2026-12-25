@@ -22,9 +22,10 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "Compatible echo schema and description": ({ marker }, assert, data, v) => {
+    "Compatible echo schema and description": ({ marker, language }, assert, data, v) => {
       assert(data.schema).to.eql(v.schema);
-      assert(data.description).to.equal('echo ' + marker);
+      assert(data.description).to.equal((language === 'en' ? 'echo English ' : 'echo ') + marker);
+      assert(data.description_en).to.equal('echo English ' + marker);
     },
     "Published resource documentation matches imported content": ({ g }, assert, data, v) => assert(data.doc.content).to.include('Bruno documentation ' + g(v, 'docs')),
   });

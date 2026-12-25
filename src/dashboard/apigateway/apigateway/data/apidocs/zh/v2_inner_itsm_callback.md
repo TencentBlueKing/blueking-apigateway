@@ -7,17 +7,22 @@ ITSM 单据结束后会向回调地址发送 POST 请求，网关据此处理权
 注意：
 - 该接口为应用态接口，需经过网关应用认证（`X-Bkapi-Authorization`）
 - 回调 token 仅支持请求体字段 `callback_token`
-- `callback_token` 缺失时请求会被拒绝
-- 多租户模式下，必须携带请求头 `X-Bk-Tenant-Id`
-- 回调来源应用需在白名单配置 `BK_ITSM4_CALLBACK_ALLOWED_APP_CODES` 中（默认跟随 `BK_ITSM4_CALLBACK_APP_CODE`：非多租户环境 `bk-itsm4`，多租户环境 `cw_aitsm`）
+- `callback_token` 缺失、为空或与申请记录不匹配时，请求会被拒绝
+- 回调来源应用需在白名单配置 `BK_ITSM4_CALLBACK_ALLOWED_APP_CODES` 中。白名单默认使用 `BK_ITSM4_CALLBACK_APP_CODE`，其默认值在 TE 版为 `bk-itsm4`，其他版本为 `cw_aitsm`。
 
 ### 输入参数
+
+#### 请求头
+
+| 参数名称 | 参数类型 | 必选 | 描述 |
+| --- | --- | --- | --- |
+| X-Bk-Tenant-Id | string | 否 | 租户 ID，多租户模式下也可省略 |
 
 #### 请求参数
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
 | -------- | -------- | ---- | ---- |
-| callback_token | string | 是 | 回调校验 token |
+| callback_token | string | 是 | 非空的回调校验 token |
 | ticket | object | 是 | 工单详情 |
 
 #### ticket
@@ -52,6 +57,8 @@ ITSM 单据结束后会向回调地址发送 POST 请求，网关据此处理权
 ```
 
 ### 响应示例
+
+成功时返回 HTTP 200，响应体直接包含 `result` 和 `message`。
 
 ```json
 {

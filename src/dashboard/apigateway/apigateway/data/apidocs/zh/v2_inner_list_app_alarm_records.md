@@ -8,7 +8,7 @@
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
 |---|---|---|---|
-| app_code | string | 是 | 应用编码，必须与当前请求应用一致 |
+| app_code | string | 是 | 要查询的目标应用编码，可与调用方应用不同 |
 
 #### 请求参数
 
@@ -62,9 +62,9 @@
 | status | string | 告警状态 |
 | status_display | string | 告警状态描述 |
 | created_time | string | 告警创建时间 |
-| gateway_name | string | 网关名称 |
-| stage | string | 环境名称 |
-| resource_id | int | 资源 ID |
-| resource_name | string | 资源名称 |
-| request_id | string | 请求 ID，可用于工具箱联动排查 |
-| message | string | 告警消息 |
+| gateway_name | string/null | 网关名称 |
+| stage | string/null | 环境名称 |
+| resource_id | int/null | 资源 ID |
+| resource_name | string/null | 资源名称 |
+| request_id | string/null | 请求 ID，可用于工具箱联动排查 |
+| message | string/null | 告警消息 |

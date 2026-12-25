@@ -37,7 +37,9 @@
         "match_subpath": false,
         "enable_websocket": false,
         "is_public": true,
-        "allow_apply_permission": true,
+        "is_deprecated": false,
+        "deprecated_note": "",
+        "has_openapi_schema": true,
         "schema": {
             "parameters": [
                 {
@@ -74,12 +76,16 @@
         "doc": {
             "type": "markdown",
             "content": "# 获取用户信息\n\n这个接口用于获取指定用户的详细信息...",
-            "updated_time": "2025-01-10T15:30:00Z"
+            "updated_time": "2025-01-10T15:30:00Z",
+            "is_deprecated": false,
+            "deprecated_note": ""
         },
         "auth_config": {
             "user_verified_required": true,
             "app_verified_required": true,
-            "resource_perm_required": true
+            "resource_perm_required": true,
+            "oauth2_public_client_enabled": false,
+            "oauth2_personal_client_enabled": false
         }
     }
 }
@@ -98,13 +104,16 @@
 | id                     | int     | 资源 ID                     |
 | name                   | string  | 资源名称                      |
 | kind                   | string  | 资源类型：`standard` 或 `ai`     |
-| description            | string  | 资源描述（中文）                  |
-| description_en         | string  | 资源描述（英文）                  |
+| description            | string  | 资源描述，英文请求优先使用英文描述，未设置时返回中文描述                  |
+| description_en         | string  | 资源描述（英文），未设置时为空字符串 |
 | method                 | string  | 请求方法（GET、POST 等）          |
 | path                   | string  | 资源路径                      |
 | match_subpath          | boolean | 是否匹配子路径                   |
 | enable_websocket       | boolean | 是否启用 WebSocket            |
 | is_public              | boolean | 是否公开                      |
+| is_deprecated          | boolean | 是否弃用                      |
+| deprecated_note        | string  | 弃用说明                      |
+| has_openapi_schema     | boolean | 是否已声明请求参数，包括声明无请求参数 |
 | schema                 | object  | OpenAPI Schema 定义，详见下面说明  |
 | doc                    | object  | 资源文档信息，详见 doc 说明（可能为 null） |
 | auth_config            | object  | 认证配置，详见 auth_config 说明   |
@@ -132,8 +141,10 @@ OpenAPI 3.0 格式的 Schema 定义，包含以下常见字段：
 | type         | string | 文档类型（通常为 markdown）         |
 | content      | string | 文档内容（Markdown 格式）          |
 | updated_time | string | 文档更新时间（ISO 8601 格式）        |
+| is_deprecated | boolean | 是否弃用 |
+| deprecated_note | string | 弃用说明 |
 
-**注意：** 如果资源没有文档，此字段为 `null`
+无法生成文档时，`doc` 为 `null`。
 
 #### auth_config
 
@@ -142,6 +153,8 @@ OpenAPI 3.0 格式的 Schema 定义，包含以下常见字段：
 | user_verified_required   | boolean | 是否需要用户认证; True: 那么调用接口需要提供用户身份bk_ticket; 认证请求头：X-Bkapi-Authorization: {"bk_ticket": "x"}                                             |
 | app_verified_required    | boolean | 是否需要应用认证; True: 那么调用接口需要提供应用身份：bk_app_code+bk_app_secret; 认证请求头: . X-Bkapi-Authorization: {"bk_app_code": "x", "bk_app_secret": "y"} |
 | resource_perm_required   | boolean | 是否需要资源权限; True: 则需要申请该资源权限才可以调用                                                                                                      |
+| oauth2_public_client_enabled | boolean | 是否开启 OAuth2 公开客户端模式 |
+| oauth2_personal_client_enabled | boolean | 是否开启 OAuth2 个人客户端模式 |
 
 ### 错误说明
 

@@ -133,6 +133,28 @@ def test_registered_v2_list_responses_use_standard_pagination_contract(registere
     assert query_parameter_names == {"limit", "offset"}
 
 
+def test_v2_permission_application_requires_public_resource_and_permission_check(registered_resource_paths):
+    for path, methods in registered_resource_paths.items():
+        if not path.startswith("/api/v2/"):
+            continue
+        for operation in methods.values():
+            resource = operation["x-bk-apigateway-resource"]
+            if not resource["isPublic"] or not resource["authConfig"]["resourcePermissionRequired"]:
+                assert resource["allowApplyPermission"] is False, operation["operationId"]
+
+
+def test_sync_mcp_server_contract(document, registered_resource_paths):
+    path = "/api/v2/sync/gateways/{gateway_name}/stages/{stage_name}/mcp-servers/"
+    request = registered_resource_paths[path]["post"]["requestBody"]["content"]["application/json"]["schema"]
+    server = request["properties"]["mcp_servers"]["items"]
+    assert "status" in server["required"]
+    assert server["properties"]["raw_response_enabled"]["default"] is False
+    assert response_data(document, path, "post")["type"] == "array"
+    registered = response_data({"paths": registered_resource_paths}, path, "post")
+    assert registered["type"] == "array"
+    assert set(registered["items"]["properties"]["action"]["enum"]) == {"created", "updated", "pending"}
+
+
 def test_mcp_server_retrieve_auth_contracts(registered_resource_paths):
     paths = registered_resource_paths
     app_path = "/api/v2/open/mcp-servers/{mcp_server_id}/"
@@ -153,3 +175,80 @@ def test_mcp_server_retrieve_auth_contracts(registered_resource_paths):
         }
 
     assert paths[app_path]["get"]["responses"] == paths[user_path]["get"]["responses"]
+    data = response_data({"paths": paths}, app_path)["properties"]
+    assert data["labels"]["items"]["type"] == "string"
+    tool_labels = data["tools"]["items"]["properties"]["labels"]
+    assert tool_labels["items"]["type"] == "object"
+    assert set(tool_labels["items"]["properties"]) == {"id", "name"}
+
+
+def test_registered_inner_permission_application_responses(registered_resource_paths):
+    paths = registered_resource_paths
+    gateway = paths["/api/v2/inner/gateways/{gateway_name}/permissions/app-permissions/apply/"]["post"]
+    assert set(gateway["responses"]) == {"201"}
+    schema = gateway["responses"]["201"]["content"]["application/json"]["schema"]
+    data = schema["properties"]["data"]
+    assert data["type"] == "object"
+    assert set(data["properties"]) == {"record_id", "itsm_ticket_id", "itsm_ticket_url", "approval_url"}
+
+    mcp = paths["/api/v2/inner/mcp-server/permissions/apply/"]["post"]
+    assert set(mcp["responses"]) == {"200"}
+    schema = mcp["responses"]["200"]["content"]["application/json"]["schema"]
+    data = schema["properties"]["data"]
+    assert data["type"] == "array"
+    assert set(data["items"]["properties"]) == {
+        "record_id",
+        "bk_app_code",
+        "mcp_server_id",
+        "itsm_ticket_id",
+        "approval_url",
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "ids"),
+    [
+        ("/api/v2/inner/gateways/permissions/renew/", "resource_ids"),
+        ("/api/v2/inner/esb/systems/permissions/renew/", "component_ids"),
+    ],
+)
+def test_registered_inner_permission_renewal_contract(registered_resource_paths, path, ids):
+    operation = registered_resource_paths[path]["post"]
+    assert set(operation["responses"]) == {"204"}
+    assert "content" not in operation["responses"]["204"]
+    schema = operation["requestBody"]["content"]["application/json"]["schema"]
+    assert set(schema["required"]) == {"target_app_code", ids}
+    assert set(schema["properties"]) == {"target_app_code", ids, "expire_days"}
+    assert schema["properties"][ids]["minItems"] == 1
+    assert schema["properties"][ids]["maxItems"] == 100
+    assert schema["properties"]["expire_days"]["default"] == 180
+
+
+@pytest.mark.parametrize("endpoint", ["alarm-records", "request-logs"])
+def test_registered_inner_monitor_response(registered_resource_paths, endpoint):
+    operation = registered_resource_paths[f"/api/v2/inner/apps/{{app_code}}/monitor/{endpoint}/"]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert set(schema["properties"]) == {"data"}
+    page = schema["properties"]["data"]["properties"]
+    assert set(page) == {"count", "results"}
+    assert page["results"]["type"] == "array"
+    if endpoint == "request-logs":
+        summary = page["results"]["items"]["properties"]["llm_summary"]
+        assert summary["type"] == "object"
+        assert summary["nullable"] is True
+
+
+def test_itsm_callback_contract_matches_registered_resource(document, registered_resource_paths):
+    path = "/api/v2/inner/itsm/callback/"
+    for operation in (document["paths"][path]["post"], registered_resource_paths[path]["post"]):
+        request = operation["requestBody"]["content"]["application/json"]["schema"]
+        assert set(resolve(document, request)["required"]) == {"callback_token", "ticket"}
+        response = operation["responses"]["200"]["content"]["application/json"]["schema"]
+        assert set(resolve(document, response)["properties"]) == {"result", "message"}
+
+
+def test_registered_sync_permission_query(registered_resource_paths):
+    operation = registered_resource_paths["/api/v2/sync/gateways/{gateway_name}/permissions/"]["get"]
+    query = {param["name"]: param for param in operation["parameters"] if param["in"] == "query"}
+    assert query["grant_dimension"]["required"] is True
+    assert {"limit", "offset"} <= query.keys()

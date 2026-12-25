@@ -2435,11 +2435,23 @@ paths:
                           description: 网关管理员
                           example: ["admin"]
                         doc_maintainers:
-                          type: array
-                          items:
-                            type: string
-                          description: 文档管理员
-                          example: ["admin"]
+                          type: object
+                          description: 网关文档维护人员
+                          properties:
+                            type:
+                              type: string
+                              enum: [user, service_account]
+                            contacts:
+                              type: array
+                              items:
+                                type: string
+                            service_account:
+                              type: object
+                              properties:
+                                name:
+                                  type: string
+                                link:
+                                  type: string
               example:
                 data:
                   - id: 1
@@ -2447,7 +2459,10 @@ paths:
                     kind: normal
                     description: 蓝鲸 API 网关
                     maintainers: ["admin"]
-                    doc_maintainers: ["admin"]
+                    doc_maintainers:
+                      type: user
+                      contacts: ["admin"]
+                      service_account: {name: "", link: ""}
       x-bk-apigateway-resource:
         isPublic: true
         allowApplyPermission: false
@@ -2747,7 +2762,7 @@ paths:
       tags:
         - v2_open
       responses:
-        default:
+        '200':
           description: 资源详情
           content:
             application/json:
@@ -2770,10 +2785,10 @@ paths:
                         description: 资源类型，standard：普通 API，ai：模型代理 API
                       description:
                         type: string
-                        description: 资源描述（中文）
+                        description: 资源描述，英文请求优先使用英文描述，未设置时返回中文描述
                       description_en:
                         type: string
-                        description: 资源描述（英文）
+                        description: 资源描述（英文），未设置时为空字符串
                       method:
                         type: string
                         description: 请求方法（GET、POST 等）
@@ -2789,6 +2804,12 @@ paths:
                       is_public:
                         type: boolean
                         description: 是否公开
+                      is_deprecated:
+                        type: boolean
+                        description: 是否弃用
+                      deprecated_note:
+                        type: string
+                        description: 弃用说明
                       schema:
                         type: object
                         description: OpenAPI Schema 定义
@@ -2797,6 +2818,7 @@ paths:
                         description: 是否已声明请求参数，包括声明无请求参数（指定环境已发布版本）
                       doc:
                         type: object
+                        nullable: true
                         properties:
                           type:
                             type: string
@@ -2807,6 +2829,12 @@ paths:
                           updated_time:
                             type: string
                             description: 文档更新时间（ISO 8601 格式）
+                          is_deprecated:
+                            type: boolean
+                            description: 是否弃用
+                          deprecated_note:
+                            type: string
+                            description: 弃用说明
                       auth_config:
                         type: object
                         description: 资源认证相关信息
@@ -2820,6 +2848,12 @@ paths:
                           resource_perm_required:
                             type: boolean
                             description: '是否需要资源权限; True: 则需要申请该资源权限才可以调用'
+                          oauth2_public_client_enabled:
+                            type: boolean
+                            description: 是否开启 OAuth2 公开客户端模式
+                          oauth2_personal_client_enabled:
+                            type: boolean
+                            description: 是否开启 OAuth2 个人客户端模式
       parameters:
         - in: path
           name: gateway_name
@@ -2990,6 +3024,15 @@ paths:
                         type: string
                         enum: [standard, ai]
                         description: 资源类型，standard：普通 API，ai：模型代理 API
+                      method:
+                        type: string
+                        description: 资源请求方法
+                      path:
+                        type: string
+                        description: 资源路径
+                      schema:
+                        type: object
+                        description: 资源的 OpenAPI Schema 定义
       x-bk-apigateway-resource:
         isPublic: true
         allowApplyPermission: true
@@ -3051,7 +3094,7 @@ paths:
                         example: "-----BEGIN PUBLIC KEY-----\nMIIBIjAN..."
       x-bk-apigateway-resource:
         isPublic: false
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3110,7 +3153,7 @@ paths:
                         example: "-----BEGIN PUBLIC KEY-----\nMIIBIjAN..."
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3205,7 +3248,7 @@ paths:
                   record_id: 12345
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3733,7 +3776,7 @@ paths:
                                 description: 分类显示名称
       x-bk-apigateway-resource:
         isPublic: false
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3784,6 +3827,7 @@ paths:
                         description: MCPServer 中文名/显示名称
                       description:
                         type: string
+                        nullable: true
                         description: MCPServer 描述
                       is_public:
                         type: boolean
@@ -3866,7 +3910,12 @@ paths:
                             labels:
                               type: array
                               items:
-                                type: string
+                                type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                  name:
+                                    type: string
                               description: 资源标签列表
                       prompts:
                         type: array
@@ -4602,6 +4651,7 @@ paths:
                         description: MCPServer 中文名/显示名称
                       description:
                         type: string
+                        nullable: true
                         description: MCPServer 描述
                       is_public:
                         type: boolean
@@ -4684,7 +4734,12 @@ paths:
                             labels:
                               type: array
                               items:
-                                type: string
+                                type: object
+                                properties:
+                                  id:
+                                    type: integer
+                                  name:
+                                    type: string
                               description: 资源标签列表
                       prompts:
                         type: array
@@ -5078,7 +5133,8 @@ paths:
       tags:
         - v2_open
       responses:
-        default:
+        '200':
+          description: 成功返回 Unix 时间戳
           content:
             application/json:
               schema:
@@ -5088,26 +5144,29 @@ paths:
                     type: object
                     properties:
                       timestamp:
-                        type: number
-                        description: e.g. 1767665249
-          description: ''
+                        type: integer
+                        description: Unix 时间戳，单位为秒
+                        example: 1767585600
+        '400':
+          description: 缺少时间字符串或时间格式不匹配
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
               required:
-              - datetime
+                - datetime
               properties:
                 datetime:
                   type: string
-                  description: '2026-01-05 12:00:00'
+                  minLength: 1
+                  description: 按服务端本地时区解析的时间字符串
+                  example: '2026-01-05 12:00:00'
                 datetime_format:
                   type: string
                   default: '%Y-%m-%d %H:%M:%S'
-                  description: python's datetime format
-        required: false
-        description: ''
+                  description: Python strptime 时间格式
       x-bk-apigateway-resource:
         isPublic: true
         allowApplyPermission: false
@@ -5203,6 +5262,12 @@ paths:
       description: ITSM 工单审批结果回调
       tags:
         - v2_inner
+      parameters:
+        - name: X-Bk-Tenant-Id
+          in: header
+          schema:
+            type: string
+          description: 租户 ID，多租户模式下也可省略
       requestBody:
         required: true
         content:
@@ -5210,14 +5275,39 @@ paths:
             schema:
               type: object
               required:
+                - callback_token
                 - ticket
               properties:
                 callback_token:
                   type: string
+                  minLength: 1
                   description: 回调 token
                 ticket:
                   type: object
                   description: 工单详情
+                  required: [id, approve_result, form_data]
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      description: ITSM 工单 ID
+                    approve_result:
+                      type: boolean
+                      description: 审批是否通过
+                    form_data:
+                      type: object
+                      required: [apply_record_id, grant_dimension]
+                      properties:
+                        apply_record_id:
+                          description: 权限申请记录 ID，也可传数字字符串
+                          oneOf:
+                            - type: integer
+                            - type: string
+                              pattern: '^[0-9]+$'
+                        grant_dimension:
+                          type: string
+                          enum: [gateway, resource, mcp_server]
+                          description: 授权维度
       responses:
         '200':
           description: 成功处理回调
@@ -5225,18 +5315,14 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [result, message]
                 properties:
-                  code:
-                    type: integer
-                    example: 0
                   result:
                     type: boolean
                     example: true
                   message:
                     type: string
-                    example: ""
-                  data:
-                    type: object
+                    example: success
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -5330,7 +5416,7 @@ paths:
           required: true
           schema:
             type: string
-          description: 应用编码，必须与当前请求应用一致
+          description: 要查询的目标应用编码，可与调用方应用不同
           example: bk-apigateway
         - name: status
           in: query
@@ -5354,7 +5440,7 @@ paths:
           required: false
           schema:
             type: string
-          description: 资源名称（精确匹配）
+          description: 资源名称（精确匹配），传此参数时必须同时传 gateway_name
         - name: time_start
           in: query
           required: true
@@ -5389,15 +5475,6 @@ paths:
               schema:
                 type: object
                 properties:
-                  code:
-                    type: integer
-                    example: 0
-                  result:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: OK
                   data:
                     type: object
                     properties:
@@ -5426,9 +5503,11 @@ paths:
                               example: "2026-07-02 10:00:00 +0800"
                             gateway_name:
                               type: string
+                              nullable: true
                               example: bk-example
                             stage:
                               type: string
+                              nullable: true
                               example: prod
                             resource_id:
                               type: integer
@@ -5436,12 +5515,15 @@ paths:
                               example: 12
                             resource_name:
                               type: string
+                              nullable: true
                               example: list_users
                             request_id:
                               type: string
+                              nullable: true
                               example: f1a0f0f4aef149d88b36e5
                             message:
                               type: string
+                              nullable: true
                               example: ...
       x-bk-apigateway-resource:
         isPublic: false
@@ -5472,7 +5554,7 @@ paths:
           required: true
           schema:
             type: string
-          description: 应用编码，必须与当前请求应用一致
+          description: 要查询的目标应用编码，可与调用方应用不同
           example: bk-apigateway
         - name: gateway_name
           in: query
@@ -5497,6 +5579,8 @@ paths:
           required: false
           schema:
             type: integer
+            minimum: 100
+            maximum: 599
           description: 响应状态码
         - name: time_start
           in: query
@@ -5515,6 +5599,7 @@ paths:
           required: false
           schema:
             type: integer
+            minimum: 0
             default: 0
           description: 偏移量
         - name: limit
@@ -5523,6 +5608,7 @@ paths:
           schema:
             type: integer
             default: 10
+            minimum: 1
             maximum: 100
           description: 限制条数，最大 100
       responses:
@@ -5533,15 +5619,6 @@ paths:
               schema:
                 type: object
                 properties:
-                  code:
-                    type: integer
-                    example: 0
-                  result:
-                    type: boolean
-                    example: true
-                  message:
-                    type: string
-                    example: OK
                   data:
                     type: object
                     properties:
@@ -5555,15 +5632,19 @@ paths:
                           properties:
                             request_id:
                               type: string
+                              nullable: true
                               example: f1a0f0f4aef149d88b36e5
                             timestamp:
                               type: integer
+                              nullable: true
                               example: 1751366500
                             gateway_name:
                               type: string
+                              nullable: true
                               example: bk-user-api
                             stage:
                               type: string
+                              nullable: true
                               example: prod
                             resource_id:
                               type: integer
@@ -5571,30 +5652,44 @@ paths:
                               example: 12
                             resource_name:
                               type: string
+                              nullable: true
                               example: list_users
                             method:
                               type: string
+                              nullable: true
                               example: GET
                             http_host:
                               type: string
+                              nullable: true
                               example: bk-user-api.example.com
                             http_path:
                               type: string
+                              nullable: true
                               example: /prod/users
                             status:
                               type: integer
+                              nullable: true
                               example: 200
                             request_duration:
                               type: integer
+                              nullable: true
                               example: 32
+                            llm_summary:
+                              type: object
+                              nullable: true
+                              additionalProperties: true
+                              description: LLM 调用摘要，非模型代理请求返回 null
                             code_name:
                               type: string
+                              nullable: true
                               example: ""
                             error:
                               type: string
+                              nullable: true
                               example: ""
                             response_desc:
                               type: string
+                              nullable: true
                               example: OK
       x-bk-apigateway-resource:
         isPublic: false
@@ -5772,7 +5867,7 @@ paths:
                 backends:
                   type: array
                   minItems: 1
-                  description: 普通后端服务配置；AI 网关可与 ai_backends 同时配置
+                  description: 普通网关必填。AI 网关创建环境时，backends 和 ai_backends 至少提供一项
                   items:
                     type: object
                     required:
@@ -5792,14 +5887,78 @@ paths:
                         properties:
                           timeout:
                             type: integer
+                            minimum: 1
                             description: 超时时间（单位：秒）
                             example: 60
                           loadbalance:
                             type: string
+                            enum: [roundrobin, weighted-roundrobin, chash, ewma, least_conn]
                             description: 负载均衡类型
                             example: roundrobin
+                          hash_on:
+                            type: string
+                            enum: [vars, header, cookie, vars_combinations]
+                            description: chash 必填，指定哈希值来源
+                          key:
+                            type: string
+                            description: chash 必填。hash_on 为 vars_combinations 时，须以 $ 开头
+                          checks:
+                            type: object
+                            nullable: true
+                            description: 健康检查配置，启用时必须配置主动检查
+                            required: [active]
+                            properties:
+                              active:
+                                type: object
+                                description: 主动检查
+                                properties:
+                                  type:
+                                    type: string
+                                    enum: [http, https, tcp]
+                                    default: http
+                                  timeout:
+                                    type: integer
+                                    nullable: true
+                                    minimum: 1
+                                  concurrency:
+                                    type: integer
+                                    nullable: true
+                                    minimum: 1
+                                    maximum: 100
+                                  http_path:
+                                    type: string
+                                    nullable: true
+                                  https_verify_certificate:
+                                    type: boolean
+                                    nullable: true
+                                  healthy:
+                                    type: object
+                                    nullable: true
+                                    description: 健康判定，支持 interval、successes 和 http_statuses
+                                  unhealthy:
+                                    type: object
+                                    nullable: true
+                                    description: 异常判定，支持 interval、http_failures、tcp_failures、timeouts 和 http_statuses
+                              passive:
+                                type: object
+                                nullable: true
+                                description: 被动检查
+                                properties:
+                                  type:
+                                    type: string
+                                    enum: [http, https, tcp]
+                                    default: http
+                                  healthy:
+                                    type: object
+                                    nullable: true
+                                    description: 健康判定，支持 successes 和 http_statuses
+                                  unhealthy:
+                                    type: object
+                                    nullable: true
+                                    description: 异常判定，支持 http_failures、tcp_failures、timeouts 和 http_statuses
                           hosts:
                             type: array
+                            minItems: 1
                             items:
                               type: object
                               required:
@@ -5810,7 +5969,8 @@ paths:
                                   description: 以 http:// 或 https:// 开头的合法域名、service 地址或 ip:port
                                 weight:
                                   type: integer
-                                  description: 权重
+                                  minimum: 1
+                                  description: roundrobin 统一按 100 处理，其他负载均衡类型请显式传入权重
                 ai_backends:
                   type: array
                   minItems: 1
@@ -5995,13 +6155,16 @@ paths:
                       - name
                       - description
                       - resource_names
+                      - status
                     properties:
                       name:
                         type: string
+                        maxLength: 64
                         description: MCP Server 名字
                         example: mcp1
                       title:
                         type: string
+                        maxLength: 128
                         description: MCP Server 中文名/显示名称
                         example: 服务1
                       description:
@@ -6016,6 +6179,8 @@ paths:
                         example: ["tag1", "tag2"]
                       resource_names:
                         type: array
+                        minItems: 1
+                        uniqueItems: true
                         items:
                           type: string
                         description: MCP Server 关联的 resource 列表
@@ -6032,10 +6197,13 @@ paths:
                         example: true
                       status:
                         type: integer
-                        description: 状态：1：启用，0：关闭(默认关闭)
+                        enum: [0, 1]
+                        description: 1 表示启用，0 表示停用
                         example: 1
                       protocol_type:
                         type: string
+                        enum: [sse, streamable_http]
+                        default: sse
                         description: MCP 协议类型：sse（默认）、streamable_http
                         example: sse
                       target_app_codes:
@@ -6052,15 +6220,19 @@ paths:
                         type: boolean
                         description: 是否开启 OAuth2 个人客户端模式，开启后将会对 bk_app_code=personal 的应用进行授权，默认不开启
                         example: false
+                      raw_response_enabled:
+                        type: boolean
+                        default: false
+                        description: 开启后直接返回原始 API 响应，不额外添加 request_id 等信息
                       category_names:
                         type: array
                         items:
                           type: string
                         description: 'MCP Server 分类名称列表，不传则不更新分类；仅支持已启用的分类。Official、Featured 仅官方网关可设置，非官方网关传入会被忽略。当前支持的分类：Uncategorized（未分类）、Official（官方资源）、Featured（精选推荐）、Monitoring（监控告警）、ConfigManagement（配置管理）、DevOps（持续交付）、Emergency（故障管理）、Database（数据服务）、Automation（运维自动化）、Observability（可观测性）、Security（安全合规）、ResourceOptimize（资源优化）、ChaosEngineering（混沌工程）、Network（网络管理）'
-                        example: ["Official", "tools"]
+                        example: ["DevOps"]
       responses:
         '200':
-          description: 成功同步 MCP Servers
+          description: 已处理同步请求。环境发布中时，等待发布成功后再同步
           content:
             application/json:
               schema:
@@ -6073,7 +6245,7 @@ paths:
                       properties:
                         id:
                           type: integer
-                          description: MCP Server ID
+                          description: MCP Server ID，等待同步时为 0
                           example: 1
                         name:
                           type: string
@@ -6081,10 +6253,11 @@ paths:
                           example: gateway-stage-server1
                         action:
                           type: string
-                          description: 操作类型
+                          description: created 为已创建，updated 为已更新，pending 为等待同步
                           enum:
                             - created
                             - updated
+                            - pending
                           example: created
       x-bk-apigateway-resource:
         isPublic: true
@@ -6140,8 +6313,14 @@ paths:
                   example: Example Gateway
                 description:
                   type: string
+                  maxLength: 512
                   description: 网关描述
                   example: just for test
+                description_en:
+                  type: string
+                  maxLength: 512
+                  nullable: true
+                  description: 网关英文描述
                 maintainers:
                   type: array
                   items:
@@ -6150,12 +6329,42 @@ paths:
                   example: ["admin"]
                 is_public:
                   type: boolean
-                  description: 网关是否公开，默认公开
+                  default: false
+                  description: 网关是否公开。新建或更新时省略均设为不公开
                   example: true
+                status:
+                  type: integer
+                  enum: [0, 1]
+                  default: 1
+                  description: 创建时的网关状态，1 为启用，0 为停用。更新时忽略
+                data_planes:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 32
+                  description: 新建网关绑定的数据面名称列表，省略或传空列表时按部署配置选择
+                api_type:
+                  type: integer
+                  enum: [1, 10]
+                  description: 兼容字段，1 为官方，10 为普通。优先使用 is_official
                 is_official:
                   type: boolean
-                  description: true 为官方网关，false 为普通网关；新建时默认 false，更新时不传则保留原值
+                  description: 是否为官方网关。与 api_type 均省略时，新建默认为 false，更新时保留原值
                   example: false
+                user_config:
+                  type: object
+                  description: 默认用户认证配置
+                  properties:
+                    from_bk_token:
+                      type: boolean
+                      description: 是否使用 bk_token 认证
+                    from_username:
+                      type: boolean
+                      description: 是否使用用户名认证
+                allow_delete_sensitive_params:
+                  type: boolean
+                  default: true
+                  description: 转发到后端时是否删除请求中的敏感参数
                 kind:
                   type: string
                   enum:
@@ -6420,17 +6629,21 @@ paths:
               properties:
                 resource_version:
                   type: string
+                  maxLength: 128
                   description: 资源版本的版本号
                   example: "1.0.1"
                 languages:
                   type: array
                   items:
                     type: string
-                  description: 需要生成SDK的语言列表，可选值：python
+                    enum: [python, golang, java]
+                  default: [python]
+                  description: 需要生成 SDK 的语言列表
                   example: ["python"]
                 version:
                   type: string
-                  description: SDK 版本号，未设置时，将使用资源版本的版本号
+                  maxLength: 128
+                  description: SDK 版本号，须符合 SemVer 规范。省略或传空字符串时使用资源版本号
                   example: "1.0.1"
             example:
               resource_version: "1.0.1"
@@ -6500,6 +6713,7 @@ paths:
           example: bk_apigateway
         - name: grant_dimension
           in: query
+          required: true
           schema:
             type: string
             enum:
@@ -6507,6 +6721,18 @@ paths:
               - resource
           description: 授权维度，gateway 为网关，resource 为资源
           example: gateway
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+          description: 每页返回的最大记录数
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+          description: 跳过的记录数
       responses:
         '200':
           description: 成功返回权限列表
@@ -6593,7 +6819,8 @@ paths:
               properties:
                 target_app_code:
                   type: string
-                  description: 待授权应用的 bk_app_code
+                  maxLength: 32
+                  description: 待授权应用的 bk_app_code，不支持内置应用 public 和 personal
                   example: bk-sops
                 expire_days:
                   type: integer
@@ -6601,16 +6828,17 @@ paths:
                   example: 360
                 grant_dimension:
                   type: string
-                  description: 授权维度。gateway - 按网关授权（包含所有资源）；resource - 按资源授权
+                  description: gateway 按网关授权，resource 按资源授权。兼容旧值 api，等同于 gateway
                   enum:
                     - gateway
                     - resource
+                    - api
                   example: gateway
                 resource_names:
                   type: array
                   items:
                     type: string
-                  description: 资源名称列表，grant_dimension 为 resource 时必填
+                  description: 按资源授权时仅授权匹配的资源。省略、传空列表或全部未匹配时不授予权限，仍返回 201
                   example: ["get_user", "create_user"]
             examples:
               gateway_grant:
@@ -6628,11 +6856,18 @@ paths:
                   resource_names: ["get_user", "create_user"]
       responses:
         '201':
-          description: 成功授权
+          description: 已处理授权请求，响应不包含实际授权数量
           content:
             application/json:
               schema:
                 type: object
+                properties:
+                  data:
+                    nullable: true
+                    type: object
+                    description: 固定为 null
+              example:
+                data: null
       x-bk-apigateway-resource:
         isPublic: true
         allowApplyPermission: false
@@ -6764,15 +6999,13 @@ paths:
               properties:
                 version:
                   type: string
-                  description: 版本号，须符合 Semver 规范
+                  description: 请提供符合 SemVer 规范的版本号。当前接口未校验 SemVer 格式
                   example: "1.0.0"
                 comment:
                   type: string
-                  description: 版本说明
-                  example: 这是一个什么样的新版本
+                  description: 兼容字段，当前接口忽略该值，不保存版本说明
             example:
               version: "1.0.0"
-              comment: 这是一个什么样的新版本
       responses:
         '200':
           description: 成功创建资源版本
@@ -7025,16 +7258,19 @@ paths:
               properties:
                 version:
                   type: string
-                  description: 待发布版本的版本号
+                  maxLength: 64
+                  description: 待发布的资源版本号，须符合 SemVer 规范
                   example: "1.0.0"
                 stage_names:
                   type: array
                   items:
                     type: string
-                  description: 待发布环境列表
+                    maxLength: 64
+                  description: 待发布环境名称列表。省略或传空数组时发布到该网关的所有环境
                   example: ["prod", "test", "dev"]
                 comment:
                   type: string
+                  maxLength: 512
                   description: 发布日志
                   example: 发布
             example:
@@ -7838,18 +8074,17 @@ paths:
               type: object
               required:
                 - target_app_code
-                - expire_days
                 - grant_dimension
               properties:
                 target_app_code:
                   type: string
-                  description: 申请权限的应用，应与当前请求的应用一致
+                  description: 申请权限的目标应用编码
                   example: bk-001
                 resource_ids:
                   type: array
                   items:
                     type: integer
-                  description: 资源ID列表
+                  description: 资源 ID 列表，grant_dimension 为 resource 时必填且不能为空
                   example: []
                 reason:
                   type: string
@@ -7857,21 +8092,24 @@ paths:
                   example: ""
                 expire_days:
                   type: integer
-                  description: 过期时间，0：永久，180：6个月，360：12个月
+                  enum: [0, 180, 360]
+                  default: 180
+                  description: 权限有效期（天），0 表示永久
                   example: 180
                 grant_dimension:
                   type: string
+                  enum: [api, resource]
                   description: 授权维度，api：按网关，resource：按资源
                   example: api
             example:
-              target_app_code: ""
+              target_app_code: test-app
               resource_ids: []
               reason: ""
               expire_days: 180
               grant_dimension: api
       responses:
-        '200':
-          description: 成功返回申请记录ID
+        '201':
+          description: 成功创建权限申请记录
           content:
             application/json:
               schema:
@@ -7880,6 +8118,12 @@ paths:
                   data:
                     type: object
                     properties:
+                      itsm_ticket_id:
+                        type: string
+                        description: 关联的 ITSM 工单 ID，未关联时为空字符串
+                      itsm_ticket_url:
+                        type: string
+                        description: ITSM 工单地址，未关联工单或未配置地址模板时为空字符串
                       approval_url:
                         type: string
                         description: 权限审批 URL，优先返回 ITSM 工单地址，否则返回网关权限审批页
@@ -7910,12 +8154,38 @@ paths:
       description: 权限续期
       tags:
       - v2_inner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - target_app_code
+                - resource_ids
+              properties:
+                target_app_code:
+                  type: string
+                  description: 需要续期的目标应用编码
+                resource_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    type: integer
+                  description: 资源 ID 列表
+                expire_days:
+                  type: integer
+                  enum: [0, 180, 360]
+                  default: 180
+                  description: 权限有效期（天），0 表示永久
+            example:
+              target_app_code: test-app
+              resource_ids: [1, 2]
+              expire_days: 180
       responses:
-        default:
-          description: ''
-          content:
-            application/json:
-              schema: {}
+        '204':
+          description: 续期成功，无响应体
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -7945,13 +8215,15 @@ paths:
           required: true
           schema:
             type: string
-          description: 申请权限的应用，应与当前请求的应用一致
+            pattern: '^[a-z][a-z0-9_-]{0,31}$'
+          description: 待查询权限的目标应用编码
           example: bk-001
         - name: expire_days_range
           in: query
           schema:
             type: integer
-          description: 过期时间范围
+            minimum: 0
+          description: 兼容参数，仅校验取值，不按过期时间筛选
           example: 30
       responses:
         '200':
@@ -7985,6 +8257,7 @@ paths:
                           example: 蓝鲸 API 网关
                         gateway_id:
                           type: integer
+                          nullable: true
                           description: 网关ID
                           example: 4
                         description:
@@ -7992,11 +8265,12 @@ paths:
                           description: 资源描述
                         description_en:
                           type: string
+                          nullable: true
                           description: 资源英文描述
                         expires_in:
                           type: integer
                           nullable: true
-                          description: 有效期
+                          description: 剩余有效秒数，永久有效或无需权限时为 null
                         permission_level:
                           type: string
                           description: 权限级别
@@ -8448,41 +8722,30 @@ paths:
               type: object
               required:
                 - target_app_code
-                - expire_days
+                - component_ids
               properties:
                 target_app_code:
                   type: string
-                  description: 申请权限的应用，应与当前请求的应用一致
-                  example: bk-001
+                  description: 需要续期的目标应用编码
                 component_ids:
                   type: array
+                  minItems: 1
+                  maxItems: 100
                   items:
                     type: integer
-                  description: 组件ID列表
-                  example: []
+                  description: 组件 ID 列表
                 expire_days:
                   type: integer
-                  description: 过期时间，0：永久，180：6个月，360：12个月
-                  example: 180
-                reason:
-                  type: string
-                  description: 申请原因
-                  example: ""
+                  enum: [0, 180, 360]
+                  default: 180
+                  description: 权限有效期（天），0 表示永久
             example:
-              target_app_code: "string"
+              target_app_code: test-app
+              component_ids: [1, 2]
               expire_days: 180
-              component_ids: []
-              reason: ""
       responses:
-        '200':
-          description: 成功续期
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  data:
-                    type: object
+        '204':
+          description: 续期成功，无响应体
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
@@ -8776,12 +9039,13 @@ paths:
               properties:
                 target_app_code:
                   type: string
-                  description: 申请权限的应用，应与当前请求的应用一致
+                  description: 申请权限的目标应用编码
                   example: test
                 mcp_server_ids:
                   type: array
                   items:
                     type: integer
+                  minItems: 1
                   maxItems: 50
                   description: mcp_server ID 列表，最多 50 个
                   example: [1, 2]
@@ -8807,7 +9071,25 @@ paths:
                 type: object
                 properties:
                   data:
-                    type: object
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        record_id:
+                          type: integer
+                          description: 申请记录 ID
+                        bk_app_code:
+                          type: string
+                          description: 申请权限的目标应用编码
+                        mcp_server_id:
+                          type: integer
+                          description: MCP Server ID
+                        itsm_ticket_id:
+                          type: string
+                          description: 关联的 ITSM 工单 ID，未关联时为空字符串
+                        approval_url:
+                          type: string
+                          description: 权限审批 URL，优先返回 ITSM 工单地址，否则返回 MCP Server 权限审批页
       x-bk-apigateway-resource:
         isPublic: false
         allowApplyPermission: false
