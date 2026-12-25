@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django_dynamic_fixture import G
 
 import apigateway.apis.v2.open.serializers as open_serializers
@@ -33,6 +35,7 @@ from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.apps.mcp_server.constants import (
     UNCATEGORIZED_MCP_CATEGORY_NAME,
     MCPServerAppPermissionApplyStatusEnum,
+    MCPServerLeastPrivilegeEnum,
     MCPServerProtocolTypeEnum,
     MCPServerStatusEnum,
 )
@@ -41,6 +44,7 @@ from apigateway.apps.permission.models import AppGatewayPermission, AppResourceP
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.released_resource import ReleasedResourceData
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
 from apigateway.tests.utils.testing import get_response_json
@@ -915,6 +919,49 @@ class TestMCPServerListApiOAuth2:
         assert mcp_data is not None
         assert mcp_data["oauth2_public_client_enabled"] is False
         assert mcp_data["oauth2_personal_client_enabled"] is False
+        assert mcp_data["detail_url"] in mcp_data["install"]["prompt"]
+        assert "tools/list" not in mcp_data["install"]["prompt"]
+
+    def test_install_matches_across_list_and_retrieve(self, request_view, fake_gateway, settings, mocker):
+        settings.ENABLE_MULTI_TENANT_MODE = True
+        fake_gateway.tenant_mode = TenantModeEnum.GLOBAL.value
+        fake_gateway.save(update_fields=["tenant_mode"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        server = G(
+            MCPServer,
+            gateway=fake_gateway,
+            stage=stage,
+            status=MCPServerStatusEnum.ACTIVE.value,
+            is_public=True,
+            oauth2_personal_client_enabled=True,
+        )
+        mocker.patch(
+            "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels", return_value=([], {})
+        )
+
+        installs = []
+        for prefix in ["openapi.v2.open", "openapi.v2.open.user"]:
+            for action in ["list", "retrieve"]:
+                resp = request_view(
+                    method="GET",
+                    view_name=f"{prefix}.mcp_server.{action}",
+                    path_params={"mcp_server_id": server.id} if action == "retrieve" else {},
+                    app=mock.MagicMock(app_code="test"),
+                    HTTP_X_BK_TENANT_ID="tenant-a",
+                )
+                assert resp.status_code == 200
+                data = resp.json()["data"]
+                item = data["results"][0] if action == "list" else data
+                assert item["id"] == server.id
+                if action == "list":
+                    assert item["gateway"]["display_name"] == fake_gateway.name
+                assert item["url"] in item["install"]["prompt"]
+                installs.append(item["install"])
+
+        install = installs[0]
+        assert all(result == install for result in installs)
+        assert install["headers"] == {"X-Bk-Tenant-Id": "tenant-a", "X-Bkapi-Allowed-Headers": "X-Bk-Tenant-Id"}
+        assert "X-Bk-Tenant-Id in install.headers matches the target tenant" in install["prompt"]
 
 
 class TestOAuthProtectedResourceApi:
@@ -1041,7 +1088,8 @@ class TestMCPServerRetrieveApi:
         assert result["data"]["name"] == "test-mcp-server"
         assert result["data"]["title"] == "Test MCP Server"
         assert result["data"]["is_public"] is True
-        assert "guideline" in result["data"]
+        assert ("guideline" in result["data"]) is bool(username)
+        assert result["data"]["install"]["headers"] == {}
         assert "tools" in result["data"]
         assert "maintainers" in result["data"]
         assert "oauth2_public_client_enabled" in result["data"]
@@ -1280,6 +1328,8 @@ class TestMCPServerRetrieveApi:
         result = resp.json()
         assert result["data"]["id"] == mcp_server.id
         assert result["data"]["is_public"] is False
+        assert result["data"]["guideline"]
+        assert f"/{fake_gateway.id}/mcp/detail/{mcp_server.id}" in result["data"]["install"]["prompt"]
 
     def test_retrieve_private_mcp_server_by_non_maintainer(self, request_view, fake_gateway, mocker):
         """测试非维护者无法获取私有的 MCPServer 详情"""
@@ -1954,6 +2004,66 @@ class TestGatewayResourceListApiFields:
 
 
 class TestMCPServerListApiCategory:
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_filter_by_official_status(self, request_view, fake_gateway, view_name):
+        fake_gateway.is_official = True
+        fake_gateway.save(update_fields=["is_official"])
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        official, _ = MCPServerCategory.objects.update_or_create(name="Official", defaults={"is_active": True})
+        regular = G(MCPServerCategory, name="test-tools", is_active=True)
+
+        def create_server(name, *categories):
+            server = G(
+                MCPServer,
+                gateway=fake_gateway,
+                stage=stage,
+                status=MCPServerStatusEnum.ACTIVE.value,
+                is_public=True,
+                name=name,
+            )
+            server.categories.set(categories)
+
+        create_server("job-official", official, regular)
+        create_server("job-community", regular)
+        create_server("job-uncategorized")
+        create_server("other-official", official)
+
+        def list_servers(**params):
+            resp = request_view(
+                method="GET",
+                view_name=view_name,
+                app=mock.MagicMock(app_code="test"),
+                data={"keyword": "job", **params},
+            )
+            assert resp.status_code == 200
+            data = resp.json()["data"]
+            assert all(item["gateway"]["is_official"] for item in data["results"])
+            return data["count"], {item["name"]: item["is_official"] for item in data["results"]}
+
+        assert list_servers() == (3, {"job-official": True, "job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="") == list_servers()
+        assert list_servers(is_official="true") == (1, {"job-official": True})
+        assert list_servers(is_official="false") == (2, {"job-community": False, "job-uncategorized": False})
+        assert list_servers(is_official="false", limit=1)[0] == 2
+        if view_name == "openapi.v2.open.mcp_server.list":
+            assert list_servers(is_official="true", category=regular.name) == (1, {"job-official": True})
+            assert list_servers(is_official="false", category=official.name) == (0, {})
+
+        official.is_active = False
+        official.save(update_fields=["is_active"])
+        assert list_servers(is_official="true") == (0, {})
+        assert list_servers(is_official="false") == (
+            3,
+            {"job-official": False, "job-community": False, "job-uncategorized": False},
+        )
+
+    @pytest.mark.parametrize("view_name", ["openapi.v2.open.mcp_server.list", "openapi.v2.open.user.mcp_server.list"])
+    def test_invalid_official_filter(self, request_view, view_name):
+        resp = request_view(
+            method="GET", view_name=view_name, app=mock.MagicMock(app_code="test"), data={"is_official": "invalid"}
+        )
+        assert resp.status_code == 400
+
     def test_list_with_category_filter(self, request_view, fake_gateway):
         stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
         category = G(MCPServerCategory, name="ai-tools", display_name="AI 工具", is_active=True)
@@ -2027,6 +2137,235 @@ class TestMCPServerListApiCategory:
         names = [item["name"] for item in result["data"]["results"]]
         assert "mcp-without-category" in names
         assert "mcp-uncategorized-devops" not in names
+
+
+class TestMCPServerListApiKeyword:
+    def _create_server(self, gateway, stage, name, **kwargs):
+        fields = {
+            "title": "",
+            "description": "plain description",
+            "_labels": "",
+            "_resource_names": "plain_resource",
+            "status": MCPServerStatusEnum.ACTIVE.value,
+            "is_public": True,
+        }
+        fields.update(kwargs)
+        return G(MCPServer, gateway=gateway, stage=stage, name=name, **fields)
+
+    def _list_ids(self, request_view, data):
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data=data,
+        )
+        assert resp.status_code == 200
+        return [item["id"] for item in resp.json()["data"]["results"]]
+
+    @pytest.mark.parametrize(
+        "field, value",
+        [
+            ("name", "bk-PhoneCall-server"),
+            ("title", "PhoneCall 服务"),
+            ("description", "支持 PhoneCall 语音通知"),
+            ("_labels", "通知;PhoneCall"),
+            ("_resource_names", "send_voice@PhoneCall_tool"),
+            ("_resource_names", "phonecall_resource"),
+        ],
+    )
+    def test_keyword_matches_fields(self, request_view, fake_gateway, field, value):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        name = value if field == "name" else "matched-server"
+        fields = {} if field == "name" else {field: value}
+        matched = self._create_server(fake_gateway, stage, name, **fields)
+        self._create_server(fake_gateway, stage, "unmatched-server")
+
+        assert self._list_ids(request_view, {"keyword": "phonecall"}) == [matched.id]
+
+    def test_keyword_only_public_and_active(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        public_server = self._create_server(fake_gateway, stage, "phone-public")
+        self._create_server(fake_gateway, stage, "phone-private", is_public=False)
+        self._create_server(fake_gateway, stage, "phone-inactive", status=MCPServerStatusEnum.INACTIVE.value)
+
+        assert self._list_ids(request_view, {"keyword": "phone"}) == [public_server.id]
+
+    def test_keyword_ordered_by_updated_time(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        older = self._create_server(fake_gateway, stage, "older-phone-server")
+        newer = self._create_server(fake_gateway, stage, "newer-phone-server")
+        tz = ZoneInfo("Asia/Shanghai")
+        MCPServer.objects.filter(id=older.id).update(updated_time=datetime(2026, 1, 1, tzinfo=tz))
+        MCPServer.objects.filter(id=newer.id).update(updated_time=datetime(2026, 1, 2, tzinfo=tz))
+
+        assert self._list_ids(request_view, {"keyword": "phone"}) == [newer.id, older.id]
+
+    def test_keyword_with_category(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="Notice", display_name="通知", is_active=True)
+        in_category = self._create_server(fake_gateway, stage, "phone-in-category")
+        in_category.categories.add(category)
+        self._create_server(fake_gateway, stage, "phone-no-category")
+        self._create_server(fake_gateway, stage, "other-in-category").categories.add(category)
+
+        assert self._list_ids(request_view, {"keyword": "phone", "category": "Notice"}) == [in_category.id]
+
+    def test_search_output(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, name="prod", status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="JobPlatform", display_name="作业平台", is_active=True)
+        matched = self._create_server(
+            fake_gateway,
+            stage,
+            "job-server",
+            title="蓝鲸作业平台",
+            _labels="作业平台;脚本",
+            _resource_names="fast_execute_script@execute_script;get_job_instance_status",
+            protocol_type=MCPServerProtocolTypeEnum.STREAMABLE_HTTP.value,
+            oauth2_public_client_enabled=True,
+            oauth2_personal_client_enabled=False,
+        )
+        matched.categories.add(category)
+        self._create_server(fake_gateway, stage, "other-server")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "EXECUTE_SCRIPT"},
+        )
+
+        assert resp.status_code == 200
+        result = resp.json()
+        assert result["data"]["count"] == 1
+        item = result["data"]["results"][0]
+        assert set(item) == set(open_serializers.MCPServerListOutputSLZ().fields)
+        assert item["install"]["headers"] == {}
+        prompt = item["install"]["prompt"]
+        assert item["url"] in prompt
+        assert "Streamable HTTP" in prompt
+        assert "OAuth2" in prompt
+        assert "Bearer" not in prompt
+        assert "install.headers" not in prompt
+        assert item["id"] == matched.id
+        assert item["title"] == "蓝鲸作业平台"
+        assert item["categories"] == [{"name": "JobPlatform", "display_name": "作业平台"}]
+        assert item["labels"] == ["作业平台", "脚本"]
+        assert item["resource_names"] == ["fast_execute_script", "get_job_instance_status"]
+        assert item["tool_names"] == ["execute_script", "get_job_instance_status"]
+        assert item["tools_count"] == 2
+        assert item["protocol_type"] == MCPServerProtocolTypeEnum.STREAMABLE_HTTP.value
+        assert item["oauth2_public_client_enabled"] is True
+        assert item["oauth2_personal_client_enabled"] is False
+        assert item["url"].endswith("/api/v2/mcp-servers/job-server/mcp/")
+        assert item["gateway"]["name"] == fake_gateway.name
+        assert item["stage"]["name"] == "prod"
+
+    def test_search_paginated(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        self._create_server(fake_gateway, stage, "phone-a")
+        self._create_server(fake_gateway, stage, "phone-b")
+        self._create_server(fake_gateway, stage, "phone-private", is_public=False)
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "phone", "limit": 1, "offset": 0},
+        )
+
+        assert resp.status_code == 200
+        result = resp.json()
+        assert result["data"]["count"] == 2
+        assert len(result["data"]["results"]) == 1
+
+    @pytest.mark.parametrize("data", [{}, {"keyword": ""}])
+    def test_empty_keyword_returns_all(self, request_view, fake_gateway, data):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        self._create_server(fake_gateway, stage, "phone-server")
+        self._create_server(fake_gateway, stage, "job-server")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data=data,
+        )
+
+        assert resp.status_code == 200
+        assert resp.json()["data"]["count"] == 2
+
+    def test_url_uses_least_privileges(self, mocker, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        application_server = self._create_server(
+            fake_gateway, stage, "application-server", protocol_type=MCPServerProtocolTypeEnum.SSE.value
+        )
+        user_server = self._create_server(
+            fake_gateway, stage, "user-server", protocol_type=MCPServerProtocolTypeEnum.SSE.value
+        )
+        mocker.patch.object(
+            open_views.MCPServerHandler,
+            "get_least_privileges_by_server",
+            return_value={
+                application_server.id: MCPServerLeastPrivilegeEnum.APPLICATION.value,
+                user_server.id: MCPServerLeastPrivilegeEnum.APPLICATION_AND_USER.value,
+            },
+        )
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+        )
+
+        assert resp.status_code == 200
+        urls = {item["id"]: item["url"] for item in resp.json()["data"]["results"]}
+        assert urls[application_server.id].endswith("/application/sse/")
+        assert "/application/" not in urls[user_server.id]
+
+    def test_search_filter_by_tenant(self, mocker, request_view, fake_gateway):
+        fake_gateway.tenant_mode = "global"
+        fake_gateway.save(update_fields=["tenant_mode"])
+        other_gateway = G(Gateway, status=GatewayStatusEnum.ACTIVE.value, tenant_mode="single", tenant_id="other")
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        other_stage = G(Stage, gateway=other_gateway, status=StageStatusEnum.ACTIVE.value)
+        visible = self._create_server(fake_gateway, stage, "phone-global")
+        self._create_server(other_gateway, other_stage, "phone-other-tenant")
+        mocker.patch("apigateway.apis.v2.open.views.get_request_tenant_id", return_value="default")
+
+        resp = request_view(
+            method="GET",
+            view_name="openapi.v2.open.mcp_server.list",
+            app=mock.MagicMock(app_code="test"),
+            data={"keyword": "phone"},
+        )
+
+        assert resp.status_code == 200
+        assert [item["id"] for item in resp.json()["data"]["results"]] == [visible.id]
+
+    def test_search_query_count_is_constant(self, request_view, fake_gateway):
+        stage = G(Stage, gateway=fake_gateway, status=StageStatusEnum.ACTIVE.value)
+        category = G(MCPServerCategory, name="Notice", display_name="通知", is_active=True)
+
+        def search_query_count() -> int:
+            with CaptureQueriesContext(connection) as ctx:
+                resp = request_view(
+                    method="GET",
+                    view_name="openapi.v2.open.mcp_server.list",
+                    app=mock.MagicMock(app_code="test"),
+                    data={"keyword": "server"},
+                )
+            assert resp.status_code == 200
+            return len(ctx.captured_queries)
+
+        self._create_server(fake_gateway, stage, "server-0").categories.add(category)
+        single_count = search_query_count()
+
+        other_gateway = G(Gateway, status=GatewayStatusEnum.ACTIVE.value)
+        other_stage = G(Stage, gateway=other_gateway, status=StageStatusEnum.ACTIVE.value)
+        for i in range(1, 4):
+            self._create_server(other_gateway, other_stage, f"server-{i}").categories.add(category)
+
+        assert search_query_count() == single_count
 
 
 class TestMCPServerBatchQueryApi:

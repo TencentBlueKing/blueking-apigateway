@@ -102,6 +102,7 @@ from .serializers import (
     ParseDatetimeStrToTimestampOutputSLZ,
     UserMCPServerListInputSLZ,
     UserMCPServerListOutputSLZ,
+    UserMCPServerRetrieveOutputSLZ,
 )
 
 # 注意：请使用 OpenAPIV2Permission / OpenAPIV2GatewayNamePermission, 有特殊情况请在类注释中说明
@@ -402,7 +403,7 @@ class GatewayAppPermissionListApi(generics.ListAPIView):
 @method_decorator(
     name="get",
     decorator=extend_schema(
-        description="获取公开的 MCPServer 列表",
+        description="搜索公开的 MCP Server 并获取安装指引",
         parameters=[MCPServerListInputSLZ],
         responses={status.HTTP_200_OK: MCPServerListOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Open"],
@@ -416,21 +417,32 @@ class MCPServerListApi(generics.ListAPIView):
         slz.is_valid(raise_exception=True)
 
         queryset = MCPServerHandler.build_list_queryset(
-            keyword=slz.validated_data.get("keyword"),
             category=slz.validated_data.get("category"),
             is_public=True,
             order_by="-updated_time",
         )
+        queryset = MCPServerHandler.with_official_status(queryset, slz.validated_data.get("is_official"))
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
 
+        keyword = slz.validated_data.get("keyword")
+        if keyword:
+            queryset = queryset.filter(
+                Q(name__icontains=keyword)
+                | Q(title__icontains=keyword)
+                | Q(description__icontains=keyword)
+                | Q(_labels__icontains=keyword)
+                | Q(_resource_names__icontains=keyword)
+            )
+
         page = self.paginate_queryset(queryset)
-        context = MCPServerHandler.build_list_context(page)
+        context = MCPServerHandler.build_list_context(page, include_least_privileges=True)
 
         # Add categories map
         context["categories"] = MCPServerHandler.build_categories_map([mcp_server.id for mcp_server in page])
 
+        context["tenant_id"] = tenant_id
         output_slz = MCPServerListOutputSLZ(page, many=True, context=context)
         return self.get_paginated_response(output_slz.data)
 
@@ -666,6 +678,7 @@ class UserMCPServerListApi(generics.ListAPIView):
             gateway__status=GatewayStatusEnum.ACTIVE.value,
             stage__status=StageStatusEnum.ACTIVE.value,
         )
+        queryset = MCPServerHandler.with_official_status(queryset, slz.validated_data.get("is_official"))
         tenant_id = get_request_tenant_id(request)
         if tenant_id:
             queryset = gateway_mcp_server_filter_by_user_tenant_id(queryset, tenant_id)
@@ -736,6 +749,7 @@ class UserMCPServerListApi(generics.ListAPIView):
             page,
             many=True,
             context={
+                "tenant_id": tenant_id,
                 "gateways": gateways,
                 "stages": stages,
                 "least_privileges": least_privileges,
@@ -1014,7 +1028,8 @@ class MCPServerRetrieveApi(generics.RetrieveAPIView):
 
     def retrieve(self, request, *args, **kwargs):
         instance = self.get_object()
-        context = MCPServerHandler.build_retrieve_context(instance, check_public=True)
+        context = MCPServerHandler.build_retrieve_context(instance, check_public=True, include_guideline=False)
+        context["tenant_id"] = get_request_tenant_id(request)
         serializer = self.get_serializer(instance, context=context)
         return OKJsonResponse(data=serializer.data)
 
@@ -1023,13 +1038,13 @@ class MCPServerRetrieveApi(generics.RetrieveAPIView):
     name="get",
     decorator=extend_schema(
         description="获取用户可见的 MCP Server 详情",
-        responses={status.HTTP_200_OK: MCPServerRetrieveOutputSLZ()},
+        responses={status.HTTP_200_OK: UserMCPServerRetrieveOutputSLZ()},
         tags=["OpenAPI.V2.Open"],
     ),
 )
 class UserMCPServerRetrieveApi(generics.RetrieveAPIView):
     permission_classes = [OpenAPIV2Permission]
-    serializer_class = MCPServerRetrieveOutputSLZ
+    serializer_class = UserMCPServerRetrieveOutputSLZ
     lookup_url_kwarg = "mcp_server_id"
 
     def get_queryset(self):
@@ -1047,6 +1062,7 @@ class UserMCPServerRetrieveApi(generics.RetrieveAPIView):
             check_public=True,
             username=request.user.username,
         )
+        context["tenant_id"] = get_request_tenant_id(request)
 
         serializer = self.get_serializer(instance, context=context)
         return OKJsonResponse(data=serializer.data)

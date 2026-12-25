@@ -1533,6 +1533,43 @@ class TestMCPServerHandler:
             f"http://example.com/bk-apigateway/prod/api/v2/mcp-servers/test-mcp/{suffix}"
         )
 
+    # ========== build_install 测试 ==========
+
+    @pytest.mark.parametrize(("public", "personal"), [(True, True), (True, False), (False, True), (False, False)])
+    @pytest.mark.parametrize(("protocol", "transport"), [("sse", "SSE"), ("streamable_http", "Streamable HTTP")])
+    def test_build_install(self, public, personal, protocol, transport):
+        server = MCPServer(
+            name="test-server",
+            id=123,
+            is_public=True,
+            title="untrusted title",
+            description="untrusted description",
+            protocol_type=protocol,
+            oauth2_public_client_enabled=public,
+            oauth2_personal_client_enabled=personal,
+        )
+        url = "https://example.com/test-server/"
+
+        install = MCPServerHandler.build_install(server, url, tenant_id=None)
+
+        assert install["headers"] == {}
+        prompt = install["prompt"]
+        assert "untrusted" not in prompt
+        assert ("OAuth2" in prompt) is public
+        assert ("Authorization: Bearer <personal_token>" in prompt) is personal
+        assert ("personal-token.md" in prompt) is personal
+        if public and personal:
+            assert prompt.index("OAuth2") < prompt.index("Bearer")
+        if public or personal:
+            assert server.name in prompt
+            assert url in prompt
+            assert transport in prompt
+            assert "tools/list" in prompt
+        else:
+            assert "/mcp-market-details/123/" in prompt
+            assert "manual" in prompt
+            assert url not in prompt
+
     # ========== build_guideline 测试 ==========
 
     def test_build_guideline(self, fake_gateway, fake_stage, mocker):

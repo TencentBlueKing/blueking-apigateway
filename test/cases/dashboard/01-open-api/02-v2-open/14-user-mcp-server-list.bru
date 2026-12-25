@@ -27,3 +27,13 @@ script:post-response {
   }
   bru.setVar('user_mcp_server_id', results[0].id);
 }
+
+tests {
+  test("User-visible MCP servers include installation instructions", function () {
+    for (const row of res.getBody().data.results) {
+      expect(row.is_official).to.be.a('boolean');
+      expect(row.install.headers).to.be.an('object');
+      expect(row.install.prompt).to.be.a('string').and.not.empty;
+    }
+  });
+}

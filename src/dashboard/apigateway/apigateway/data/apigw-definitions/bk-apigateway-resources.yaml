@@ -3322,7 +3322,7 @@ paths:
   /api/v2/open/mcp-servers/:
     get:
       operationId: v2_open_list_mcp_server
-      description: 获取公开的 mcp_server 列表
+      description: 搜索公开的 MCP Server 并获取安装指引
       tags:
         - v2_open
       parameters:
@@ -3330,14 +3330,20 @@ paths:
           in: query
           schema:
             type: string
-          description: 筛选条件，支持模糊匹配 MCPServer 名称或描述
-          example: test
+          description: 搜索关键字，不区分大小写，模糊匹配 MCP Server 名称、标题、描述、标签或工具名；为空时返回全部公开 MCP Server
+          example: bk-job
         - name: category
           in: query
           schema:
             type: string
           description: 分类名称，精确过滤 MCPServer 所属分类
-          example: official
+          example: Official
+        - name: is_official
+          in: query
+          schema:
+            type: boolean
+          description: 是否为蓝鲸官方 MCP Server，true 仅返回官方，false 仅返回非官方，不传或传空则不限制
+          example: true
         - name: limit
           in: query
           schema:
@@ -3392,6 +3398,25 @@ paths:
                               type: boolean
                               description: mcp_server 是否公开
                               example: true
+                            is_official:
+                              type: boolean
+                              description: MCP Server 是否关联已启用的 Official 分类
+                              example: true
+                            labels:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 标签
+                            resource_names:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 工具对应的网关资源名称列表
+                            tool_names:
+                              type: array
+                              items:
+                                type: string
+                              description: mcp_server 工具名称列表，与 resource_names 一一对应
                             status:
                               type: integer
                               description: mcp_server 状态（0：已停用，1：启用中）
@@ -3400,18 +3425,49 @@ paths:
                               type: string
                               description: MCP 协议类型（sse：SSE 协议，streamable_http：Streamable HTTP 协议）
                               example: sse
+                            oauth2_public_client_enabled:
+                              type: boolean
+                              description: 是否开启 OAuth2 公开客户端模式；开启后客户端通过 OAuth2 授权即可使用，无需配置 X-Bkapi-Authorization
+                            oauth2_personal_client_enabled:
+                              type: boolean
+                              description: 是否开启 OAuth2 个人客户端模式；开启后可使用个人令牌（Authorization Bearer）调用
+                            categories:
+                              type: array
+                              description: mcp_server 分类列表
+                              items:
+                                type: object
+                                properties:
+                                  name:
+                                    type: string
+                                    description: 分类名称（英文标识）
+                                  display_name:
+                                    type: string
+                                    description: 分类显示名称
                             tools_count:
                               type: integer
                               description: mcp_server 工具数量
                               example: 0
                             url:
                               type: string
-                              description: mcp_server 访问地址
+                              description: mcp_server 访问地址，根据最低权限级别自适应返回普通 URL 或应用态 URL
                               example: ""
                             detail_url:
                               type: string
-                              description: mcp_server 网关站点详情地址
+                              description: mcp_server 网关站点详情地址，包含各客户端的接入配置和权限申请入口
                               example: ""
+                            install:
+                              type: object
+                              description: MCP Server 安装信息
+                              required: [headers, prompt]
+                              properties:
+                                headers:
+                                  type: object
+                                  description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                                  additionalProperties:
+                                    type: string
+                                prompt:
+                                  type: string
+                                  description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                             gateway:
                               type: object
                               properties:
@@ -3421,6 +3477,11 @@ paths:
                                 name:
                                   type: string
                                   description: 网关名称
+                                display_name:
+                                  type: string
+                                  maxLength: 64
+                                  description: 网关展示名
+                                  example: 蓝鲸 API 网关
                                 maintainers:
                                   type: array
                                   items:
@@ -3440,7 +3501,7 @@ paths:
                                   description: 环境名称
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3453,8 +3514,8 @@ paths:
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: true
-          resourcePermissionRequired: true
-        descriptionEn: None
+          resourcePermissionRequired: false
+        descriptionEn: Search public MCP servers and get installation instructions
   /api/v2/open/mcp-servers/categories/:
     get:
       operationId: v2_open_list_mcp_server_categories
@@ -3651,9 +3712,19 @@ paths:
                       url:
                         type: string
                         description: MCPServer 访问地址
-                      guideline:
-                        type: string
-                        description: MCPServer 使用指南
+                      install:
+                        type: object
+                        description: MCP Server 安装信息
+                        required: [headers, prompt]
+                        properties:
+                          headers:
+                            type: object
+                            description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                            additionalProperties:
+                              type: string
+                          prompt:
+                            type: string
+                            description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                       tools:
                         type: array
                         description: MCPServer 工具列表
@@ -3755,7 +3826,7 @@ paths:
                         description: 创建时间
       x-bk-apigateway-resource:
         isPublic: true
-        allowApplyPermission: true
+        allowApplyPermission: false
         matchSubpath: false
         enableWebsocket: false
         backend:
@@ -3768,7 +3839,7 @@ paths:
         authConfig:
           userVerifiedRequired: false
           appVerifiedRequired: true
-          resourcePermissionRequired: true
+          resourcePermissionRequired: false
         descriptionEn: Get public MCP server details
   /api/v2/open/mcp-servers/{mcp_server_id}/permissions/:
     get:
@@ -4287,6 +4358,12 @@ paths:
             type: string
           description: 筛选条件，支持模糊匹配 MCPServer 名称或描述
           example: test
+        - name: is_official
+          in: query
+          schema:
+            type: boolean
+          description: 是否为蓝鲸官方 MCP Server，true 仅返回官方，false 仅返回非官方，不传或传空则不限制
+          example: true
         - name: limit
           in: query
           schema:
@@ -4336,6 +4413,10 @@ paths:
                             is_public:
                               type: boolean
                               description: mcp_server 是否公开
+                            is_official:
+                              type: boolean
+                              description: MCP Server 是否关联已启用的 Official 分类
+                              example: true
                             status:
                               type: integer
                               description: mcp_server 状态（0：已停用，1：启用中）
@@ -4348,6 +4429,19 @@ paths:
                             url:
                               type: string
                               description: mcp_server 访问地址
+                            install:
+                              type: object
+                              description: MCP Server 安装信息
+                              required: [headers, prompt]
+                              properties:
+                                headers:
+                                  type: object
+                                  description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                                  additionalProperties:
+                                    type: string
+                                prompt:
+                                  type: string
+                                  description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                             application_url:
                               type: string
                               description: 应用态 URL
@@ -4361,6 +4455,11 @@ paths:
                                   type: integer
                                 name:
                                   type: string
+                                display_name:
+                                  type: string
+                                  maxLength: 64
+                                  description: 网关展示名
+                                  example: 蓝鲸 API 网关
                                 maintainers:
                                   type: array
                                   items:
@@ -4464,6 +4563,19 @@ paths:
                       url:
                         type: string
                         description: MCPServer 访问地址
+                      install:
+                        type: object
+                        description: MCP Server 安装信息
+                        required: [headers, prompt]
+                        properties:
+                          headers:
+                            type: object
+                            description: 安装时附加的非敏感请求头，单租户模式下为空对象
+                            additionalProperties:
+                              type: string
+                          prompt:
+                            type: string
+                            description: 根据协议和认证方式生成的英文安装指引，仅在用户要求安装时使用
                       guideline:
                         type: string
                         description: MCPServer 使用指南
