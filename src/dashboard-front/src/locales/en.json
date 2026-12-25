@@ -2073,7 +2073,7 @@
   "文件大小不能超过 {size} M": "File size must not exceed {size} MB",
   "下载 ZIP 包": "Download ZIP package",
   "安装 Skill": "Install the Skill",
-  "默认装到当前线上版本": "Installs the current live version by default",
+  "执行以下命令，安装当前线上版本（v{version}）": "Run the following command to install the current live version (v{version})",
   "通用安装": "Universal install",
   "安装「{name}」": "Install \"{name}\"",
   "将提示词发送给智能体安装该 Skill": "Send the prompt to the agent to install the Skill",

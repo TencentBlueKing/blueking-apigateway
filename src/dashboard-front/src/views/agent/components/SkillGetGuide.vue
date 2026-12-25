@@ -89,7 +89,7 @@
           v-else
           class="guide-step"
         >
-          <p>{{ t('默认装到当前线上版本') }}</p>
+          <p>{{ t('执行以下命令，安装当前线上版本（v{version}）', { version: skill.version }) }}</p>
           <div class="code-block">
             {{ cliInstallCommand }}
             <AgIcon
@@ -251,7 +251,6 @@ watch(() => skill.skillId, () => {
 
     p {
       font-size: var(--ag-font-size-base);
-      font-weight: 700;
       line-height: 22px;
       color: var(--ag-text-secondary);
     }
