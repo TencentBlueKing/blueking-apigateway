@@ -24,6 +24,7 @@ pytestmark = pytest.mark.django_db
 
 
 class TestSystemDocCategoryHandler:
+    @pytest.mark.django_db(databases=["default", "bkcore"])
     def test_get_system_doc_categories_by_db(self, mocker):
         mocker.patch(
             "apigateway.apps.esb.bkcore.models.SystemDocCategory.objects.group_category_id_by_board",

@@ -25,7 +25,7 @@ from rest_framework import serializers
 from apigateway.apps.esb.bkcore.models import ComponentSystem, ESBChannel
 from apigateway.apps.esb.validators import ComponentIDValidator
 
-pytestmark = [pytest.mark.django_db]
+pytestmark = pytest.mark.django_db(databases=["default", "bkcore"])
 
 
 class _ValidationCase(TypedDict):

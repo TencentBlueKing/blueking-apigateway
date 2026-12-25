@@ -70,6 +70,7 @@ pytestmark = pytest.mark.django_db
         ),
     ],
 )
+@pytest.mark.django_db(databases=["default", "bkcore"])
 def test_sync_and_release_esb_components(mocker, fake_gateway, updated_resources, release_side_effect):
     fake_component_release_history = G(
         ComponentReleaseHistory, resource_version_id=0, data=[], status=ReleaseStatusEnum.RELEASING.value
@@ -105,6 +106,7 @@ def test_sync_and_release_esb_components(mocker, fake_gateway, updated_resources
     mock_release_lock_release.assert_called_once_with()
 
 
+@pytest.mark.django_db(databases=["default", "bkcore"])
 def test_test_sync_and_release_esb_components_error(mocker, fake_gateway):
     # sync_to_resources 异常时，lock 也会 release
     mock_release_lock_release = mocker.MagicMock()

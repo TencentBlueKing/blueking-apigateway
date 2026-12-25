@@ -80,12 +80,22 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 ## 并发与筛选
 
 并行入口使用 pytest-xdist 的 `worksteal`，避免耗时较长的模块被整组分给一个 worker。
-L1、L3 默认单进程，减少 worker 启动和重复收集。L2、全量和快跑默认 `TEST_WORKERS=auto`，由 xdist 自动探测 CPU 数，最多 8 个 worker。
+L1 默认 4 个 worker，L3 默认单进程。L2、全量和快跑默认 `TEST_WORKERS=auto`，由 xdist 自动探测 CPU 数，最多 8 个 worker。
 安装了 psutil 时，`auto` 按物理核数计数；否则使用可用 CPU 数的回退探测。
 迁移专项默认 2 个 worker，减少少量用例重复建库的开销。
 通过命令行或环境变量设置 `TEST_WORKERS` 可覆盖目标默认值；显式数字不受自动上限限制，
 `0` 表示不启用并行，适合少量测试。需要给其他开发任务留出 CPU 时，可设置
 `TEST_WORKERS=4`。每个 worker 都要收集所选测试，局部开发优先缩小 `TEST_PATHS`。
+
+完整的 `test-integration` 在至少 6 个 worker 时按数据库依赖并行分组。
+例如 8 个 worker 中，2 个跑迁移专项，1 个跑需要额外数据库的测试，其余 5 个跑普通集成测试。
+[分组入口](apigateway/apigateway/tests/integration_groups.py) 在建库前按 pytest 标记和 Django 类声明分配用例，
+迁移标记优先。各组均启用真实迁移，独立建库。入口核对完整用例 ID 和各组并集，漏跑、重复或任一组失败都会返回非零。
+各组临时缓存分开写，完成后合并失败记录供 `test-lf` 使用。
+
+`TEST_WORKERS=0` 可单进程调试。少于 6 个 worker 或通过 `PYTEST_ADDOPTS` 传入筛选、报告等参数时，
+L2 沿用单次 pytest 调用。仅传 `--durations=…`、`--durations-min=…`、`--tb=…` 时仍支持分组。
+`make test` 保留原有全量门禁，不启用该分组。
 
 测试命令沿用 Python 的字节码缓存设置。默认情况下，后续运行可复用 `__pycache__`
 中的编译结果，仍会重新执行测试并初始化所需的测试数据库。
@@ -110,6 +120,12 @@ L1 自动跳过数据库和 Schema 初始化。其他层无须默认数据时可
 `fake_gateway` 只创建本地网关、管理员和认证配置。验证 IAM 同步时，在测试中显式调用成员写入流程。
 
 ## 迁移测试与数据库
+
+默认只启用 `default` 数据库。测试或其 fixture 读写 ESB 的 `bkcore` 时，必须在用例或测试类上显式声明。
+pytest 用 `@pytest.mark.django_db(databases=["default", "bkcore"])`，已有事务参数须保留。
+Django `TestCase` 和 `TransactionTestCase` 在类中设置 `databases = {"default", "bkcore"}`。
+确认用例可单独运行，不能依赖其他测试顺带创建数据库。
+示例见 [ESB 申请记录查询](apigateway/apigateway/tests/integration/apis/v2/inner/test_views_esb.py)。
 
 `migration` 按测试语义分类，既包含历史 schema 的迁移执行测试，也包含直接调用
 数据回填/反向函数的测试（例如 `test_migration_gateway_is_official.py`）。后者即使可以

@@ -134,17 +134,8 @@ def pytest_collection_modifyitems(items):
 
 
 def pytest_sessionstart(session):
-    # pytest-django 4.3.0, https://pytest-django.readthedocs.io/en/latest/helpers.html
-    # databases defaults to only the `default` database.
-    # Error:
-    #   Add 'bkcore' to pytest_django.fixtures._django_db_helper.<locals>.PytestDjangoTestCase.databases
-    #   to ensure proper test isolation and silence this failure
-    from django.test import TestCase  # noqa
-
     # DDF 负责生成完整的测试数据，展示名默认值由业务入口处理。
     teach(Gateway, display_name=C("name"))
-
-    TestCase.databases = "__all__"
 
 
 @pytest.fixture(scope="session")

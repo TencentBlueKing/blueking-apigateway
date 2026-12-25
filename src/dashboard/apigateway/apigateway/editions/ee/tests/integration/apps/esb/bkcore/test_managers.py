@@ -15,12 +15,14 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import pytest
 from ddf import G
 
 from apigateway.apps.esb.bkcore.models import AppComponentPermission
 from apigateway.utils.time import to_datetime_from_now
 
 
+@pytest.mark.django_db(databases=["default", "bkcore"])
 class TestAppComponentPermissionManager:
     def test_renew_permissions(self, unique_id):
         perm = G(

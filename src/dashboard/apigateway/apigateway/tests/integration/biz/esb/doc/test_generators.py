@@ -16,11 +16,14 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import pytest
 from ddf import G
 
 from apigateway.apps.esb.bkcore.models import ComponentDoc, ComponentSystem, ESBChannel
 from apigateway.biz.esb.doc import ComponentDocFactory
 from apigateway.tests.utils.testing import require_value
+
+pytestmark = pytest.mark.django_db(databases=["default", "bkcore"])
 
 
 class TestComponentDocFactory:

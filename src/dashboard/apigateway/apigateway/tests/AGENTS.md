@@ -22,6 +22,8 @@ that proves the contract and split mixed files. Keep shared helpers in
   only attaches a user. Set identity and tenant explicitly for denial tests.
 - `pytest.mark.no_meta_schema` skips automatic schema rows and their implicit
   database access. Declare `django_db` if ORM access is still needed. Preserve
-  transaction and multi-database isolation.
+  transaction and multi-database isolation. Declare extra databases on tests that
+  use them, including via fixtures. See [database declarations](../../../TESTING.md#迁移测试与数据库).
+  Verify each affected file in isolation.
 - Match fixtures to the read path. Editable resources, version snapshots and
   released projections can differ even for the same resource ID.

@@ -17,7 +17,10 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import pytest
 
+
+@pytest.mark.django_db(databases=["default", "bkcore"])
 class TestDocRetrieveApi:
     def test_retrieve(self, mocker, mock_board, request_view):
         mocker.patch(

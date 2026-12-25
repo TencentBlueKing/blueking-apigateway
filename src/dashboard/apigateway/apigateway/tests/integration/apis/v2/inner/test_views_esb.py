@@ -23,7 +23,7 @@ from ddf import G
 
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(databases=["default", "bkcore"])
 
 
 class TestEsbAppPermissionApplyRecordListApi:

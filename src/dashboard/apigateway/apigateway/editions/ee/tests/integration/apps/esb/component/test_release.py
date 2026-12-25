@@ -32,6 +32,7 @@ class TestComponentReleaser:
     def setup_fixtures(self, fake_gateway):
         self.releaser = ComponentReleaser(fake_gateway, "admin")
 
+    @pytest.mark.django_db(databases=["default", "bkcore"])
     def test_create_resource_version(self, mocker):
         mock_create_resource_version = mocker.patch(
             "apigateway.apps.esb.component.release.ResourceVersionHandler.create_resource_version",
@@ -50,6 +51,7 @@ class TestComponentReleaser:
             username="admin",
         )
 
+    @pytest.mark.django_db(databases=["default", "bkcore"])
     def test_mark_release_fail(self, mocker):
         self.releaser.create_release_history()
 
@@ -59,6 +61,7 @@ class TestComponentReleaser:
         assert release_history.status == ReleaseStatusEnum.FAILURE.value
         assert release_history.message == "error"
 
+    @pytest.mark.django_db(databases=["default", "bkcore"])
     def test_mark_release_success(self):
         self.releaser.create_release_history()
 

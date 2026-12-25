@@ -26,9 +26,8 @@ from apigateway.apis.open.esb.permission import views
 from apigateway.apps.esb.bkcore.models import AppPermissionApplyRecord, ComponentSystem, ESBChannel
 from apigateway.tests.utils.testing import get_response_json
 
-pytestmark = pytest.mark.django_db
 
-
+@pytest.mark.django_db(databases=["default", "bkcore"])
 class TestComponentViewSet:
     def test_list(self, mocker, request_factory):
         mocker.patch(
@@ -89,6 +88,7 @@ class TestComponentViewSet:
         ]
 
 
+@pytest.mark.django_db(databases=["default", "bkcore"])
 class TestAppPermissionApplyV1APIView:
     def test_apply(self, settings, mocker, request_factory, unique_id):
         settings.USE_GATEWAY_BK_ESB_MANAGE_COMPONENT_PERMISSIONS = False
@@ -184,6 +184,7 @@ class TestAppPermissionViewSet:
         ]
 
 
+@pytest.mark.django_db(databases=["default", "bkcore"])
 class TestAppPermissionApplyRecordViewSet:
     def test_list(self, mocker, request_factory, unique_id):
         mocker.patch(
