@@ -128,7 +128,7 @@
               <div class="label">
                 {{ t('访问地址') }}:
               </div>
-              <div class="w-full flex items-baseline value">
+              <div class="w-full flex items-center value">
                 <div
                   v-bk-tooltips="{
                     content: mcpDetails?.url ?? '',
@@ -193,7 +193,7 @@
               <div class="label">
                 {{ t('分类') }}:
               </div>
-              <div class="value flex flex-wrap gap-8px lh-22px">
+              <div class="value flex flex-wrap items-center gap-8px">
                 <template v-if="mcpDetails?.categories?.length">
                   <BkTag
                     v-for="category of mcpDetails?.categories"
@@ -204,7 +204,7 @@
                   </BkTag>
                 </template>
                 <template v-else>
-                  --
+                  <span class="muted">--</span>
                 </template>
               </div>
             </div>
@@ -212,10 +212,10 @@
               <div class="label">
                 {{ t('标签') }}:
               </div>
-              <div class="value lh-22px">
+              <div class="value flex items-center">
                 <div
                   v-if="mcpDetails?.labels?.length"
-                  class="flex flex-wrap gap-8px w-full"
+                  class="flex flex-wrap items-center gap-8px w-full"
                 >
                   <template
                     v-for="label of mcpDetails.labels"
@@ -230,7 +230,7 @@
                   </template>
                 </div>
                 <template v-else>
-                  --
+                  <span class="muted">--</span>
                 </template>
               </div>
             </div>
@@ -516,7 +516,7 @@ watch(
 
     .base-info {
       box-sizing: border-box;
-      padding: 16px 16px 7px;
+      padding: 16px;
       margin-bottom: 16px;
       background-color: var(--ag-bg-surface);
       border-radius: var(--ag-radius-sm);
@@ -539,8 +539,7 @@ watch(
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: 24px;
         align-items: start;
-        padding-top: 3px;
-        padding-left: 8px;
+        padding: 9px 0 0 24px;
 
         .info-column {
           display: grid;
@@ -552,31 +551,30 @@ watch(
 
         .info-item {
           display: contents;
-          font-size: var(--ag-font-size-base);
-          line-height: 22px;
-          color: var(--ag-text-secondary);
+          font-size: var(--ag-font-size-xs);
+          line-height: 32px;
+          color: var(--ag-text-primary);
 
           .label {
-            padding: 9px 0;
             margin-right: 8px;
+            color: var(--ag-text-muted);
             text-align: right;
           }
 
           .value {
             min-width: 0;
-            padding: 9px 0;
-            line-height: 22px;
+            min-height: 32px;
+            line-height: 32px;
 
             .icon {
               color: var(--ag-color-primary);
               cursor: pointer;
             }
-
-            :deep(.edit-content),
-            :deep(.member-item) {
-              line-height: 22px !important;
-            }
           }
+        }
+
+        .muted {
+          color: var(--ag-text-muted);
         }
       }
     }
