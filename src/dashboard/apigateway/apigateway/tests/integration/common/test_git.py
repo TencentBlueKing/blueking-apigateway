@@ -18,7 +18,11 @@
 
 import socket
 
+import pytest
+
 from apigateway.common.git import check_git_credentials
+
+pytestmark = pytest.mark.no_meta_schema
 
 ADVERTISEMENT = b"001e# service=git-upload-pack\n00000000"
 

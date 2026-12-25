@@ -27,7 +27,6 @@ from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.controller.distributor.etcd import GatewayResourceDistributor
 from apigateway.core.models import Backend, BackendConfig, Proxy, ResourceVersion
 
-APISIX_VERSION_3_13 = DataPlaneApisixVersionEnum.V3_13.value
 APISIX_VERSION_3_16 = DataPlaneApisixVersionEnum.V3_16.value
 
 

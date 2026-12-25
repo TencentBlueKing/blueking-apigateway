@@ -29,6 +29,8 @@ from apigateway.apis.web.monitor import views as monitor_views
 from apigateway.apis.web.permission import views as permission_views
 from apigateway.apps.rbac.constants import GatewayActionEnum
 
+pytestmark = pytest.mark.no_meta_schema
+
 WEB_GATEWAY_URL_PREFIX = "backend/gateways/"
 
 OPERATE_VIEWS = (

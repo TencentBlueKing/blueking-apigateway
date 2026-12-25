@@ -16,16 +16,52 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import socket
+from unittest.mock import patch
+
 import pytest
+import requests
 from ddf import G
 from django.urls import reverse
+from requests.adapters import HTTPAdapter
 
 from apigateway.core.constants import GatewayKindEnum
 from apigateway.core.models import GatewayRelatedApp
 
 
+def _assert_provider_credentials(admin, probe_url, backend_id, stage_id, instances, credentials, mocker):
+    # Simulate DNS and the provider's HTTP response. The connectivity endpoint must
+    # restore each credential from saved configuration and put it on the outbound request.
+    getaddrinfo = socket.getaddrinfo
+
+    def resolve(host, port, *args, **kwargs):
+        if host == "api.openai.com":
+            return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("192.0.2.1", port))]
+        return getaddrinfo(host, port, *args, **kwargs)
+
+    mocker.patch.object(socket, "getaddrinfo", side_effect=resolve)
+    for instance in instances:
+        provider_response = requests.Response()
+        provider_response.status_code = 200
+        provider_response._content = b'{"data":[{"id":"available-model"}]}'
+        with patch.object(HTTPAdapter, "send", autospec=True, return_value=provider_response) as send:
+            result = admin.post(
+                probe_url,
+                json={"backend_id": backend_id, "config": {"stage_id": stage_id, "instance": instance}},
+            )
+        assert result.status_code == 200, result.content
+        assert result.json()["data"] == {"models": ["available-model"]}
+        assert all(secret not in result.text for secret in credentials.values())
+        send.assert_called_once()
+        outbound = send.call_args.args[1]
+        assert (outbound.method, outbound.url) == ("GET", "https://api.openai.com/v1/models")
+        assert outbound.headers["Authorization"] == f"Bearer {credentials[instance['name']]}"
+
+
 @pytest.mark.acceptance("backend.ai-masks-bound-to-instance")
-def test_web_update_restores_only_matching_synced_instance_masks(app_client, gateway_admin_client, fake_gateway):
+def test_web_update_restores_only_matching_synced_instance_masks(
+    app_client, gateway_admin_client, fake_gateway, mocker
+):
     fake_gateway.kind = GatewayKindEnum.AI.value
     fake_gateway.save(update_fields=["kind"])
     G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code="deployer")
@@ -86,10 +122,17 @@ def test_web_update_restores_only_matching_synced_instance_masks(app_client, gat
     before = read()
     assert before["description"] == "changed"
     assert before["configs"][0]["timeout"] == 90
-    assert {item["name"]: item["api_key"] for item in before["configs"][0]["instances"]} == masks
+    updated = before["configs"][0]["instances"]
+    assert {item["name"]: item["api_key"] for item in updated} == masks
+
+    probe_url = reverse("backend.test-connection", kwargs={"gateway_id": fake_gateway.id})
+    _assert_provider_credentials(admin, probe_url, row["id"], stage_id, updated, credentials, mocker)
+
+    first, second = original
     for invalid in (
-        [{**original[0], "name": "renamed"}, original[1]],
-        [*original, {**original[1], "name": "extra", "api_key": "another-secret", "priority": 0}],
+        [{**first, "name": "renamed"}, second],
+        [{**first, "api_key": second["api_key"]}, {**second, "api_key": first["api_key"]}],
+        [*original, {**second, "name": "extra", "api_key": "another-secret", "priority": 0}],
     ):
         rejected = update(invalid, "must not persist", 120)
         assert rejected.status_code == 400, rejected.content

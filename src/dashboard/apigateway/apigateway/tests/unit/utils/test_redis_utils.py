@@ -21,8 +21,6 @@ import redis
 
 from apigateway.utils.redis_utils import get_redis_lock_name, get_redis_pool, new_redis_client
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.mark.parametrize("tls_enabled", [False, True])
 @pytest.mark.parametrize("password", ["", "test-password"])

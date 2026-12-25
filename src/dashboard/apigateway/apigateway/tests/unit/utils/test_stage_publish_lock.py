@@ -21,8 +21,6 @@ import pytest
 from apigateway.utils.redis_utils import Lock
 from apigateway.utils.stage_publish_lock import stage_publish_lock
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 def test_factory_reads_current_settings_and_preserves_legacy_key(settings, mocker):
     client = fakeredis.FakeRedis()

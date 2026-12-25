@@ -16,7 +16,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
-import pytest
 from django.db.models import Q, QuerySet
 
 from apigateway.common.tenant.constants import TENANT_ID_OPERATION, TenantModeEnum
@@ -31,7 +30,6 @@ from apigateway.common.tenant.query import (
 )
 
 
-@pytest.mark.no_meta_schema
 class TestGatewayFilterByMaintainerTenantId:
     def setup_method(self):
         # Setup initial data for the tests
@@ -54,7 +52,6 @@ class TestGatewayFilterByMaintainerTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestGatewayRelatedFilterByMaintainerTenantId:
     def setup_method(self):
         self.queryset = MockQuerySet()
@@ -80,7 +77,6 @@ class TestGatewayRelatedFilterByMaintainerTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestGatewayRelatedFilterByUserTenantId:
     def setup_method(self):
         self.queryset = MockQuerySet()
@@ -106,7 +102,6 @@ class TestGatewayRelatedFilterByUserTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestMCPServerRelatedFilterByMaintainerTenantId:
     def setup_method(self):
         self.queryset = MockQuerySet()
@@ -132,7 +127,6 @@ class TestMCPServerRelatedFilterByMaintainerTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestMCPServerRelatedFilterByUserTenantId:
     def setup_method(self):
         self.queryset = MockQuerySet()
@@ -158,7 +152,6 @@ class TestMCPServerRelatedFilterByUserTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestGatewayMCPServerFilterByUserTenantId:
     def setup_method(self):
         self.queryset = MockQuerySet()
@@ -184,7 +177,6 @@ class TestGatewayMCPServerFilterByUserTenantId:
         assert self.queryset.filter_condition == expected_filter
 
 
-@pytest.mark.no_meta_schema
 class TestGatewayFilterByAppTenantId:
     def setup_method(self):
         # Setup initial data for the tests

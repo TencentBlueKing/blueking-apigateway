@@ -29,9 +29,9 @@ from apigateway.tests.utils.skill import (
     build_skill_zip,
     gateway_skill_data,
     load_declaration_data,
-    release_fixture_gateway,
     set_version,
 )
+from apigateway.tests.utils.skill_db import release_fixture_gateway
 
 NAME = "job-plan-run-and-log"
 
@@ -44,9 +44,9 @@ def skill_admin(gateway_admin_client):
     return gateway.id, gateway_admin_client(gateway)
 
 
-def _upload(admin, gateway_id, version, *, overwrite=False):
+def _upload(admin, gateway_id, version, *, marker=None, overwrite=False):
     declaration = set_version(gateway_skill_data(load_declaration_data(NAME)), version)
-    declaration["orchestration"]["description"] = f"Workflow marker {version}"
+    declaration["orchestration"]["description"] = f"Workflow marker {marker or version}"
     fields = {k: declaration[k] for k in ("display_name", "display_name_en", "description", "tags", "version")}
     fields["overwrite"] = "true" if overwrite else "false"
     return admin.post(
@@ -56,12 +56,12 @@ def _upload(admin, gateway_id, version, *, overwrite=False):
     )
 
 
-def _check_package(response, version, *, management=False):
+def _check_package(response, version, *, marker=None, management=False):
     assert response.status_code == 200, response.content
     assert version in response.headers["Content-Disposition"]
     with ZipFile(BytesIO(response.content)) as archive:
         assert (f"{NAME}/declaration.yaml" in archive.namelist()) is management
-        assert f"Workflow marker {version}" in archive.read(f"{NAME}/SKILL.md").decode()
+        assert f"Workflow marker {marker or version}" in archive.read(f"{NAME}/SKILL.md").decode()
 
 
 @pytest.mark.acceptance("skill.versioned-installation-and-archive")
@@ -106,19 +106,24 @@ def test_uploaded_versions_are_installable_until_archived(skill_admin, app_clien
 @pytest.mark.acceptance("skill.overwrite-needs-explicit-confirmation")
 def test_overwriting_an_older_version_changes_the_default_only_after_confirmation(skill_admin, app_client):
     gateway_id, admin = skill_admin
-    for version in ("1.0.0", "1.1.0"):
-        created = _upload(admin, gateway_id, version)
-        assert created.status_code == 201, created.content
+    first = _upload(admin, gateway_id, "1.0.0", marker="initial workflow")
+    assert first.status_code == 201, first.content
+    created = _upload(admin, gateway_id, "1.1.0")
+    assert created.status_code == 201, created.content
     skill = created.json()["data"]
+    assert first.json()["data"] == skill
     download = reverse("openapi.v2.open.skill.download", kwargs=skill)
+    pinned = {"version": "1.0.0"}
     app = app_client()
-    conflict = _upload(admin, gateway_id, "1.0.0")
+    conflict = _upload(admin, gateway_id, "1.0.0", marker="revised workflow")
     assert conflict.status_code == 409, conflict.content
     assert conflict.json()["error"]["data"]["is_current"] is False
     _check_package(app.get(download), "1.1.0")
-    confirmed = _upload(admin, gateway_id, "1.0.0", overwrite=True)
+    _check_package(app.get(download, params=pinned), "1.0.0", marker="initial workflow")
+    confirmed = _upload(admin, gateway_id, "1.0.0", marker="revised workflow", overwrite=True)
     assert confirmed.status_code == 201, confirmed.content
-    _check_package(app.get(download), "1.0.0")
+    _check_package(app.get(download), "1.0.0", marker="revised workflow")
+    _check_package(app.get(download, params=pinned), "1.0.0", marker="revised workflow")
     versions = admin.get(reverse("skill.version.list_create", kwargs={"gateway_id": gateway_id, **skill}))
     assert versions.status_code == 200, versions.content
     assert sorted((entry["version"], entry["is_current"]) for entry in versions.json()["data"]) == [

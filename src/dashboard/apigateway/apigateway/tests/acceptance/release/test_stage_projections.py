@@ -16,7 +16,6 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
 
 import pytest
 from ddf import G
@@ -27,11 +26,8 @@ from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.support.models import ReleasedResourceDoc
 from apigateway.biz.gateway.gateway import GatewayHandler
 from apigateway.core.models import GatewayRelatedApp, Release, ReleasedResource, ResourceVersion, Stage
-
-
-def _data(response):
-    assert response.status_code == 200, response.content
-    return response.json()["data"]
+from apigateway.tests.acceptance.helpers import data as _data
+from apigateway.tests.acceptance.helpers import openapi
 
 
 def _operation(name, version, *, public=True, user_required=True, personal=False):
@@ -54,9 +50,8 @@ def _operation(name, version, *, public=True, user_required=True, personal=False
 
 
 def _sync(client, gateway, paths):
-    document = {"openapi": "3.0.0", "info": {"title": "Catalog", "version": "1.0.0"}, "paths": paths}
     url = reverse("openapi.v2.sync.gateway.resources.sync", kwargs={"gateway_name": gateway.name})
-    return _data(client.post(url, json={"content": json.dumps(document), "delete": True}))
+    return _data(client.post(url, json={"content": openapi(paths, title="Catalog"), "delete": True}))
 
 
 @pytest.fixture
@@ -219,11 +214,10 @@ def test_app_scopes_follow_gateway_switch_without_republishing(
 
 
 @pytest.mark.acceptance("release.disable-stage-isolates-linked-mcp-servers")
-def test_disabling_one_stage_only_stops_its_own_mcp_server(fake_gateway, fake_stage, app_client, gateway_admin_client):
+def test_disabling_one_stage_only_stops_its_own_mcp_server(fake_gateway, fake_stage, app_client, staged_catalog):
     # No data plane is bound. Verify Dashboard state and visibility only.
-    other = G(Stage, gateway=fake_gateway, name="secondary", status=1)
+    admin, other = staged_catalog
     target, control = _server(fake_stage), _server(other)
-    admin = gateway_admin_client(fake_gateway)
     reader = app_client()
 
     def assert_state(server, active):
@@ -244,6 +238,9 @@ def test_disabling_one_stage_only_stops_its_own_mcp_server(fake_gateway, fake_st
     url = reverse("stage.status-update", kwargs={"gateway_id": fake_gateway.id, "id": fake_stage.id})
     response = admin.put(url, json={"status": 0})
     assert response.status_code == 204, response.content
+    for stage, expected in ((fake_stage, 0), (other, 1)):
+        url = reverse("stage.retrieve-update-destroy", kwargs={"gateway_id": fake_gateway.id, "id": stage.id})
+        assert _data(admin.get(url))["status"] == expected
     assert_state(target, False)
     assert_state(control, True)
 
@@ -305,6 +302,7 @@ def test_reject_mixed_delete_then_remove_only_unused_version(staged_catalog, fak
     assert not selected["deletable"] and unused["deletable"]
     rejected = admin.request("DELETE", batch_url, json={"ids": [unused["id"], selected["id"]]})
     assert rejected.status_code == 400, rejected.content
+    assert rejected.json()["error"]["code"] == "INVALID_ARGUMENT"
     assert versions() == before
     deleted = admin.request("DELETE", batch_url, json={"ids": [unused["id"]]})
     assert deleted.status_code == 204, deleted.content

@@ -22,7 +22,6 @@ from apigateway.core.models import Gateway
 from apigateway.service.app_tenant import check_app_can_apply_permission_for_gateways
 
 
-@pytest.mark.no_meta_schema
 def test_tenant_lookup_failure_prevents_eligibility(mocker, settings):
     settings.ENABLE_MULTI_TENANT_MODE = True
     mocker.patch(

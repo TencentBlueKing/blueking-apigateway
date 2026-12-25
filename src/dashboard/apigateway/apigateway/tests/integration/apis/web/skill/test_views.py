@@ -40,12 +40,11 @@ from apigateway.tests.conftest import FAKE_USERNAME
 from apigateway.tests.utils.skill import (
     FIXTURES_DIR,
     build_skill_zip,
-    create_skill,
     gateway_skill_data,
     load_declaration_data,
-    release_fixture_gateway,
     set_version,
 )
+from apigateway.tests.utils.skill_db import create_skill, release_fixture_gateway
 from apigateway.tests.utils.testing import load_required_json, require_value
 
 pytestmark = pytest.mark.django_db

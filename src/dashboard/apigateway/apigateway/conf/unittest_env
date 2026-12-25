@@ -1,4 +1,7 @@
 export BKPAAS_ENVIRONMENT="dev"
+# Keep local .env defaults from enabling multi-tenant authentication before pytest fixtures.
+# Test cases for that mode set it explicitly.
+export ENABLE_MULTI_TENANT_MODE="false"
 export ENCRYPT_KEY="dGVzdDMzNDA4YWJlNDMyNGJmYzE4Mjk4NGM3ZXRlc3Q="
 export BK_APP_CODE="test"
 export BK_APP_SECRET="egrKq5TnJvlFiPLIrtquv3Mow792xVgTzqTiSrVkUIk="

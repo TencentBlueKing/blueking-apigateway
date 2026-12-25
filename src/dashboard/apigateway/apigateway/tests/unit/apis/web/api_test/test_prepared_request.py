@@ -23,8 +23,6 @@ from django.core.exceptions import ImproperlyConfigured
 from apigateway.apis.web.api_test.prepared_request import PreparedRequestHeaders, PreparedRequestURL, render_path
 from apigateway.common.constants import HEADER_BKAPI_AUTHORIZATION
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.mark.parametrize(
     "params, expected",

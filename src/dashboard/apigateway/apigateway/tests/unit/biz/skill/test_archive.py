@@ -24,8 +24,6 @@ import pytest
 from apigateway.biz.skill.archive import SkillArchiveError, read_skill_package
 from apigateway.biz.skill.constants import SKILL_PACKAGE_MAX_ENTRIES
 
-pytestmark = pytest.mark.no_meta_schema
-
 FILES = {"declaration.yaml": "name: demo\n"}
 
 

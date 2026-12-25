@@ -38,8 +38,6 @@ from apigateway.service.plugin import (
 )
 from apigateway.utils.yaml import yaml_dumps
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 class TestBkCorsChecker:
     @pytest.mark.parametrize(

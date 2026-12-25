@@ -22,8 +22,7 @@ from django.urls import reverse
 
 from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.core.models import Gateway
-
-from .helpers import read
+from apigateway.tests.acceptance.helpers import read
 
 
 @pytest.mark.acceptance("resource.batch-labels-respect-gateway")
@@ -60,6 +59,7 @@ def test_foreign_label_rejects_whole_batch_before_writes_or_success_audits(
     }
     rejected = admin.put(batch_url, json={**payload, "label_ids": [local.id, foreign.id]})
     assert rejected.status_code == 400, rejected.content
+    assert rejected.json()["error"]["code"] == "INVALID_ARGUMENT"
     assert details() == original
     assert successes() == []
 
@@ -73,3 +73,4 @@ def test_foreign_label_rejects_whole_batch_before_writes_or_success_audits(
     assert untouched == original[2]
     (audit,) = successes()
     assert audit["data_after"]["label_ids"] == [local.id]
+    assert set(audit["op_object_id"].split(";")) == {str(i) for i in payload["ids"]}

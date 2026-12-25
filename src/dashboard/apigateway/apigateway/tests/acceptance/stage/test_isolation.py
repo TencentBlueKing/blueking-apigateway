@@ -32,7 +32,7 @@ def second_stage(fake_gateway):
 
 @pytest.mark.acceptance("stage.same-variable-independent-values")
 def test_changing_and_removing_a_variable_is_local_to_one_stage(
-    gateway_admin_client, fake_gateway, fake_stage, second_stage
+    gateway_admin_client, user_client, fake_gateway, fake_stage, second_stage
 ):
     admin = gateway_admin_client(fake_gateway)
 
@@ -45,6 +45,8 @@ def test_changing_and_removing_a_variable_is_local_to_one_stage(
 
     replace(fake_stage, {"region": "east"})
     replace(second_stage, {"region": "west"})
+    outsider = user_client("outsider")
+    assert outsider.put(url(second_stage), json={"vars": {}}).status_code == 403
     for values in ({"region": "central"}, {}):
         replace(fake_stage, values)
         assert admin.get(url(fake_stage)).json()["data"]["vars"] == values
@@ -53,7 +55,7 @@ def test_changing_and_removing_a_variable_is_local_to_one_stage(
 
 @pytest.mark.acceptance("backend.update-only-target-stage")
 def test_changing_stage_backend_leaves_other_stage_unchanged(
-    gateway_admin_client, fake_gateway, fake_stage, second_stage, fake_backend
+    gateway_admin_client, user_client, fake_gateway, fake_stage, second_stage, fake_backend
 ):
     G(
         BackendConfig,
@@ -82,15 +84,15 @@ def test_changing_stage_backend_leaves_other_stage_unchanged(
         return {c["stage"]["id"]: (c["hosts"][0]["host"], c["timeout"]) for c in response.json()["data"]["configs"]}
 
     assert configs() == {fake_stage.id: ("www.example.com", 30), second_stage.id: ("stage.example.com", 20)}
-    update = admin.put(
-        url,
-        json={
-            "type": "node",
-            "timeout": 40,
-            "loadbalance": "roundrobin",
-            "hosts": [{"scheme": "https", "host": "new.example.com", "weight": 100}],
-        },
-    )
+    payload = {
+        "type": "node",
+        "timeout": 40,
+        "loadbalance": "roundrobin",
+        "hosts": [{"scheme": "https", "host": "new.example.com", "weight": 100}],
+    }
+    assert user_client("outsider").put(url, json=payload).status_code == 403
+    assert configs()[fake_stage.id] == ("www.example.com", 30)
+    update = admin.put(url, json=payload)
     assert update.status_code == 204, update.content
     assert configs() == {fake_stage.id: ("new.example.com", 40), second_stage.id: ("stage.example.com", 20)}
 

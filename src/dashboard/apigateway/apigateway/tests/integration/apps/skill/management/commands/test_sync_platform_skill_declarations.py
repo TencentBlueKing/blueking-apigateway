@@ -27,11 +27,8 @@ from django.core.management import call_command
 from apigateway.apps.skill.management.commands.sync_platform_skill_declarations import get_edition_gateway_names
 from apigateway.apps.skill.models import SkillMetadata, SkillVersionRelation
 from apigateway.biz.skill import SKILL_DECLARATIONS_DIR
-from apigateway.tests.utils.skill import (
-    DECLARATIONS_DIR,
-    FIXTURES_DIR,
-    release_fixture_gateway,
-)
+from apigateway.tests.utils.skill import DECLARATIONS_DIR, FIXTURES_DIR
+from apigateway.tests.utils.skill_db import release_fixture_gateway
 
 pytestmark = pytest.mark.django_db
 

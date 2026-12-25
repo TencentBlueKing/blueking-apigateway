@@ -22,8 +22,6 @@ import pytest
 
 from apigateway.conf import default
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.mark.parametrize("env_value, expected", [(None, False), ("false", False), ("true", True)])
 def test_bk_aidev_mcp_apply_records_compat_settings(monkeypatch, env_value, expected):

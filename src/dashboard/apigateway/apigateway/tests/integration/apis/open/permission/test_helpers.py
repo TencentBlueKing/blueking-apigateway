@@ -26,28 +26,15 @@ from apigateway.apis.open.permission.helpers import AppPermissionBuilder, Resour
 from apigateway.apps.permission.constants import ApplyStatusEnum, GrantDimensionEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppPermissionApplyStatus, AppResourcePermission
 from apigateway.core.models import Resource
+from apigateway.tests.utils.permission import mocked_resource
 from apigateway.utils.time import to_datetime_from_now
+
+__all__ = ["mocked_resource"]
 
 pytestmark = pytest.mark.django_db
 
 
 class TestResourcePermission:
-    @pytest.fixture
-    def mocked_resource(self):
-        return {
-            "id": 1,
-            "name": "test",
-            "api_name": "test",
-            "description": "desc",
-            "description_en": "desc_en",
-            "resource_perm_required": True,
-            "api_permission": None,
-            "resource_permission": None,
-            "api_permission_apply_status": "",
-            "resource_permission_apply_status": "",
-            "doc_link": "",
-        }
-
     @pytest.mark.parametrize(
         "params, expected",
         [

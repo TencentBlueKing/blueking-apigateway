@@ -4,8 +4,6 @@ from rest_framework.exceptions import ValidationError
 from apigateway.apis.web.ai_backend import AIBackendWebInputSLZ
 from apigateway.apis.web.ai_backend.serializers import AIBackendWebInstanceInputSLZ
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 def test_builtin_web_input_uses_registry_and_optional_model():
     slz = AIBackendWebInstanceInputSLZ(data={"name": "primary", "provider": "openai", "api_key": "secret"})

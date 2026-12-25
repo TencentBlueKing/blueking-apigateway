@@ -21,8 +21,7 @@ from ddf import G
 from django.urls import reverse
 
 from apigateway.apps.plugin.models import PluginType
-
-from .helpers import openapi, read
+from apigateway.tests.acceptance.helpers import openapi, read
 
 
 @pytest.mark.acceptance("resource.plugin-binding-scope-isolation")

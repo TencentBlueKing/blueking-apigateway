@@ -22,8 +22,6 @@ import pytest
 
 from apigateway.utils.responses import DownloadableResponse
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 class TestDownloadableResponse:
     @pytest.mark.parametrize(

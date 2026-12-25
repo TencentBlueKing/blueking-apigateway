@@ -17,6 +17,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
+import responses
 
 from apigateway.apps.bk_itsm.constants import DEFAULT_ITSM_SYSTEM_CODE
 from apigateway.apps.bk_itsm.models import ItsmSystemConfig
@@ -39,10 +40,11 @@ def permission_server(fake_release, fake_resource1):
 
 
 @pytest.fixture
-def ticket_api(settings, mocker):
-    """Only substitute the outbound ITSM API. Dashboard must create the pending record and callback token."""
+def itsm_transport(settings):
+    """Simulate ticket creation responses at the outbound ITSM HTTP boundary."""
     settings.ENABLE_ITSM4_PERMISSION_APPLY = True
     settings.BK_ITSM4_CALLBACK_ALLOWED_APP_CODES = ["acceptance-itsm"]
+    settings.BK_ITSM4_URL_PREFIX = "https://itsm.example.test/prod"
     ItsmSystemConfig.objects.create(
         system_code=DEFAULT_ITSM_SYSTEM_CODE,
         itsm_system_id="dashboard",
@@ -50,4 +52,13 @@ def ticket_api(settings, mocker):
         workflow_key_map={"gateway": "gateway-flow", "resource": "resource-flow", "mcp_server": "mcp-flow"},
         is_registered=True,
     )
-    return mocker.patch("apigateway.components.bkitsm._call_bkitsm_api", return_value={"id": "acceptance-ticket"})
+    with responses.RequestsMock(assert_all_requests_are_fired=False) as transport:
+
+        def enqueue_tickets(*ticket_ids):
+            for ticket_id in ticket_ids:
+                transport.post(
+                    f"{settings.BK_ITSM4_URL_PREFIX}/api/v1/ticket/create/",
+                    json={"data": {"id": ticket_id}},
+                )
+
+        yield transport.calls, enqueue_tickets

@@ -92,4 +92,5 @@ def test_gateway_must_be_disabled_before_removal(fake_gateway, app_client, gatew
     deleted = service.delete(detail)
     assert deleted.status_code == 204, deleted.content
     assert service.get(detail).status_code == 404
+    assert admin.get(web).status_code == 404
     assert lookup() == {other.name: other.id}

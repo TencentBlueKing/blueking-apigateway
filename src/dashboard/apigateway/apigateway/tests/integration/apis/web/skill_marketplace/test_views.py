@@ -28,7 +28,7 @@ from apigateway.apps.skill.models import SkillMetadata
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayStatusEnum
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.skill import create_skill
+from apigateway.tests.utils.skill_db import create_skill
 
 pytestmark = pytest.mark.django_db
 

@@ -24,6 +24,7 @@ from apigateway.apps.support.constants import OpenAPIFormatEnum
 from apigateway.biz.openapi import OpenAPIImportManager
 from apigateway.biz.openapi.schema import openapi_validator_mapping
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
+from apigateway.tests.utils.openapi import name_only_backend_document
 
 
 class TestOpenAPIImportManagerParse:
@@ -33,7 +34,7 @@ class TestOpenAPIImportManagerParse:
     @pytest.mark.parametrize("openapi_version", ["2.0", "3.0.1", "3.1.0"])
     @pytest.mark.parametrize("resource_kind", [None, "standard"])
     def test_schema_rejects_name_only_backend_for_standard_resource(self, openapi_version, resource_kind):
-        data = self._name_only_backend_document(openapi_version, resource_kind)
+        data = name_only_backend_document(openapi_version, resource_kind)
 
         errors = list(openapi_validator_mapping[get_spec_version(data)].cls(data).iter_errors())
 
@@ -41,7 +42,7 @@ class TestOpenAPIImportManagerParse:
 
     @pytest.mark.parametrize("openapi_version", ["2.0", "3.0.1", "3.1.0"])
     def test_schema_accepts_name_only_backend_for_ai_resource(self, openapi_version):
-        data = self._name_only_backend_document(openapi_version, "ai")
+        data = name_only_backend_document(openapi_version, "ai")
         data["paths"]["/chat"]["post"]["x-bk-apigateway-resource"]["backend"]["extra"] = "ignored"
 
         errors = list(openapi_validator_mapping[get_spec_version(data)].cls(data).iter_errors())
@@ -57,7 +58,7 @@ class TestOpenAPIImportManagerParse:
         ],
     )
     def test_schema_validates_oauth2_client_fields(self, openapi_version, oauth2_value, expect_errors):
-        data = self._name_only_backend_document(openapi_version, "ai")
+        data = name_only_backend_document(openapi_version, "ai")
         data["paths"]["/chat"]["post"]["x-bk-apigateway-resource"]["authConfig"] = {
             "oauth2PublicClientEnabled": oauth2_value,
             "oauth2PersonalClientEnabled": False,
@@ -66,27 +67,6 @@ class TestOpenAPIImportManagerParse:
         errors = list(openapi_validator_mapping[get_spec_version(data)].cls(data).iter_errors())
 
         assert bool(errors) is expect_errors
-
-    @staticmethod
-    def _name_only_backend_document(openapi_version, resource_kind):
-        extension = {"backend": {"name": "openai-primary"}}
-        if resource_kind is not None:
-            extension["kind"] = resource_kind
-
-        version = {"swagger": openapi_version} if openapi_version == "2.0" else {"openapi": openapi_version}
-        return {
-            **version,
-            "info": {"version": "0.1", "title": "Test"},
-            "paths": {
-                "/chat": {
-                    "post": {
-                        "operationId": "chat",
-                        "responses": {"200": {"description": "OK"}},
-                        "x-bk-apigateway-resource": extension,
-                    }
-                }
-            },
-        }
 
 
 class TestOpenAPIExporter:

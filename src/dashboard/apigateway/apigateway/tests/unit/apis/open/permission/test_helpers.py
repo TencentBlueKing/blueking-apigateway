@@ -21,25 +21,12 @@ import math
 import pytest
 
 from apigateway.apis.open.permission.helpers import ResourcePermission
+from apigateway.tests.utils.permission import mocked_resource
+
+__all__ = ["mocked_resource"]
 
 
 class TestResourcePermission:
-    @pytest.fixture
-    def mocked_resource(self):
-        return {
-            "id": 1,
-            "name": "test",
-            "api_name": "test",
-            "description": "desc",
-            "description_en": "desc_en",
-            "resource_perm_required": True,
-            "api_permission": None,
-            "resource_permission": None,
-            "api_permission_apply_status": "",
-            "resource_permission_apply_status": "",
-            "doc_link": "",
-        }
-
     @pytest.mark.parametrize(
         "resource, expected",
         [

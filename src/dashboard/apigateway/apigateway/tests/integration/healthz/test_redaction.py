@@ -16,8 +16,12 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import pytest
+
 from apigateway.healthz.views import CheckError, HealthzView
 from apigateway.tests.utils.testing import create_request, get_response_json
+
+pytestmark = pytest.mark.no_meta_schema
 
 
 class TestHealthzView:
@@ -31,3 +35,25 @@ class TestHealthzView:
         result = get_response_json(response)
         assert response.status_code == 500
         assert result["error"]["message"] == "check database failed"
+
+    def test_check_database_logs_detail_and_raises_redacted_error(self, mocker):
+        log_exception = mocker.patch("apigateway.healthz.views.logger.exception")
+        mocker.patch("apigateway.core.models.Gateway.objects.exists", side_effect=Exception("database password"))
+
+        with pytest.raises(CheckError, match="check database failed"):
+            HealthzView()._check_database()
+
+        log_exception.assert_called_once_with("healthz database check failed")
+
+    def test_check_redis_logs_detail_and_raises_redacted_error(self, mocker):
+        client = mocker.MagicMock()
+        client.ping.side_effect = Exception("redis://user:password@example.com:6379")
+        log_exception = mocker.patch("apigateway.healthz.views.logger.exception")
+
+        mocker.patch("apigateway.healthz.views.new_redis_client", return_value=client)
+
+        with pytest.raises(CheckError, match="check redis failed"):
+            HealthzView()._check_redis()
+
+        log_exception.assert_called_once_with("healthz redis check failed")
+        client.close.assert_called_once()

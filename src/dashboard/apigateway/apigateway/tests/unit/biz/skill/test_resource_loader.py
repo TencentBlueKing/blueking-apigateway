@@ -21,25 +21,7 @@ from apigateway.biz.skill.resource_loader import (
     MergedSchema,
     merge_supplement,
 )
-
-RESPONSE_SCHEMA = {"type": "object", "properties": {"result": {"type": "boolean"}}}
-PARAMETERS = [{"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}]
-SCHEMA = {
-    "parameters": PARAMETERS,
-    "responses": {
-        "200": {
-            "description": "ok",
-            "content": {"application/json": {"schema": RESPONSE_SCHEMA}},
-        }
-    },
-}
-
-
-RESPONSES = SCHEMA["responses"]
-TASK_ID = {"name": "task_id", "in": "path", "required": True, "schema": {"type": "integer"}}
-
-
-SUPPLEMENT_BODY = {"content": {"application/json": {"schema": {"properties": {"name": {"type": "string"}}}}}}
+from apigateway.tests.utils.skill import RESPONSE_SCHEMA, RESPONSES, SCHEMA, SUPPLEMENT_BODY, TASK_ID
 
 
 class TestMergeSupplement:

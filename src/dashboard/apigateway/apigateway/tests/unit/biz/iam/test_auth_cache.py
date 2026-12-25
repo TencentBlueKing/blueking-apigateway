@@ -15,13 +15,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import pytest
-
 from apigateway.apps.rbac.constants import GatewayActionEnum
 from apigateway.biz.iam import auth_cache
 from apigateway.biz.iam.auth_cache import delete_gateway_action_allowed, get_or_create_gateway_action_allowed
-
-pytestmark = pytest.mark.no_meta_schema
 
 ACTIONS = GatewayActionEnum.get_values()
 

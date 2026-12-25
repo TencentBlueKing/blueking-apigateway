@@ -19,7 +19,7 @@
 import pytest
 from django.urls import reverse
 
-from .helpers import openapi, read
+from apigateway.tests.acceptance.helpers import openapi, read
 
 
 def grants(deployer, permissions_url):
@@ -54,8 +54,9 @@ def test_route_change_requires_opt_in_and_preserves_grant(deployer, admin, fake_
 
     rejected = sync_resource(deployer, sync_url, method="POST", path="/orders/query")
     assert rejected.status_code == 400, rejected.content
-    old_route = read(admin, resources_url, path="/orders", method="GET")
-    assert [row["id"] for row in old_route["results"]] == [resource_id]
+    assert rejected.json()["error"]["code"] == "INVALID_ARGUMENT"
+    (unchanged,) = read(admin, resources_url)["results"]
+    assert (unchanged["id"], unchanged["method"], unchanged["path"]) == (resource_id, "GET", "/orders")
     assert grants(deployer, permissions_url) == [original_grant]
 
     moved = sync_resource(deployer, sync_url, method="POST", path="/orders/query", allow_route_change=True)

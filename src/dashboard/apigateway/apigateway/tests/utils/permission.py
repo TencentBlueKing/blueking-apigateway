@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 #
 # TencentBlueKing is pleased to support the open source community by making
 # 蓝鲸智云 - API 网关(BlueKing - APIGateway) available.
@@ -16,14 +15,21 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
-import json
+import pytest
 
 
-def read(client, url, **params):
-    response = client.get(url, params=params)
-    assert response.status_code == 200, response.content
-    return response.json()["data"]
-
-
-def openapi(paths):
-    return json.dumps({"openapi": "3.0.0", "info": {"title": "Store", "version": "1.0.0"}, "paths": paths})
+@pytest.fixture
+def mocked_resource():
+    return {
+        "id": 1,
+        "name": "test",
+        "api_name": "test",
+        "description": "desc",
+        "description_en": "desc_en",
+        "resource_perm_required": True,
+        "api_permission": None,
+        "resource_permission": None,
+        "api_permission_apply_status": "",
+        "resource_permission_apply_status": "",
+        "doc_link": "",
+    }

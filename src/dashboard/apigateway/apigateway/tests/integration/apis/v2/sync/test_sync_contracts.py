@@ -87,6 +87,10 @@ def test_stage_sync_rejects_unverified_or_unrelated_app(fake_gateway, settings, 
 
     assert response.status_code == 401, response.content
     assert response.json()["error"]["code"] == "UNAUTHENTICATED"
+    if credential_case == "unrelated-gateway":
+        # Middleware authenticated the app. DRF has no successful authenticator
+        # and renders the subsequent gateway permission denial as a 401.
+        assert response.wsgi_request.app.app_code == settings.BK_APP_CODE
     assert not Stage.objects.filter(gateway__in=[fake_gateway, other_gateway], name="prod").exists()
 
 

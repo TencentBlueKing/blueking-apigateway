@@ -31,8 +31,6 @@ from apigateway.biz.skill.schema_converter import (
 )
 from apigateway.tests.utils.testing import require_value
 
-pytestmark = pytest.mark.no_meta_schema
-
 T = SchemaType.from_schema
 
 RESPONSE_SCHEMA = {

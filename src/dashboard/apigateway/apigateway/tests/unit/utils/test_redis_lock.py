@@ -22,8 +22,6 @@ import pytest
 from apigateway.utils.exception import LockTimeout
 from apigateway.utils.redis_utils import Lock
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.fixture
 def redis_client(mocker):

@@ -47,3 +47,10 @@ def test_gateway_lookup_rejects_noninteger_id_even_with_names():
 
     assert not serializer.is_valid()
     assert set(serializer.errors) == {"ids"}
+
+
+@pytest.mark.parametrize("data", [{}, {"ids": "", "names": ""}])
+def test_gateway_lookup_requires_at_least_one_key(data):
+    serializer = GatewayLookupInputSLZ(data=data)
+    assert not serializer.is_valid()
+    assert set(serializer.errors) == {"non_field_errors"}

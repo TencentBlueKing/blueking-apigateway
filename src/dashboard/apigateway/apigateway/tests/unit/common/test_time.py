@@ -23,8 +23,6 @@ import pytest
 from apigateway.common.time import calculate_expires, calculate_renew_time
 from apigateway.utils.time import NeverExpiresTime
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.fixture
 def fixed_now(mocker):

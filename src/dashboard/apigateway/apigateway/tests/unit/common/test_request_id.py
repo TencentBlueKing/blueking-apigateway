@@ -24,7 +24,6 @@ from apigateway.common.middlewares.request_id import RequestIDMiddleware
 from apigateway.utils.local import local
 
 
-@pytest.mark.no_meta_schema
 def test_middleware_releases_request_context_if_handler_raises():
     request = RequestFactory().get("/")
 

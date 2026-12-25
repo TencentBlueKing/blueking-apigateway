@@ -60,3 +60,5 @@ def test_gateway_permission_eligibility_requires_matching_tenant(
         data = response.json()["data"]
         assert data["allow_apply_by_gateway"] is (not existing_grant)
         assert bool(data["reason"]) is existing_grant
+    else:
+        assert response.json()["error"]["code"] == "NOT_FOUND"

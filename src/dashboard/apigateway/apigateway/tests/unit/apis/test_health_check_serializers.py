@@ -23,8 +23,6 @@ from apigateway.apis.open.stage import serializers as open_serializers
 from apigateway.apis.v2.sync import serializers as sync_serializers
 from apigateway.apis.web import serializers as web_serializers
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.fixture(params=[web_serializers, open_serializers, sync_serializers], ids=["web", "open", "v2-sync"])
 def serializers(request):

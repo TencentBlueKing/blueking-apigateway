@@ -32,8 +32,6 @@ from apigateway.biz.skill.declaration import (
 from apigateway.tests.utils.skill import DECLARATIONS_DIR, GOLDEN_NAMES
 from apigateway.tests.utils.testing import require_value
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 def _errors(data: dict) -> list:
     with pytest.raises(SkillDeclarationError) as exc_info:

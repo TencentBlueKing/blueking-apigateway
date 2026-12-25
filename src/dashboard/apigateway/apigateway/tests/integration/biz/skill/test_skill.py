@@ -27,7 +27,7 @@ from apigateway.common.error_codes import APIError
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayStatusEnum
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.skill import create_skill
+from apigateway.tests.utils.skill_db import create_skill
 from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db

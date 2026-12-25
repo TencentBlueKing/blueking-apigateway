@@ -20,8 +20,7 @@ import pytest
 from django.urls import reverse
 
 from apigateway.service.gateway_jwt import GatewayJWTHandler
-
-from .helpers import read
+from apigateway.tests.acceptance.helpers import read
 
 
 @pytest.mark.acceptance("resource.response-only-schema-and-deprecation-snapshots")
@@ -79,11 +78,20 @@ def test_versions_keep_response_schema_and_deprecation_when_draft_changes(admin,
     assert read(admin, gateway_url)["deprecated_note"] == "Gateway sunset"
     second = snapshot("2.0.0")
 
-    for version, schema, deprecated, note in [(first, original, True, "Use v2"), (second, updated, False, "")]:
+    with_parameters = {**updated, "parameters": [{"name": "q", "in": "query", "schema": {"type": "string"}}]}
+    configured = admin.put(detail_url, json={**payload, "openapi_schema": with_parameters})
+    assert configured.status_code == 204, configured.content
+    third = snapshot("3.0.0")
+
+    for version, schema, deprecated, note in [
+        (first, original, True, "Use v2"),
+        (second, updated, False, ""),
+        (third, with_parameters, False, ""),
+    ]:
         (item,) = read(admin, version)["resources"]
         assert item["id"] == resource["id"]
         assert item["openapi_schema"] == schema
         # A response definition alone does not qualify a resource for MCP request schema use.
-        assert item["has_openapi_schema"] is False
+        assert item["has_openapi_schema"] is (version == third)
         assert item["is_deprecated"] is deprecated
         assert item["deprecated_note"] == note

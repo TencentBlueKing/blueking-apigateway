@@ -21,6 +21,10 @@ from urllib.parse import urlencode
 import pytest
 from django.urls import reverse
 
+from apigateway.tests.acceptance.helpers import data
+
+from .http_helpers import REQUESTER, app_grants
+
 
 @pytest.mark.acceptance("permission.app-request-approval-revocation")
 def test_request_approval_and_revocation_are_visible_to_the_app(
@@ -28,57 +32,49 @@ def test_request_approval_and_revocation_are_visible_to_the_app(
 ):
     settings.ENABLE_ITSM4_PERMISSION_APPLY = False
     settings.ENABLE_MULTI_TENANT_MODE = False
-    client_app_code = "acceptance-requester"
-    requester = app_client(client_app_code)
+    requester = app_client(REQUESTER)
     admin = gateway_admin_client(fake_gateway)
     unrelated_user = user_client("unrelated-user")
     gateway = {"gateway_id": fake_gateway.id}
     apply_url = reverse("openapi.v2.open.gateway.permissions.apply", kwargs={"gateway_name": fake_gateway.name})
     application_url = reverse("permissions.app-permission-apply", kwargs=gateway)
     approval_url = reverse("permissions.app-permission-apply.approval", kwargs=gateway)
-    permissions_url = reverse("openapi.v2.open.app.permissions.list")
 
     def grants():
-        response = requester.get(
-            permissions_url, params={"grant_dimension": "gateway", "gateway_name": fake_gateway.name}
-        )
-        assert response.status_code == 200, response.content
-        return response.json()["data"]["results"]
+        return app_grants(requester, "gateway", gateway_name=fake_gateway.name)
 
     submitted = requester.post(
         apply_url,
         json={
-            "target_app_code": client_app_code,
+            "target_app_code": REQUESTER,
             "applicant": "application-owner",
             "grant_dimension": "gateway",
             "reason": "Read catalog data",
         },
     )
-    assert submitted.status_code == 200, submitted.content
-    record_id = submitted.json()["data"]["record_id"]
+    record_id = data(submitted)["record_id"]
     assert grants() == []
 
-    pending = admin.get(application_url)
-    assert pending.status_code == 200, pending.content
-    (application,) = pending.json()["data"]["results"]
-    assert application["bk_app_code"] == client_app_code
+    (application,) = data(admin.get(application_url))["results"]
+    assert application["bk_app_code"] == REQUESTER
     assert application["status"] == "pending"
 
     approval = {"ids": [application["id"]], "status": "approved", "comment": "Approved for catalog access"}
     blocked = unrelated_user.post(approval_url, json=approval)
     assert blocked.status_code == 403, blocked.content
+    assert blocked.json()["error"]["code"] == "NO_PERMISSION"
+    pending_url = reverse("permissions.app-permission-apply.detail", kwargs={**gateway, "id": application["id"]})
+    assert data(admin.get(pending_url))["status"] == "pending"
     assert grants() == []
 
     approved = admin.post(approval_url, json=approval)
     assert approved.status_code == 201, approved.content
     record_url = reverse("permissions.app-permission-records.detail", kwargs={**gateway, "id": record_id})
-    record = admin.get(record_url)
-    assert record.status_code == 200, record.content
-    assert record.json()["data"]["status"] == "approved"
+    assert data(admin.get(record_url))["status"] == "approved"
 
     (grant,) = grants()
     assert grant["gateway_name"] == fake_gateway.name
-    assert grant["bk_app_code"] == client_app_code
+    assert grant["bk_app_code"] == REQUESTER
     revoke_url = reverse("permissions.app-gateway-permissions.delete", kwargs=gateway)
     revoked = admin.delete(f"{revoke_url}?{urlencode({'ids': grant['id']})}")
     assert revoked.status_code == 204, revoked.content

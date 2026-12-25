@@ -17,29 +17,27 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
+from ddf import G
 from django.urls import reverse
 
-from apigateway.core.models import Resource
+from apigateway.core.models import Gateway, Resource
+from apigateway.tests.acceptance.helpers import read
 
-from .helpers import openapi, read
+
+@pytest.fixture
+def catalog(make_resource, fake_gateway):
+    # Seed a tie across the page boundary before the first HTTP request.
+    for index in range(4):
+        make_resource(f"item_{index}")
+    Resource.objects.filter(gateway=fake_gateway).update(updated_time=fake_gateway.updated_time)
+    return G(Resource, gateway=G(Gateway), name="foreign", method="GET", path="/foreign")
 
 
 @pytest.mark.acceptance("resource.cross-page-selection-exports-selected-routes")
-def test_export_includes_selected_routes_from_each_page(deployer, admin, fake_gateway, fake_default_backend):
-    sync_url = reverse("openapi.v2.sync.gateway.resources.sync", kwargs={"gateway_name": fake_gateway.name})
+def test_export_includes_selected_routes_from_each_page(admin, fake_gateway, catalog):
     gateway = {"gateway_id": fake_gateway.id}
     list_url = reverse("resource.list_create", kwargs=gateway)
     export_url = reverse("resource.export", kwargs=gateway)
-
-    paths = {
-        f"/items/{i}": {"get": {"operationId": f"get_item_{i}", "responses": {"200": {"description": "OK"}}}}
-        for i in range(4)
-    }
-    created = deployer.post(sync_url, json={"content": openapi(paths)})
-    assert created.status_code == 200, created.content
-    assert len(created.json()["data"]["added"]) == 4
-    # Make the page boundary independent of timestamp precision in the test database.
-    Resource.objects.filter(gateway=fake_gateway).update(updated_time=fake_gateway.updated_time)
 
     def page(offset):
         data = read(admin, list_url, limit=2, offset=offset)
@@ -48,14 +46,19 @@ def test_export_includes_selected_routes_from_each_page(deployer, admin, fake_ga
 
     first, second = page(0), page(2)
     assert len(first) == len(second) == 2
-    assert {item["id"] for item in first}.isdisjoint(item["id"] for item in second)
+    ids = [item["id"] for item in first + second]
+    assert ids == sorted(set(ids), reverse=True)
     selected = first[0], second[-1]
 
     exported = admin.post(
         export_url,
-        json={"export_type": "selected", "file_type": "json", "resource_ids": [item["id"] for item in selected]},
+        json={
+            "export_type": "selected",
+            "file_type": "json",
+            "resource_ids": [item["id"] for item in selected] + [catalog.id],
+        },
     )
-    assert exported.status_code == 200, exported
+    assert exported.status_code == 200, exported.content
     assert "attachment" in exported.headers["Content-Disposition"]
     paths = exported.json()["paths"]
     assert {path: operation["get"]["operationId"] for path, operation in paths.items()} == {

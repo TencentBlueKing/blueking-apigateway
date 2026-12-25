@@ -27,7 +27,6 @@ from apigateway.core.models import Gateway
 
 
 class TestDocGenerator:
-    @pytest.mark.no_meta_schema
     @pytest.mark.parametrize(("language", "link_label"), [("zh", "个人令牌说明"), ("en", "Personal Token Guide")])
     @pytest.mark.parametrize("multi_tenant", [False, True])
     @pytest.mark.parametrize(

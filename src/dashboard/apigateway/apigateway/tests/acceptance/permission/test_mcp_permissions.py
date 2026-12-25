@@ -16,6 +16,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
+
 import pytest
 from ddf import G
 from django.urls import reverse
@@ -24,17 +26,19 @@ from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.core.models import Gateway, Stage
+from apigateway.tests.acceptance.helpers import data
 
-from .http_helpers import REQUESTER, data, mcp_grants, mcp_request
+from .http_helpers import REQUESTER, mcp_grants, mcp_request, mcp_resource_grants
 
 
 @pytest.mark.acceptance("permission.mcp-decision-and-reapplication")
 @pytest.mark.parametrize("decision", ["approved", "rejected"])
 def test_mcp_authorization_matches_the_decision(
-    settings, app_client, gateway_admin_client, permission_server, decision
+    settings, app_client, gateway_admin_client, permission_server, fake_resource1, decision
 ):
     settings.ENABLE_ITSM4_PERMISSION_APPLY = False
     requester = app_client(REQUESTER)
+    platform = app_client("developer-center")
     admin = gateway_admin_client(permission_server.gateway)
     scope = {"gateway_id": permission_server.gateway_id, "mcp_server_id": permission_server.id}
     lookup = reverse("openapi.v2.open.mcp_server.app.permissions.apply-records.lookup")
@@ -57,6 +61,7 @@ def test_mcp_authorization_matches_the_decision(
     assert duplicate.status_code == 409, duplicate.content
     assert duplicate.json()["error"]["code"] == "CONFLICT"
     assert permissions() == []
+    assert mcp_resource_grants(platform, permission_server) == []
 
     approval = reverse("mcp_server.app-permission-apply.update_status", kwargs={**scope, "id": record_id})
     response = admin.put(approval, json={"status": decision, "comment": "Reviewed"})
@@ -69,17 +74,24 @@ def test_mcp_authorization_matches_the_decision(
             permission_server.id,
             "apply",
         )
+        assert [
+            (item["resource_name"], item["grant_type"]) for item in mcp_resource_grants(platform, permission_server)
+        ] == [
+            (fake_resource1.name, "sync"),
+        ]
         revoked = admin.delete(reverse("mcp_server.app-permission.destroy", kwargs={**scope, "id": grant["id"]}))
         assert revoked.status_code == 204, revoked.content
     assert permissions() == []
+    assert mcp_resource_grants(platform, permission_server) == []
     (new_record,) = data(mcp_request(requester, permission_server))
     assert new_record["record_id"] != record_id
     assert record_status(new_record["record_id"]) == "pending"
     assert permissions() == []
+    assert mcp_resource_grants(platform, permission_server) == []
 
 
 @pytest.mark.acceptance("permission.mcp-batch-checks-all-tenants-before-ticket-creation")
-def test_mcp_tenant_checks_are_atomic(app_client, permission_server, ticket_api, settings, mocker):
+def test_mcp_tenant_checks_are_atomic(app_client, permission_server, itsm_transport, settings, mocker):
     settings.ENABLE_MULTI_TENANT_MODE = True
     # A caller in the gateway tenant sees both servers while the target application
     # belongs to another tenant and may only apply to the global gateway.
@@ -102,15 +114,16 @@ def test_mcp_tenant_checks_are_atomic(app_client, permission_server, ticket_api,
         url = reverse("openapi.v2.open.mcp_server.app.permissions.apply-records.list")
         return data(platform.get(url, params={"bk_app_code": REQUESTER}))["results"]
 
+    calls, enqueue_tickets = itsm_transport
     for invalid, status, code in [(permission_server, 403, "NO_PERMISSION"), (stopped, 404, "NOT_FOUND")]:
         rejected = mcp_request(platform, shared, invalid)
         assert rejected.status_code == status, rejected.content
         assert rejected.json()["error"]["code"] == code
         assert records() == []
         assert mcp_grants(platform) == []
-        ticket_api.assert_not_called()
+        assert not calls
 
-    ticket_api.side_effect = [{"id": "shared-ticket"}, {"id": "local-ticket"}]
+    enqueue_tickets("shared-ticket", "local-ticket")
     (submitted,) = data(mcp_request(platform, shared))
     assert submitted["itsm_ticket_id"] == "shared-ticket"
     (pending,) = records()
@@ -121,7 +134,8 @@ def test_mcp_tenant_checks_are_atomic(app_client, permission_server, ticket_api,
     assert allowed["mcp_server_id"] == permission_server.id
     assert allowed["itsm_ticket_id"] == "local-ticket"
     assert [
-        (call.args[2]["form_data"]["bk_app_code"], call.kwargs["tenant_id"]) for call in ticket_api.call_args_list
+        (json.loads(call.request.body)["form_data"]["bk_app_code"], call.request.headers["X-Bk-Tenant-Id"])
+        for call in calls
     ] == [
         (REQUESTER, "system"),
         ("global-app", permission_server.gateway.tenant_id),

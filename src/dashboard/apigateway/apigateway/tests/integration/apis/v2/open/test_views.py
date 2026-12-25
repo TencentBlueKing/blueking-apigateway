@@ -59,7 +59,7 @@ from apigateway.biz.skill import (
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, ResourceKindEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, Resource, Stage
-from apigateway.tests.utils.skill import create_skill
+from apigateway.tests.utils.skill_db import create_skill
 from apigateway.tests.utils.testing import get_response_json
 
 

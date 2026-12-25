@@ -22,8 +22,6 @@ import redis
 from apigateway.common import cache
 from apigateway.common.cache import cache_on_arguments
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.fixture
 def redis_client(mocker):

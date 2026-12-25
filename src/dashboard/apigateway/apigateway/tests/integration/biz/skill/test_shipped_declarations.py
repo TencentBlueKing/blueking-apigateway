@@ -25,7 +25,8 @@ from apigateway.biz.skill.declaration import SkillDeclaration, parse_declaration
 from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.biz.skill.resource_loader import ReleasedResourceProvider
 from apigateway.biz.skill.validator import load_resources, validate_declaration
-from apigateway.tests.utils.skill import FIXTURES_DIR, release_fixture_gateway
+from apigateway.tests.utils.skill import FIXTURES_DIR
+from apigateway.tests.utils.skill_db import release_fixture_gateway
 
 pytestmark = pytest.mark.django_db
 

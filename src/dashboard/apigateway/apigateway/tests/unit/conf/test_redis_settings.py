@@ -23,8 +23,6 @@ from django.core.exceptions import ImproperlyConfigured
 
 from apigateway.conf import default
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.fixture(autouse=True)
 def redis_env(monkeypatch):

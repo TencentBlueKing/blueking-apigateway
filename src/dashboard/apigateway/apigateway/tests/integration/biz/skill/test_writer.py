@@ -33,7 +33,8 @@ from apigateway.biz.skill.writer import (
     save_skill_version,
 )
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.skill import create_skill, set_version
+from apigateway.tests.utils.skill import set_version
+from apigateway.tests.utils.skill_db import create_skill
 from apigateway.tests.utils.testing import require_value
 
 pytestmark = pytest.mark.django_db

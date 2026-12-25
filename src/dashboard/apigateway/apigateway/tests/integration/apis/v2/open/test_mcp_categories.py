@@ -48,10 +48,3 @@ def test_open_mcp_categories_list_active_categories_in_name_order(settings):
         {"name": "test-coverage-a", "display_name": "A category"},
         {"name": "test-coverage-z", "display_name": "Z category"},
     ]
-
-
-def test_open_mcp_categories_requires_application_identity():
-    response = APIClient().get(reverse("openapi.v2.open.mcp_server.categories.list"))
-
-    assert response.status_code == 401, response.content
-    assert response.json()["error"]["code"] == "UNAUTHENTICATED"

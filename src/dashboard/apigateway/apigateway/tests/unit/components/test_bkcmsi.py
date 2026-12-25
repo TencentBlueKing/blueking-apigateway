@@ -24,8 +24,6 @@ from bkapi_component.open.client import Client
 from apigateway.components.bkcmsi import CMSIComponent
 from apigateway.tests.utils.testing import load_required_json
 
-pytestmark = pytest.mark.no_meta_schema
-
 SEND_RTX_URL = "https://esb.example.com/api/c/compapi/v2/cmsi/send_rtx/"
 
 

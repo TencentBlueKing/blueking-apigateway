@@ -18,13 +18,10 @@
 #
 from django.urls import reverse
 
+from apigateway.tests.acceptance.helpers import data
+
 REQUESTER = "acceptance-requester"
 APPLICANT = "app-owner"
-
-
-def data(response):
-    assert response.status_code == 200, response.content
-    return response.json()["data"]
 
 
 def resource_request(client, gateway, *resources):
@@ -52,9 +49,22 @@ def mcp_request(client, *servers, app_code=REQUESTER):
     )
 
 
-def app_grants(client, dimension="resource"):
+def app_grants(client, dimension="resource", *, gateway_name=None):
     url = reverse("openapi.v2.open.app.permissions.list")
-    return data(client.get(url, params={"grant_dimension": dimension}))["results"]
+    params = {"grant_dimension": dimension}
+    if gateway_name is not None:
+        params["gateway_name"] = gateway_name
+    return data(client.get(url, params=params))["results"]
+
+
+def mcp_resource_grants(client, server):
+    url = reverse("openapi.v2.open.gateway.app.permissions.list")
+    params = {
+        "grant_dimension": "resource",
+        "gateway_name": server.gateway.name,
+        "target_app_code": f"v_mcp_{server.id}_{REQUESTER}",
+    }
+    return data(client.get(url, params=params))["results"]
 
 
 def mcp_grants(client):

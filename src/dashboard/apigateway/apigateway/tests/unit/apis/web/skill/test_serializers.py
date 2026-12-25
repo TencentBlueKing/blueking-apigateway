@@ -19,8 +19,6 @@ import pytest
 
 from apigateway.apis.web.skill.serializers import SkillBasicInfoInputSLZ
 
-pytestmark = pytest.mark.no_meta_schema
-
 VALID_DATA = {
     "display_name": "发布核对",
     "display_name_en": "Release Check",

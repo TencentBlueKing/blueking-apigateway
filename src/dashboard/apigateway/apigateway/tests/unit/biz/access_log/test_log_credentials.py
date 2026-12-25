@@ -26,7 +26,6 @@ from apigateway.biz.mcp_server_log.es_query import _parse_hits
 from apigateway.biz.mcp_server_log.log_search import MCPServerLogSearchClient
 from apigateway.utils.log_scrubber import LogDataScrubber
 
-pytestmark = pytest.mark.no_meta_schema
 HIDDEN = "正文已屏蔽：截断或格式未知，无法可靠脱敏"
 
 

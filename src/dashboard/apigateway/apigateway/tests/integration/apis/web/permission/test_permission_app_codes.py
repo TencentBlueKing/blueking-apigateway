@@ -17,18 +17,27 @@
 # to the current version of the project delivered to anyone in the future.
 #
 
+import pytest
 from ddf import G
 
 from apigateway.apps.permission.constants import GrantTypeEnum
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
-from apigateway.core.models import Gateway
+from apigateway.core.models import Gateway, Resource
 
 
+@pytest.mark.django_db
 def test_permission_app_codes_merge_grants_for_current_gateway(request_view, fake_gateway, fake_resource):
-    AppGatewayPermission.objects.create(gateway=fake_gateway, bk_app_code="both-scopes")
-    AppGatewayPermission.objects.create(gateway=fake_gateway, bk_app_code="gateway-only")
-    AppGatewayPermission.objects.create(gateway=G(Gateway), bk_app_code="other-gateway")
-    for app_code in ("both-scopes", "resource-only"):
+    AppGatewayPermission.objects.create(gateway=fake_gateway, bk_app_code="z-gateway-only")
+    AppGatewayPermission.objects.create(gateway=fake_gateway, bk_app_code="m-both-scopes")
+    other_gateway = G(Gateway)
+    AppGatewayPermission.objects.create(gateway=other_gateway, bk_app_code="other-gateway")
+    AppResourcePermission.objects.create(
+        gateway=other_gateway,
+        bk_app_code="other-resource",
+        resource_id=G(Resource, gateway=other_gateway).id,
+        grant_type=GrantTypeEnum.INITIALIZE.value,
+    )
+    for app_code in ("m-both-scopes", "a-resource-only"):
         AppResourcePermission.objects.create(
             gateway=fake_gateway,
             bk_app_code=app_code,
@@ -41,4 +50,4 @@ def test_permission_app_codes_merge_grants_for_current_gateway(request_view, fak
     )
 
     assert response.status_code == 200
-    assert response.json()["data"] == ["both-scopes", "gateway-only", "resource-only"]
+    assert response.json()["data"] == ["a-resource-only", "m-both-scopes", "z-gateway-only"]

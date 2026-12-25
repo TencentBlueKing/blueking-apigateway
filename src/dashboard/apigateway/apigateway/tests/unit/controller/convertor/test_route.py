@@ -33,8 +33,6 @@ from apigateway.controller.models.constants import HttpMethodEnum
 from apigateway.controller.release_data import PluginData, StageBackendConfig
 from apigateway.core.constants import BackendKindEnum, BackendTypeEnum, ProxyTypeEnum, ResourceKindEnum
 
-pytestmark = pytest.mark.no_meta_schema
-
 APISIX_VERSION_3_13 = DataPlaneApisixVersionEnum.V3_13.value
 APISIX_VERSION_3_16 = DataPlaneApisixVersionEnum.V3_16.value
 

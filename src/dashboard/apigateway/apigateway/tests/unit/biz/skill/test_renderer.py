@@ -33,8 +33,6 @@ from apigateway.tests.utils.skill import (
 )
 from apigateway.tests.utils.static_provider import StaticResourceProvider
 
-pytestmark = pytest.mark.no_meta_schema
-
 YAML_BLOCK_PATTERN = re.compile(r"^( *)```yaml\n(.*?)^\1```$", re.MULTILINE | re.DOTALL)
 
 

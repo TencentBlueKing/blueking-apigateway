@@ -21,6 +21,7 @@ import pytest
 from apigateway.tests import conftest as project_tests
 
 pytest_plugins = ["pytester"]
+pytestmark = pytest.mark.no_meta_schema
 
 
 @pytest.mark.parametrize(
@@ -62,6 +63,24 @@ def test_migration_selection_includes_unmarked_migration_files(pytester, express
     ("layer", "source", "message"),
     [
         ("unit", "@pytest.mark.django_db\ndef test_bad(): pass", "database tests"),
+        (
+            "unit",
+            "from django import test\nclass Base(test.TestCase): pass\nclass TestCase(Base):\n    def test_sql(self): pass",
+            "Django TestCase",
+        ),
+        ("unit", "def test_bad(django_db_blocker): pass", "database tests"),
+        ("unit", "def test_bad(unblock): pass", "database tests"),
+        ("acceptance", "@pytest.mark.acceptance('case')\ndef test_bad(rf, live_server): pass", "client tests"),
+        (
+            "acceptance",
+            "@pytest.mark.acceptance('case', unknown=True)\ndef test_bad(live_server): pass",
+            "scenario-id",
+        ),
+        (
+            "acceptance",
+            "@pytest.mark.acceptance('case')\ndef test_one(live_server): pass\n@pytest.mark.acceptance(scenario='case')\ndef test_two(live_server): pass",
+            "duplicate scenario",
+        ),
         ("unit", "def test_bad(indirect_db): pass", "database tests"),
         ("unit", "def test_bad(indirect_client): pass", "client tests"),
         ("unit", "def test_bad(async_client): pass", "client tests"),
@@ -86,6 +105,10 @@ def test_rejects_misplaced_tests_at_collection(pytester, monkeypatch, layer, sou
         @pytest.fixture
         def indirect_client(client):
             return client
+
+        @pytest.fixture
+        def unblock(django_db_blocker):
+            return django_db_blocker
 
         @pytest.fixture
         def indirect_db(db):

@@ -8,12 +8,23 @@ from pathlib import Path
 PACKAGE = Path("apigateway/apigateway")
 LAYERS = {"unit", "integration", "acceptance"}
 VIEW_HELPERS = {"request_view", "request_to_view", "request_factory"}
-UNIT_FIXTURES = {"db", "transactional_db", "django_db_reset_sequences", "django_db_serialized_rollback", "live_server"}
+CLIENT_FIXTURES = {"client", "async_client", "admin_client"}
+UNIT_FIXTURES = {
+    "django_db_blocker",
+    "django_db_setup",
+    "db",
+    "transactional_db",
+    "django_db_reset_sequences",
+    "django_db_serialized_rollback",
+    "live_server",
+}
 REQUEST_FACTORIES = {"RequestFactory", "AsyncRequestFactory", "APIRequestFactory"}
 DJANGO_TEST_HELPERS = {
     "Client",
     "AsyncClient",
     "LiveServerTestCase",
+    "SimpleTestCase",
+    "*",
     "TestCase",
     "TransactionTestCase",
 }
@@ -53,6 +64,12 @@ def blocked_helper(name: str, layer: str | None) -> bool:
     module, _, member = name.rpartition(".")
     if layer in {"unit", "acceptance"} and module.startswith("apigateway.tests.") and member in VIEW_HELPERS:
         return True
+    if (
+        layer == "acceptance"
+        and module == "apigateway.tests.utils.testing"
+        and member in {"APIRequestFactory", "create_request", "*"}
+    ):
+        return True
     if module == "rest_framework.test":
         return layer == "acceptance" or member not in REQUEST_FACTORIES
     if module.startswith("django.test"):
@@ -91,9 +108,11 @@ def patch_target(node: ast.Call, aliases: dict[str, str]) -> str:
         "unittest.mock.patch",
         "unittest.mock.patch.object",
         "unittest.mock.patch.multiple",
+        "unittest.mock.patch.dict",
         "mocker.patch",
         "mocker.patch.object",
         "mocker.patch.multiple",
+        "mocker.patch.dict",
         "monkeypatch.setattr",
     }:
         return ""
@@ -104,9 +123,9 @@ def patch_target(node: ast.Call, aliases: dict[str, str]) -> str:
 
 
 def internal_patch(name: str) -> bool:
-    if name.startswith(("apigateway.biz.", "apigateway.service.")):
-        return True
-    return name.startswith("apigateway.apis.") and bool({"views", "permissions"} & set(name.split(".")))
+    return name.startswith("apigateway.") and not name.startswith(
+        ("apigateway.components.", "apigateway.utils.redis_utils.", "apigateway.tests.")
+    )
 
 
 def acceptance_call_issue(node: ast.Call, aliases: dict[str, str]) -> str | None:
@@ -119,7 +138,10 @@ def acceptance_call_issue(node: ast.Call, aliases: dict[str, str]) -> str | None
         and isinstance(node.args[1].value, str)
         and node.args[1].value in IDENTITY_FIELDS
     )
-    if targets_request or call.rpartition(".")[2] in {"force_authenticate", "force_login", "aforce_login"}:
+    if targets_request or (
+        isinstance(node.func, ast.Attribute)
+        and node.func.attr in {"force_authenticate", "force_login", "aforce_login"}
+    ):
         return "acceptance tests must establish request identity through the client."
 
     target = patch_target(node, aliases)
@@ -129,18 +151,18 @@ def acceptance_call_issue(node: ast.Call, aliases: dict[str, str]) -> str | None
 
 
 def node_issue(node: ast.arg | ast.Name | ast.Attribute | ast.Call, layer: str, aliases: dict[str, str]) -> str | None:
-    blocked = VIEW_HELPERS | UNIT_FIXTURES if layer == "unit" else VIEW_HELPERS
+    blocked = VIEW_HELPERS | (UNIT_FIXTURES if layer == "unit" else {"rf", "async_rf"})
     if isinstance(node, ast.arg) and node.arg in blocked:
         return f"{layer} tests cannot take the {node.arg} fixture."
     if isinstance(node, ast.Name) and node.id in VIEW_HELPERS:
         return f"{layer} tests cannot use {node.id}."
     if layer == "acceptance" and request_identity_assignment(node):
         return "acceptance tests must establish request identity through the client."
-    if isinstance(node, ast.Call) and dotted_name(node.func).endswith(".as_view"):
+    if isinstance(node, ast.Attribute) and blocked_helper(name := resolved_name(node, aliases), layer):
+        return f"{layer} tests cannot use {name}."
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "as_view":
         return f"{layer} tests cannot call as_view()."
-    if layer == "acceptance" and isinstance(node, ast.Call):
-        return acceptance_call_issue(node, aliases)
-    return None
+    return acceptance_call_issue(node, aliases) if layer == "acceptance" and isinstance(node, ast.Call) else None
 
 
 def check_file(path: Path, root: Path) -> list[tuple[int, str]]:
@@ -163,6 +185,12 @@ def check_file(path: Path, root: Path) -> list[tuple[int, str]]:
     if layer in {"unit", "acceptance"}:
         aliases = {local: name for _, name, local in imports if not name.startswith(f"{local}.")}
         for node in ast.walk(tree):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+                issues.extend(
+                    (arg.lineno, f"{layer} tests cannot take the {arg.arg} fixture.")
+                    for arg in node.args.args + node.args.kwonlyargs
+                    if arg.arg in CLIENT_FIXTURES
+                )
             if not isinstance(node, (ast.arg, ast.Name, ast.Attribute, ast.Call)):
                 continue
             issue = node_issue(node, layer, aliases)
@@ -173,8 +201,16 @@ def check_file(path: Path, root: Path) -> list[tuple[int, str]]:
 
 def main() -> int:
     failed = False
-    for root in (PACKAGE / "tests", *sorted((PACKAGE / "editions").glob("*/tests"))):
+    # editionctl links the active overlay into tests/. Check in-tree sources
+    # even before activation, without linting unrelated external checkouts.
+    seen = set()
+    editions = sorted((PACKAGE / "editions").glob("*"))
+    for root in (PACKAGE / "tests", *(edition / "tests" for edition in editions if not edition.is_symlink())):
         for path in sorted(root.rglob("*.py")):
+            source = path.resolve()
+            if source in seen:
+                continue
+            seen.add(source)
             for line, issue in check_file(path, root):
                 print(f"{path}:{line}: {issue}")
                 failed = True

@@ -21,6 +21,8 @@ import sys
 
 import pytest
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.mark.parametrize("log_level", ["DEBUG", "INFO"])
 def test_httpx2_request_logs_do_not_expose_credentials(log_level):

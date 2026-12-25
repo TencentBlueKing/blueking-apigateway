@@ -32,7 +32,7 @@ from apigateway.biz.skill.manager import delete_skill, set_current_version, set_
 from apigateway.biz.skill.package import build_skill_package_files
 from apigateway.common.error_codes import APIError
 from apigateway.core.models import Gateway
-from apigateway.tests.utils.skill import create_skill
+from apigateway.tests.utils.skill_db import create_skill
 
 pytestmark = pytest.mark.django_db
 

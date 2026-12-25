@@ -20,8 +20,6 @@ from opentelemetry.sdk.trace.sampling import Sampler
 
 from apigateway.tracing.otel import setup_trace_config
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.mark.parametrize("sampler_name", ["traceidratio", "parentbased_traceidratio"])
 def test_ratio_sampler_is_instantiated(mocker, monkeypatch, settings, sampler_name):

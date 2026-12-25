@@ -22,7 +22,6 @@ import pytest
 from apigateway.utils.csv import sanitize_csv_cell
 
 
-@pytest.mark.no_meta_schema
 @pytest.mark.parametrize(
     "value, expected",
     [

@@ -28,6 +28,7 @@ from apigateway.controller.distributor.connection import (
 )
 from apigateway.controller.distributor.etcd import GatewayResourceDistributor, GlobalResourceDistributor, SyncFail
 
+APISIX_VERSION_3_13 = DataPlaneApisixVersionEnum.V3_13.value
 APISIX_VERSION_3_16 = DataPlaneApisixVersionEnum.V3_16.value
 
 
@@ -267,10 +268,6 @@ def test_gateway_distributor_reports_failed_resources(mocker, operation):
     assert success is False
     assert "sync resources failed" in message
     registry.sync_resources_by_key_prefix.assert_called_once_with([mocker.sentinel.resource])
-
-
-APISIX_VERSION_3_13 = DataPlaneApisixVersionEnum.V3_13.value
-APISIX_VERSION_3_16 = DataPlaneApisixVersionEnum.V3_16.value
 
 
 class TestGatewayResourceDistributor:

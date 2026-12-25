@@ -24,8 +24,9 @@ from django.urls import reverse
 
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.core.models import Gateway, Resource
+from apigateway.tests.acceptance.helpers import data
 
-from .http_helpers import APPLICANT, REQUESTER, app_grants, data, resource_request
+from .http_helpers import APPLICANT, REQUESTER, app_grants, resource_request
 
 
 @pytest.mark.acceptance("permission.partial-approval-is-visible-to-owner")
@@ -134,6 +135,7 @@ def test_renew_and_revoke_keep_other_grants(
     url = reverse("permissions.app-permissions.batch_destroy", kwargs={"gateway_id": fake_gateway.id})
     forbidden = admin.request("DELETE", url, json={"resource_dimension_ids": [renewed["id"], builtin.id]})
     assert forbidden.status_code == 400, forbidden.content
+    assert forbidden.json()["error"]["code"] == "INVALID_ARGUMENT"
     assert resources() == updated
     assert app_grants(public) == builtin_grants
 

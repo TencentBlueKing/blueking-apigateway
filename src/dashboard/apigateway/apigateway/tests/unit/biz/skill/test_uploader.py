@@ -16,12 +16,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
-import yaml
 
 from apigateway.biz.skill.uploader import (
     check_declaration_yaml,
 )
 from apigateway.tests.utils.skill import (
+    break_declaration_fields,
+    dump_declaration_yaml,
     gateway_skill_data,
 )
 
@@ -31,23 +32,12 @@ def data(job_plan_data):
     return gateway_skill_data(job_plan_data)
 
 
-def _dump(data) -> str:
-    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
-
-
-def _break_fields(data) -> dict:
-    data["version"] = "1.0"
-    data["orchestration"]["steps"][0]["if"] = True
-    data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud-get_job_instance_status"
-    return data
-
-
 class TestCheckDeclarationYaml:
     def test_ok(self, data):
-        assert check_declaration_yaml(_dump(data)) == []
+        assert check_declaration_yaml(dump_declaration_yaml(data)) == []
 
     def test_all_field_errors(self, data):
-        errors = check_declaration_yaml(_dump(_break_fields(data)))
+        errors = check_declaration_yaml(dump_declaration_yaml(break_declaration_fields(data)))
 
         assert [(item.file, item.field) for item in errors] == [
             ("declaration.yaml", "version"),

@@ -24,7 +24,6 @@ from apigateway.apis.web.metrics.serializers import MetricsQueryRangeInputSLZ
 from apigateway.apis.web.validators import MetricsTimeRangeValidator
 
 
-@pytest.mark.no_meta_schema
 @pytest.mark.parametrize(
     "time_params, valid",
     [
@@ -64,7 +63,6 @@ def test_metrics_time_range(time_params, valid):
             validate(time_params)
 
 
-@pytest.mark.no_meta_schema
 @pytest.mark.parametrize(
     "time_params, field",
     [
@@ -84,7 +82,6 @@ def test_serializer_rejects_invalid_time_fields(metrics_endpoint, time_params, f
     assert field in serializer.errors
 
 
-@pytest.mark.no_meta_schema
 @pytest.mark.parametrize("language", ["en", "zh-hans"])
 @pytest.mark.parametrize(
     "time_params, english_error, chinese_error",

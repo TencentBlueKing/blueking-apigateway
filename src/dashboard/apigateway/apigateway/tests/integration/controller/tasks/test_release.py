@@ -25,6 +25,8 @@ from celery import current_app
 from apigateway.controller.tasks.release import _release_gateway, update_release_data_after_success
 from apigateway.core.constants import ReleaseHistoryStatusEnum
 
+pytestmark = pytest.mark.no_meta_schema
+
 
 @pytest.mark.parametrize(
     "module_name, task_name",

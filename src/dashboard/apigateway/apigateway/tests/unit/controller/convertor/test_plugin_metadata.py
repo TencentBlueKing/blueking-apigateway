@@ -19,8 +19,6 @@ import pytest
 
 from apigateway.controller.convertor.plugin_metadata import PluginMetadataConvertor
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 @pytest.mark.parametrize("apisix_version", ["3.13", "3.16", "3.18"])
 def test_file_logger_metadata_includes_request_size_fields(apisix_version):

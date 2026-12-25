@@ -27,8 +27,6 @@ from apigateway.controller.registry.etcd import EtcdRegistry
 if TYPE_CHECKING:
     from apigateway.controller.models.base import ApisixModel
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 class TestEtcdRegistry:
     """Test EtcdRegistry class"""

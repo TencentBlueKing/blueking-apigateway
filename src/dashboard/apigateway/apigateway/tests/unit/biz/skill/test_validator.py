@@ -23,8 +23,6 @@ from apigateway.biz.skill.validator import MissingResource, validate_declaration
 from apigateway.tests.utils.skill import GOLDEN_NAMES, add_fixture_resource, add_step, load_declaration_data
 from apigateway.tests.utils.static_provider import StaticResourceProvider
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 def _validate(data: dict, provider):
     return validate_declaration(parse_declaration(data), provider)

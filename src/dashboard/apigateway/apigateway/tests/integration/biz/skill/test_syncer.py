@@ -25,7 +25,8 @@ from apigateway.apps.skill.models import SkillMetadata, SkillVersion, SkillVersi
 from apigateway.biz.skill import SkillSyncStatusEnum, check_platform_declarations, save_platform_skills
 from apigateway.biz.skill.renderer import render_skill_body
 from apigateway.biz.skill.writer import save_skill_version_content
-from apigateway.tests.utils.skill import release_fixture_gateway, release_resources, set_version
+from apigateway.tests.utils.skill import set_version
+from apigateway.tests.utils.skill_db import release_fixture_gateway, release_resources
 from apigateway.tests.utils.static_provider import fixture_resource_schema
 from apigateway.tests.utils.testing import require_value
 

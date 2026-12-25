@@ -27,8 +27,6 @@ import pytest
 
 from apigateway.utils.archivefile import ArchiveValidationError, TgzArchiveFile, ZipArchiveFile
 
-pytestmark = pytest.mark.no_meta_schema
-
 
 def _make_temp_files(output_dir, faker):
     os.makedirs(os.path.join(output_dir, "zh"))

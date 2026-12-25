@@ -22,7 +22,7 @@ from zipfile import ZipFile
 import pytest
 from django.urls import reverse
 
-from .helpers import openapi, read
+from apigateway.tests.acceptance.helpers import openapi, read
 
 
 @pytest.mark.acceptance("resource.document-import-isolation")
@@ -70,6 +70,7 @@ def test_document_import_only_changes_selected_resource_and_language(
         }
     )
     assert seeded.status_code == 201, seeded.content
+    assert documents("orders")["en"].strip() == "Original English"
     original = documents("catalog")
     assert original["zh"].strip() == "Original catalog"
     imported = admin.post(
@@ -85,5 +86,6 @@ def test_document_import_only_changes_selected_resource_and_language(
     # ConfigMap metadata directories are ignored, including when only hidden copies remain.
     invalid = upload({"zh/..timestamp/orders.md": "Hidden replacement", "readme.txt": "Not a resource doc"})
     assert invalid.status_code == 400, invalid.content
+    assert invalid.json()["error"]["code"] == "INVALID_ARGUMENT"
     assert documents("orders") == saved
     assert documents("catalog") == original

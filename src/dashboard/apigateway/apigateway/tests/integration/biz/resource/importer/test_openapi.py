@@ -36,6 +36,7 @@ from apigateway.biz.resource.importer import sync_openapi_resources_from_content
 from apigateway.core.constants import DEFAULT_BACKEND_NAME
 from apigateway.core.models import Backend, Gateway, Proxy, Resource
 from apigateway.service.resource_version import BaseExporter, OpenAPIExportManager
+from apigateway.tests.utils.openapi import name_only_backend_document
 from apigateway.tests.utils.testing import require_value
 from apigateway.utils.yaml import yaml_dumps, yaml_loads
 
@@ -877,7 +878,7 @@ class TestOpenAPIImportManagerParse:
         return manager
 
     def test_validate_rejects_oauth2_client_without_user_authentication(self):
-        data = self._name_only_backend_document("2.0", "ai")
+        data = name_only_backend_document("2.0", "ai")
         extension = data["paths"]["/chat"]["post"]["x-bk-apigateway-resource"]
         extension["backend"]["name"] = DEFAULT_BACKEND_NAME
         extension["authConfig"] = {
@@ -931,27 +932,6 @@ class TestOpenAPIImportManagerParse:
         assert len(errors) == 1
         for code in plugin_codes:
             assert code in errors[0].message
-
-    @staticmethod
-    def _name_only_backend_document(openapi_version, resource_kind):
-        extension = {"backend": {"name": "openai-primary"}}
-        if resource_kind is not None:
-            extension["kind"] = resource_kind
-
-        version = {"swagger": openapi_version} if openapi_version == "2.0" else {"openapi": openapi_version}
-        return {
-            **version,
-            "info": {"version": "0.1", "title": "Test"},
-            "paths": {
-                "/chat": {
-                    "post": {
-                        "operationId": "chat",
-                        "responses": {"200": {"description": "OK"}},
-                        "x-bk-apigateway-resource": extension,
-                    }
-                }
-            },
-        }
 
     def test_parse_swagger2_dict(self):
         data = {

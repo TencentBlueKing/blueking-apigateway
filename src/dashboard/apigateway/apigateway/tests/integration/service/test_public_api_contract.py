@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.no_meta_schema
+
 SERVICE_DIR = Path(__file__).resolve().parents[3] / "service"
 
 

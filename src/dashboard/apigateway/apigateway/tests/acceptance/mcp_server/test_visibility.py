@@ -55,6 +55,13 @@ def test_private_mcp_server_detail_requires_user_entrypoint_and_gateway_admin(
         role=GatewayRoleEnum.ADMINISTRATOR.value,
         expires=timezone.now() + timedelta(days=30),
     )
+    G(
+        GatewayMember,
+        gateway=gateway,
+        username="operator",
+        role=GatewayRoleEnum.OPERATOR.value,
+        expires=timezone.now() + timedelta(days=30),
+    )
     private_server = G(
         MCPServer,
         name="acceptance-private",
@@ -85,7 +92,7 @@ def test_private_mcp_server_detail_requires_user_entrypoint_and_gateway_admin(
     for client in (application, admin):
         response = client.get(app_url)
         assert response.status_code == 404, response.content
-    for client in (application, other_user):
+    for client in (application, other_user, app_client(username="operator")):
         response = client.get(user_url)
         assert response.status_code == 404, response.content
 

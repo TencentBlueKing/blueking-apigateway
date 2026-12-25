@@ -11,6 +11,20 @@ CHECK_FILE = runpy.run_path(str(GUARD))["check_file"]
 @pytest.mark.parametrize(
     ("path", "source", "message"),
     [
+        ("unit/test_x.py", "from django import test as t\nclass X(t.TestCase): pass", "django.test.TestCase"),
+        ("unit/test_x.py", "from django.test import SimpleTestCase", "cannot import"),
+        ("unit/test_x.py", "from django.test import *", "cannot import"),
+        ("unit/test_x.py", "import rest_framework.test as t\nt.APIClient()", "rest_framework.test.APIClient"),
+        ("unit/test_x.py", "def test_bad(django_db_blocker): pass", "django_db_blocker fixture"),
+        ("unit/test_x.py", "def test_bad(client): pass", "client fixture"),
+        ("acceptance/test_x.py", "from rest_framework import test\ntest.APIClient()", "rest_framework.test.APIClient"),
+        ("acceptance/test_x.py", "import django.test\ndjango.test.RequestFactory()", "django.test.RequestFactory"),
+        ("acceptance/test_x.py", "from apigateway.tests.utils.testing import create_request", "cannot import"),
+        ("acceptance/test_x.py", "def test_bad(async_rf): pass", "async_rf fixture"),
+        ("acceptance/test_x.py", "get_view().as_view()", "cannot call as_view"),
+        ("acceptance/test_x.py", "get_client().force_authenticate()", "establish request identity"),
+        ("acceptance/test_x.py", 'mocker.patch("apigateway.apis.foo.serializers.validate")', "cannot patch internal"),
+        ("acceptance/test_x.py", 'mocker.patch("apigateway.core.models.Gateway")', "cannot patch internal"),
         ("test_unclassified.py", "def test_example(): pass", "Place the test in"),
         ("utils/example_test.py", "def test_example(): pass", "Place the test in"),
         (
@@ -121,6 +135,10 @@ def test_guard_rejects_explicit_layer_violations(tmp_path, path, source, message
             "unit/test_example.py",
             "from rest_framework.test import APIRequestFactory\nfrom django.test import RequestFactory",
         ),
+        (
+            "unit/test_x.py",
+            "from django import test as t\nt.RequestFactory()",
+        ),
         ("unit/apis/test_example.py", "from .. import helper"),
         (
             "integration/test_example.py",
@@ -140,3 +158,22 @@ def test_guard_allows_shared_helpers_and_supported_clients(tmp_path, path, sourc
     sample.parent.mkdir(parents=True, exist_ok=True)
     sample.write_text(source)
     assert CHECK_FILE(sample, tmp_path) == []
+
+
+def test_active_overlay_is_checked_once_and_inactive_external_checkout_is_ignored(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    package = tmp_path / "apigateway/apigateway"
+    dormant = tmp_path / "external/tests"
+    dormant.mkdir(parents=True)
+    (dormant / "test_old_layout.py").write_text("def test_old(): pass")
+    source = package / "editions/ee/tests/unit/test_bad.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("from django.test import TestCase")
+    (package / "editions/te").symlink_to(dormant.parent)
+    active = package / "tests/unit/test_bad.py"
+    active.parent.mkdir(parents=True)
+    active.symlink_to(source)
+    assert runpy.run_path(str(GUARD))["main"]() == 1
+    (diagnostic,) = capsys.readouterr().out.splitlines()
+    assert "tests/unit/test_bad.py" in diagnostic
+    assert "django.test.TestCase" in diagnostic

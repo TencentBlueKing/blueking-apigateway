@@ -62,10 +62,19 @@ def test_rejected_health_check_update_keeps_stage_configuration(gateway_admin_cl
     assert backend["id"] == fake_backend.id
     assert backend["config"]["checks"]["active"]["healthy"]["http_statuses"] == [200, 204]
 
+    def audits():
+        logs = reverse("audit.logs.list", kwargs={"gateway_id": fake_stage.gateway_id})
+        result = client.get(logs, params={"op_type": "modify", "op_object_type": "stage"})
+        assert result.status_code == 200, result.content
+        return result.json()["data"]["count"]
+
+    committed = audits()
+    assert committed > 0
     rejected = update("invalid configuration", [])
     assert rejected.status_code == 400, rejected.content
     assert "http_statuses" in rejected.json()["error"]["message"]
 
+    assert audits() == committed
     reread = client.get(url)
     assert reread.status_code == 200, reread.content
     current = reread.json()["data"]

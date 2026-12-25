@@ -24,8 +24,6 @@ from apigateway.apps.skill.constants import SkillTypeEnum
 from apigateway.biz.skill.constants import PLATFORM_SKILL_AUTHOR, SKILL_SOURCE
 from apigateway.biz.skill.frontmatter import format_skill_datetime, render_frontmatter
 
-pytestmark = pytest.mark.no_meta_schema
-
 # 2026-10-29T10:00:00Z
 PUBLISHED_AT = datetime.datetime(2026, 10, 29, 18, 0, 0, 123456, tzinfo=datetime.timezone(datetime.timedelta(hours=8)))
 

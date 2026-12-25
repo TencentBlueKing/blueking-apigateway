@@ -54,7 +54,7 @@ from apigateway.core.models import (
     Resource,
     Stage,
 )
-from apigateway.tests.utils.skill import create_skill
+from apigateway.tests.utils.skill_db import create_skill
 
 
 class _ResourceCountCase(TypedDict):

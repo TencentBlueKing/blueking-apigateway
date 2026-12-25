@@ -23,22 +23,28 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 | [L3 验收](apigateway/apigateway/tests/acceptance/) | 按用户目标组织。使用不同角色通过本机真实 HTTP 操作并回读结果 | [配置保存成功后错误更新保留旧配置](apigateway/apigateway/tests/acceptance/stage/test_health_check_update.py) |
 
 - L1、L2 保留被测模块路径。一个源文件涉及两层时分开写。数据库唯一性校验归 L2，
-  不访问数据库的字段规则归 L1。测试数据工具放在 [utils](apigateway/apigateway/tests/utils/)，
+  不访问数据库的字段规则归 L1。用替身模拟单个依赖的返回或异常来验证独立规则可以放在 L1。
+  查询、过滤、事务语义应在 L2 使用真实测试库验证。路由注册、跨模块调用、网络协议和子进程
+  契约也归 L2，无需访问数据库时标记 `no_meta_schema`。
+  测试数据工具放在 [utils](apigateway/apigateway/tests/utils/)，
   只供一层使用的 Fixture 就近放置。禁止跨层导入。
 - L3 每个场景用 `@pytest.mark.acceptance("业务域.稳定场景名")` 关联验收标准。
+  也可以用 `scenario=` 指定场景名。不同测试函数不得共用同一个场景名，同一函数的参数化用例可共用。
   用例名写清操作和预期。复用 [身份客户端](apigateway/apigateway/tests/acceptance/conftest.py)。
   前置数据可用 DDF，过程走接口，检查业务结果、拒绝路径及失败后的状态。
   不注入 request 身份、不替换内部业务逻辑。必要时只模拟外部依赖并说明验证边界。
 - L3 使用 pytest-django 的 `live_server` 和 `httpx2`。每个 worker 在本机随机端口启动 Django，
   使用独立的内存 SQLite。不同 Agent 各用一个 worktree，避免共享 edition 链接和清理文件。
   Web 使用模拟登录服务、仅限本机的 Cookie 和 CSRF，应用调用使用测试密钥签发的 JWT。
-  事务提交后正常触发回调，在 Celery 发送任务处停止。发布场景验证 Dashboard 选择的版本快照。
+  事务提交后正常触发回调，在 Celery 发送任务处停止。发布场景验证版本快照及投递的发布 ID 和数据面 ID。
+  测试入口在 Django 启动前固定单租户默认值，多租户场景在用例中显式覆盖。
   真实数据库锁、网关转发、异步下发和浏览器操作
   仍需对应环境验证。现有 Bruno 和 BDD 要求不变。
 - `lint-check` 检查文件位置、跨层导入和显式违规调用。pytest 收集时检查数据库 Fixture 依赖、
-  迁移及验收标记。评审时仍需检查间接 Mock 和场景归属。
-- [匿名访问矩阵](apigateway/apigateway/tests/integration/apis/test_anonymous_access.py) 从 DRF 路由收集
-  应用 API，区分 v1、Web/v2 的错误结构。公开接口和独立 token 回调须单列行为断言。
+  迁移及验收标记。L1 禁止 Django 测试类和放开数据库访问的 fixture。
+  L3 的测试函数执行期间必须有请求抵达当前 `live_server`。评审时仍需检查间接 Mock 和场景归属。
+- [匿名访问矩阵](apigateway/apigateway/tests/integration/apis/test_anonymous_access.py) 覆盖 DRF 枚举器发现的
+  Dashboard 路由，包含账户信息接口。普通 Django 视图不在范围内。区分 v1、Web/v2 的错误结构。公开接口和独立 token 回调须单列行为断言。
   该矩阵不代表已验证每个接口的正常业务、权限范围和写入副作用。
 
 ## 按业务选择 L3 验收
@@ -56,6 +62,9 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 | [stage](apigateway/apigateway/tests/acceptance/stage/) | 环境变量和后端配置隔离、健康检查、AI 凭据掩码和引用保护 |
 | [mcp_server](apigateway/apigateway/tests/acceptance/mcp_server/) | 管理端编辑后不同调用者看到的服务、别名、标签和安装信息 |
 | [skill](apigateway/apigateway/tests/acceptance/skill/) | 安装包内容、版本覆盖确认及归档前后的下载权限 |
+
+以下两项未作为验收标准，需另行确认行为后再补回归。旧版 MCP 批查的同租户私有服务可见性
+需确认兼容约定。同一压缩包内同资源同语言的重复文档需明确冲突处理方式，并覆盖新建和更新两条路径。
 
 ## 选择测试范围
 
@@ -91,9 +100,10 @@ L1 默认 4 个 worker，L3 默认单进程。L2、全量和快跑默认 `TEST_W
 例如 8 个 worker 中，2 个跑迁移专项，1 个跑需要额外数据库的测试，其余 5 个跑普通集成测试。
 [分组入口](apigateway/apigateway/tests/integration_groups.py) 在建库前按 pytest 标记和 Django 类声明分配用例，
 迁移标记优先。各组均启用真实迁移，独立建库。入口核对完整用例 ID 和各组并集，漏跑、重复或任一组失败都会返回非零。
-各组临时缓存分开写，完成后合并失败记录供 `test-lf` 使用。
+各组实时输出进度。每个完成收集的 worker 独立写清单，允许崩溃后替补。
+各组临时缓存分开写，完成后合并失败记录供 `test-lf` 使用。清单缺失或校验失败时保留旧记录和本次已知失败。
 
-`TEST_WORKERS=0` 可单进程调试。少于 6 个 worker 或通过 `PYTEST_ADDOPTS` 传入筛选、报告等参数时，
+`TEST_WORKERS=0` 可单进程调试。少于 6 个 worker 或通过命令行、`PYTEST_ADDOPTS` 传入筛选、报告等参数时，
 L2 沿用单次 pytest 调用。仅传 `--durations=…`、`--durations-min=…`、`--tb=…` 时仍支持分组。
 `make test` 保留原有全量门禁，不启用该分组。
 

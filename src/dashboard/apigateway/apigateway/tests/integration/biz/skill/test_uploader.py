@@ -16,7 +16,6 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import pytest
-import yaml
 
 from apigateway.apps.skill.constants import SkillStatusEnum
 from apigateway.apps.skill.models import SkillMetadata, SkillVersion
@@ -31,11 +30,13 @@ from apigateway.core.models import Gateway
 from apigateway.tests.utils.skill import (
     add_fixture_resource,
     add_step,
+    break_declaration_fields,
     build_skill_zip,
+    dump_declaration_yaml,
     gateway_skill_data,
-    release_fixture_gateway,
     set_version,
 )
+from apigateway.tests.utils.skill_db import release_fixture_gateway
 
 pytestmark = pytest.mark.django_db
 
@@ -82,20 +83,9 @@ def _publish_errors(gateway, fileobj, overrides, **kwargs):
     return [(item.file, item.field, item.message) for item in err.value.errors]
 
 
-def _dump(data) -> str:
-    return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
-
-
-def _break_fields(data) -> dict:
-    data["version"] = "1.0"
-    data["orchestration"]["steps"][0]["if"] = True
-    data["orchestration"]["steps"][1]["uses"] = "jobv3-cloud-get_job_instance_status"
-    return data
-
-
 class TestCheckDeclarationYaml:
     def test_same_errors_as_package_check(self, gateway, data):
-        text = _dump(_break_fields(data))
+        text = dump_declaration_yaml(break_declaration_fields(data))
 
         result = _check(gateway, build_skill_zip(data, declaration_text=text))
 
@@ -228,7 +218,7 @@ class TestCheckSkillPackage:
                 "requestBody.content.application/json.schema 应为对象",
             )
         ]
-        assert result.errors == check_declaration_yaml(_dump(data), DECLARATION_FILE)
+        assert result.errors == check_declaration_yaml(dump_declaration_yaml(data), DECLARATION_FILE)
 
     def test_validation_error(self, gateway, data):
         data["orchestration"]["steps"][0]["with"]["foo"] = 1

@@ -1,8 +1,11 @@
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 from django.conf import settings
+
+pytestmark = pytest.mark.no_meta_schema
 
 GATEWAY_DEFINITION = Path(settings.BASE_DIR) / "data/apigw-definitions/bk-apigateway-definition.yaml"
 

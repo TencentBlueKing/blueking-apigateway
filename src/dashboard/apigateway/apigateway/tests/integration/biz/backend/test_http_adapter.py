@@ -16,6 +16,8 @@ from requests.exceptions import ProxyError, SSLError
 
 from apigateway.biz.backend.http_adapter import create_backend_session
 
+pytestmark = pytest.mark.no_meta_schema
+
 MODEL_HOST = "models.example.test"
 LOOPBACK = "127.0.0.1"
 

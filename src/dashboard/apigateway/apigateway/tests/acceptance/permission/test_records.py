@@ -20,12 +20,12 @@ import pytest
 from ddf import G
 
 from apigateway.apps.mcp_server.models import MCPServer
+from apigateway.tests.acceptance.helpers import data
 
 from .http_helpers import (
     APPLICANT,
     REQUESTER,
     app_grants,
-    data,
     mcp_grants,
     mcp_request,
     record_detail,

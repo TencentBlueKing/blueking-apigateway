@@ -18,6 +18,27 @@ import pytest
 from django.test import TransactionTestCase
 from pytest_django.fixtures import validate_django_db
 
+# These modes share output, caches or stopping conditions across the session.
+_SINGLE_SESSION_OPTIONS = (
+    "basetemp",
+    "cacheclear",
+    "cacheshow",
+    "collectonly",
+    "cov_source",
+    "failedfirst",
+    "keyword",
+    "lf",
+    "markexpr",
+    "maxfail",
+    "newfirst",
+    "setuponly",
+    "setupplan",
+    "stepwise",
+    "trace",
+    "usepdb",
+    "xmlpath",
+)
+
 
 def group_for(item):
     if item.get_closest_marker("migration"):
@@ -63,17 +84,43 @@ def pytest_collection_modifyitems(config, items):
             selected.append(item)
         else:
             deselected.append(item)
-    if getattr(config, "workerinput", {}).get("workerid", "gw0") == "gw0":
-        # xdist additionally checks that every worker in the group collected identical IDs.
-        manifest.write_text(json.dumps([[x.nodeid for x in items], [x.nodeid for x in selected]]))
+    worker_id = getattr(config, "workerinput", {}).get("workerid", "main")
+    # A worker may exit before collecting. Publish each successful collection
+    # atomically so another worker's manifest is available in that case.
+    path = manifest.with_name(f"{manifest.name}.{worker_id}.json")
+    pending = path.with_suffix(".tmp")
+    pending.write_text(json.dumps([[x.nodeid for x in items], [x.nodeid for x in selected]]))
+    pending.replace(path)
     config.hook.pytest_deselected(items=deselected)
     items[:] = selected
+
+
+def _read_partition(manifest):
+    partition = None
+    for path in manifest.parent.glob(f"{manifest.name}.*.json"):
+        try:
+            part = json.loads(path.read_text())
+        except (OSError, ValueError) as exc:
+            raise pytest.UsageError(f"L2 group {manifest.name}: cannot read {path.name}: {exc}") from exc
+        if not (
+            isinstance(part, list)
+            and len(part) == 2
+            and all(isinstance(ids, list) and all(isinstance(nodeid, str) for nodeid in ids) for ids in part)
+        ):
+            raise pytest.UsageError(f"L2 group {manifest.name}: invalid collection manifest {path.name}")
+        if partition is not None and partition != part:
+            raise pytest.UsageError(f"L2 group {manifest.name}: workers collected different test IDs")
+        partition = part
+    if partition is None:
+        raise pytest.UsageError(f"L2 group {manifest.name}: no collection manifest")
+    return partition
 
 
 def _run_group(args, manifest, workers):
     # A lone worker can run directly, without an extra xdist controller.
     command = [
         sys.executable,
+        "-u",
         "-m",
         "pytest",
         *args,
@@ -84,9 +131,12 @@ def _run_group(args, manifest, workers):
         "-o",
         f"cache_dir={manifest}.cache",
     ]
-    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, check=False)
-    print(f"\n=== L2 {manifest.name} ({workers}) ===\n{result.stdout}", flush=True)
-    return result.returncode
+    print(f"\n=== L2 {manifest.name} ({workers}) ===", flush=True)
+    with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) as process:
+        assert process.stdout is not None
+        for line in process.stdout:
+            print(f"[L2 {manifest.name}] {line.rstrip()}", flush=True)
+        return process.wait()
 
 
 def _merge_failures(config, directory, groups, completed=()):
@@ -109,8 +159,10 @@ def _merge_failures(config, directory, groups, completed=()):
 def pytest_cmdline_main(config):
     # xdist has already resolved auto/logical and applied --maxprocesses.
     options = config.option
-    workers = len(options.tx)
+    workers = len(getattr(options, "tx", None) or ())
     if options.integration_partition or workers < 6:
+        return None
+    if options.dist in ("no", "each") or any(getattr(options, name, None) for name in _SINGLE_SESSION_OPTIONS):
         return None
     # Shared output files, selection, debugging and cache flags need a single pytest session.
     if any(
@@ -123,27 +175,33 @@ def pytest_cmdline_main(config):
     print(f"L2 database groups: {groups}", flush=True)
     with TemporaryDirectory(prefix="dashboard-l2-") as tmp:
         directory = Path(tmp)
-        with ThreadPoolExecutor(max_workers=len(groups)) as pool:
-            runs = {
-                group: pool.submit(_run_group, config.invocation_params.args, directory / group, count)
-                for group, count in groups.items()
-            }
-        parts = []
-        failed = False
-        for group, run in runs.items():
-            status = run.result()
-            if status not in (pytest.ExitCode.OK, pytest.ExitCode.TESTS_FAILED, pytest.ExitCode.NO_TESTS_COLLECTED):
-                # Interrupted collection may already have cached import errors.
-                # Do not clear previous failures for tests that might not have run.
-                _merge_failures(config, directory, groups)
-                return status
-            collected, selected = json.loads((directory / group).read_text())
-            if status == pytest.ExitCode.NO_TESTS_COLLECTED and selected:
-                return status
-            failed |= status == pytest.ExitCode.TESTS_FAILED
-            parts.append((collected, selected))
-        completed = check_partitions(parts)
-        _merge_failures(config, directory, groups, completed)
+        completed = ()
+        try:
+            with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+                runs = {
+                    group: pool.submit(_run_group, config.invocation_params.args, directory / group, count)
+                    for group, count in groups.items()
+                }
+            parts = []
+            failed = False
+            for group, run in runs.items():
+                status = run.result()
+                if status not in (
+                    pytest.ExitCode.OK,
+                    pytest.ExitCode.TESTS_FAILED,
+                    pytest.ExitCode.NO_TESTS_COLLECTED,
+                ):
+                    return status
+                collected, selected = _read_partition(directory / group)
+                if (status == pytest.ExitCode.NO_TESTS_COLLECTED) != (not selected):
+                    raise pytest.UsageError(f"L2 group {group}: exit status {status} disagrees with collection")
+                failed |= status == pytest.ExitCode.TESTS_FAILED
+                parts.append((collected, selected))
+            completed = check_partitions(parts)
+        finally:
+            # Preserve known failures even when a run or its manifests are invalid.
+            # Only evict old failures once all groups have verified their coverage.
+            _merge_failures(config, directory, groups, completed)
         print(f"L2: {completed.total()} test IDs verified across {len(groups)} groups")
         if failed:
             return pytest.ExitCode.TESTS_FAILED
