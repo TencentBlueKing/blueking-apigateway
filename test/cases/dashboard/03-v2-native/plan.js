@@ -25,9 +25,10 @@ function document(group, v, marker, resources) {
   return {
     openapi: '3.0.0',
     info: { title: g(v, group), version: '1.0.0' },
-    paths: Object.fromEntries(resources.map(([name, pub = true, authorized = false, oauth = {}, apply = authorized]) => ['/' + name, {
+    paths: Object.fromEntries(resources.map(([name, pub = true, authorized = false, oauth = {}, apply = authorized, tags]) => ['/' + name, {
       get: {
         operationId: name,
+        ...(tags && { tags }),
         description: name + ' ' + marker,
         parameters: [{ name: 'value_' + marker, in: 'query', required: false, schema: { type: 'string' } }],
         responses: { 200: { description: 'httpbin echo' } },
@@ -543,7 +544,7 @@ listRecords('Delete removes only the selected application', { name: "Delete remo
 listSyncPermission('records', 'resource', 'Canceled application leaves no resource grant', { name: "Canceled application leaves no resource grant" });
 cleanup('records');
 
-const mcpDoc = [['echo', true, true, {}, false], ['ready']];
+const mcpDoc = [['echo', true, true, {}, false, ['bruno-tool']], ['ready']];
 const openMcp = '/open/mcp-servers/';
 const innerMcp = '/inner/mcp-server/permissions/';
 const serverName = (v, group, short, stageName = 'prod') => g(v, group) + '-' + stageName + '-' + short;
@@ -629,7 +630,7 @@ add('POST', openMcp + 'batch-query/', 'Missing MCP server returns no batch resul
   body: { names: [server(v).name + '-missing'] },
 }), { name: "Missing MCP server returns no batch result" });
 get(openMcp + 'categories/', 'Active MCP categories are sorted and unique', () => ({}), { name: "Active MCP categories are sorted and unique", context: { namesOf } }, (data, v) => { v.category = data[0].name; });
-syncMcp('mcp', 'http', v => ({ category_names: [v.category] }));
+syncMcp('mcp', 'http', v => ({ category_names: [v.category], labels: ['bruno-server'] }));
 get(openMcp, 'Filter MCP by its synced category', v => ({
   query: { keyword: g(v, 'mcp'), category: v.category }, caller: 'test',
 }), { name: "Filter MCP by its synced category", context: { server } });
@@ -735,7 +736,7 @@ get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect prod sta
 get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag stage count', v => ({
   query: { keyword: g(v, 'mcp'), stage_names: 'stag' }, web: true,
 }), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 0 } });
-syncMcp('mcp', 'private', () => ({ is_public: false }));
+syncMcp('mcp', 'private', () => ({ is_public: false, labels: ['bruno-server'] }));
 userMcpDetail('private', false);
 get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
   path: { mcp_server_id: v.userMcpId }, caller: 'test', status: 404,

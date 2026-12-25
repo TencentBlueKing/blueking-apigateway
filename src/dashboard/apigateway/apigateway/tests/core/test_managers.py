@@ -548,6 +548,7 @@ class TestReleasedResourceManager:
             data={
                 "id": r1.id,
                 "name": "test1-2",
+                "kind": constants.ResourceKindEnum.AI.value,
                 "method": r1.method,
                 "path": r1.path,
                 "is_public": True,
@@ -594,6 +595,8 @@ class TestReleasedResourceManager:
         assert len(result) == 2
         assert result[0]["name"] == "test1-2"
         assert result[1]["name"] == "test2-1"
+        assert result[0]["kind"] == constants.ResourceKindEnum.AI.value
+        assert result[1]["kind"] == constants.ResourceKindEnum.STANDARD.value
         assert result[0]["oauth2_public_client_enabled"] is False
         assert result[0]["oauth2_personal_client_enabled"] is False
 

@@ -691,7 +691,7 @@ class SDKGenerateApi(generics.CreateAPIView):
     decorator=extend_schema(
         description="同步网关 MCP Server",
         request=StageMcpServersSyncInputSLZ(),
-        responses={status.HTTP_200_OK: StageMcpServersSyncOutputSLZ()},
+        responses={status.HTTP_200_OK: StageMcpServersSyncOutputSLZ(many=True)},
         tags=["OpenAPI.V2.Sync"],
     ),
 )

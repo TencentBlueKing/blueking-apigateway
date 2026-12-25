@@ -22,7 +22,10 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "Exact open gateway list": ({ namesOf, g }, assert, data, v) => assert(namesOf(data)).to.eql([g(v, 'release')]),
+    "Exact open gateway list": ({ namesOf, g }, assert, data, v) => {
+      assert(namesOf(data)).to.eql([g(v, 'release')]);
+      assert(data[0].doc_maintainers).to.include.all.keys('type', 'contacts', 'service_account');
+    },
   });
 
   if (res.getStatus() === 200) {

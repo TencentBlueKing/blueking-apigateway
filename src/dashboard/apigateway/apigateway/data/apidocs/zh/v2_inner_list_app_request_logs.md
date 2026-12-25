@@ -8,7 +8,7 @@
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
 |---|---|---|---|
-| app_code | string | 是 | 应用编码，必须与当前请求应用一致 |
+| app_code | string | 是 | 要查询的目标应用编码，可与调用方应用不同 |
 
 #### 请求参数
 
@@ -21,7 +21,7 @@
 | time_start | int | 是 | 开始时间（Unix 时间戳，秒），不能早于当前时间前 180 天 |
 | time_end | int | 是 | 结束时间（Unix 时间戳，秒），必须大于 time_start 且小于当前时间 |
 | offset | int | 否 | 偏移量，默认 0 |
-| limit | int | 否 | 限制条数，默认 10，最大 100 |
+| limit | int | 否 | 限制条数，默认 10，取值范围 1～100 |
 
 ### 响应示例
 
@@ -74,6 +74,8 @@
 
 #### data.results
 
+日志中未记录的字段返回 `null`。
+
 | 参数名称 | 参数类型 | 描述 |
 |---|---|---|
 | request_id | string | 请求 ID |
@@ -87,7 +89,7 @@
 | http_path | string | 请求路径 |
 | status | int | 响应状态码 |
 | request_duration | int | 请求耗时 |
-| llm_summary | object/null | LLM 调用摘要，模型代理请求返回摘要，其他请求为 null |
+| llm_summary | object | LLM 调用摘要，非模型代理请求返回 `null` |
 | code_name | string | 状态码名称 |
 | error | string | 错误信息 |
 | response_desc | string | 响应说明 |

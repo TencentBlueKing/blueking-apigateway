@@ -27,6 +27,9 @@ tests {
       assert(data.is_public).to.equal(isPublic);
       assert(data.install).to.eql(v.userMcpInstall);
       assert(data.guideline).to.be.a('string').and.not.empty;
+      assert(data.labels).to.eql(['bruno-server']);
+      assert(data.tools[0].labels.map(label => label.name)).to.eql(['bruno-tool']);
+      assert(data.tools[0].labels[0].id).to.be.a('number');
       assert(data.tools.map(tool => tool.tool_name)).to.eql(['echo_alias']);
     },
   });

@@ -88,7 +88,13 @@ class TestGatewayListApi:
         result = resp.json()
         assert resp.status_code == 200
         assert len(result["data"]) == 2
-        assert next(item for item in result["data"] if item["name"] == fake_gateway.name)["kind"] == "ai"
+        gateway = next(item for item in result["data"] if item["name"] == fake_gateway.name)
+        assert gateway["kind"] == "ai"
+        assert gateway["doc_maintainers"] == {
+            "type": "user",
+            "contacts": gateway["maintainers"],
+            "service_account": {"name": "", "link": ""},
+        }
 
     def test_list_filters_by_kind(self, request_view, fake_gateway):
         fake_gateway.kind = None
@@ -1166,16 +1172,29 @@ class TestMCPServerRetrieveApi:
             name="test-mcp-server",
             title="Test MCP Server",
             description="Test Description",
+            _labels="AI;工具",
             is_public=True,
             status=MCPServerStatusEnum.ACTIVE.value,
             protocol_type=MCPServerProtocolTypeEnum.SSE.value,
             _resource_names="tool1",
         )
 
-        # Mock MCPServerHandler 方法
+        resource = G(Resource, gateway=fake_gateway, name="tool1")
+        label = G(APILabel, gateway=fake_gateway, name="标签1")
+        G(ResourceLabel, resource=resource, api_label=label)
         mocker.patch(
-            "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([], ["label1"]),
+            "apigateway.biz.mcp_server.mcp_server.ReleasedResourceHandler."
+            "get_public_standard_released_resource_data_list",
+            return_value=[
+                ReleasedResourceData(
+                    id=resource.id,
+                    name=resource.name,
+                    method="GET",
+                    path="/tool1/",
+                    gateway_labels=[label.id],
+                    contexts={"resource_auth": {"config": "{}"}},
+                )
+            ],
         )
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1203,6 +1222,8 @@ class TestMCPServerRetrieveApi:
         assert result["data"]["id"] == mcp_server.id
         assert result["data"]["name"] == "test-mcp-server"
         assert result["data"]["title"] == "Test MCP Server"
+        assert result["data"]["labels"] == ["AI", "工具"]
+        assert result["data"]["tools"][0]["labels"] == [{"id": label.id, "name": "标签1"}]
         assert result["data"]["is_public"] is True
         assert ("guideline" in result["data"]) is bool(username)
         assert result["data"]["install"]["headers"] == {}
@@ -1247,7 +1268,7 @@ class TestMCPServerRetrieveApi:
 
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([mock_resource], {1: ["label1"]}),
+            return_value=([mock_resource], {1: [{"id": 2, "name": "label1"}]}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1306,7 +1327,7 @@ class TestMCPServerRetrieveApi:
 
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([], []),
+            return_value=([], {}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1359,7 +1380,7 @@ class TestMCPServerRetrieveApi:
 
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([], []),
+            return_value=([], {}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1407,7 +1428,7 @@ class TestMCPServerRetrieveApi:
         # Mock MCPServerHandler 方法
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([], []),
+            return_value=([], {}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1579,7 +1600,7 @@ class TestMCPServerRetrieveApi:
 
         mocker.patch(
             "apigateway.biz.mcp_server.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([], []),
+            return_value=([], {}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1655,7 +1676,7 @@ class TestMCPServerRetrieveApi:
 
         mocker.patch(
             "apigateway.biz.mcp_server.mcp_server.MCPServerHandler.get_tools_resources_and_labels",
-            return_value=([tool_resource], {101: ["label1"]}),
+            return_value=([tool_resource], {101: [{"id": 2, "name": "label1"}]}),
         )
         mocker.patch(
             "apigateway.biz.mcp_server.mcp_server.MCPServerHandler.get_prompts_count_map",
@@ -1776,6 +1797,7 @@ class TestGatewayResourceDetailApi:
 
         assert response.status_code == 200
         assert result["data"]["kind"] == ResourceKindEnum.AI.value
+        assert result["data"]["doc"] is None
         assert result["data"]["auth_config"]["oauth2_public_client_enabled"] is True
         assert result["data"]["auth_config"]["oauth2_personal_client_enabled"] is False
 
@@ -1868,22 +1890,16 @@ class TestGatewayReleasedResourceListApi:
 
 
 class TestGatewayReleasedResourceRetrieveApi:
-    def test_retrieve(self, mocker, request_to_view, request_factory, fake_gateway):
-        get_released_resource_version_id_mock = mocker.patch(
-            "apigateway.apis.v2.open.views.Release.objects.get_released_resource_version_id",
-            return_value=1,
-        )
-        get_released_resource_mock = mocker.patch(
-            "apigateway.apis.v2.open.views.ReleasedResource.objects.get_released_resource",
-            return_value={
-                "is_public": True,
-                "id": 1,
-                "name": "test",
-                "method": "GET",
-                "path": "/test/",
-                "kind": ResourceKindEnum.AI.value,
-            },
-        )
+    def test_retrieve(
+        self, mocker, request_to_view, request_factory, fake_gateway, fake_stage, fake_released_resource
+    ):
+        fake_released_resource.data = {
+            **fake_released_resource.data,
+            "is_public": True,
+            "method": "POST",
+            "kind": ResourceKindEnum.AI.value,
+        }
+        fake_released_resource.save()
         get_resource_schema_mock = mocker.patch(
             "apigateway.apis.v2.open.views.get_resource_schema",
             return_value={"parameters": []},
@@ -1897,19 +1913,19 @@ class TestGatewayReleasedResourceRetrieveApi:
             view_name="openapi.v2.open.gateway.released_resources.retrieve",
             path_params={
                 "gateway_name": fake_gateway.name,
-                "stage_name": "prod",
-                "resource_name": "test",
+                "stage_name": fake_stage.name,
+                "resource_name": fake_released_resource.resource_name,
             },
         )
         result = get_response_json(response)
 
         assert response.status_code == 200
-        assert result["data"]["name"] == "test"
+        assert result["data"]["name"] == fake_released_resource.resource_name
         assert result["data"]["kind"] == ResourceKindEnum.AI.value
         assert result["data"]["schema"] == {"parameters": []}
-        get_released_resource_version_id_mock.assert_called_once_with(fake_gateway.id, "prod")
-        get_released_resource_mock.assert_called_once_with(fake_gateway.id, 1, "test")
-        get_resource_schema_mock.assert_called_once_with(1, 1)
+        get_resource_schema_mock.assert_called_once_with(
+            fake_released_resource.resource_version_id, fake_released_resource.resource_id
+        )
 
     def test_retrieve_not_found(self, mocker, request_to_view, request_factory, fake_gateway):
         mocker.patch(

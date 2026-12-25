@@ -67,7 +67,7 @@
         "verified_app_required": true,
         "resource_perm_required": true,
         "allow_apply_permission": true,
-        "labels": ["标签1"]
+        "labels": [{"id": 2, "name": "标签1"}]
       }
     ],
     "prompts": [
@@ -107,9 +107,9 @@
 | id               | int      | mcp_server ID                                                |
 | name             | string   | mcp_server 名称                                              |
 | title            | string   | mcp_server 中文名/显示名称                                   |
-| description      | string   | mcp_server 描述                                              |
+| description      | string | MCP Server 描述，未设置时可能为 `null` |
 | is_public        | boolean  | mcp_server 是否公开                                          |
-| labels           | array    | mcp_server 标签                                              |
+| labels           | array    | MCP Server 标签名称列表，每项为字符串 |
 | categories       | array    | mcp_server 分类列表，每项包含 name（英文标识）和 display_name（显示名称） |
 | status           | int      | mcp_server 状态（0：已停用，1：启用中）                      |
 | protocol_type    | string   | MCP 协议类型（sse：SSE 协议，streamable_http：Streamable HTTP 协议） |
@@ -143,7 +143,7 @@
 | verified_app_required  | boolean  | 是否需要认证应用       |
 | resource_perm_required | boolean  | 是否验证应用访问资源的权限 |
 | allow_apply_permission | boolean  | 是否需要申请权限       |
-| labels                 | array    | 资源标签列表           |
+| labels                 | array    | 资源标签列表，每项包含标签 ID `id`（整数）和名称 `name`（字符串） |
 
 
 #### data.tools.schema

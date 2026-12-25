@@ -1,40 +1,27 @@
 ### 描述
 
-ESB 组件权限续期
-
+为目标应用的 ESB 组件权限续期。
 
 ### 输入参数
 
 #### 请求参数
 
-| 参数名称                | 参数类型       | 必选 | 描述                         |
-|---------------------|------------|----|----------------------------|
-| target_app_code     | string     | 是  | 申请权限的应用，应与当前请求的应用一致        |
-| component_ids       | array[int] | 否  | 组件ID列表                     |
-| expire_days         | int        | 是  | 过期时间，0：永久，180：6个月，360：12个月 |
-| reason              | int        | 否  | 申请原因                       |
+| 参数名称 | 参数类型 | 必选 | 描述 |
+|---|---|---|---|
+| target_app_code | string | 是 | 需要续期的目标应用编码 |
+| component_ids | array[int] | 是 | ESB 组件 ID 列表，至少 1 个，最多 100 个 |
+| expire_days | int | 否 | 权限有效期（天），可选 0、180、360，默认 180，0 表示永久 |
 
 ### 请求参数示例
 
 ```json
 {
-  "target_app_code": "string",
-  "expire_days": 180,
-  "component_ids": [],
-  "reason": ""
+  "target_app_code": "test-app",
+  "component_ids": [1, 2],
+  "expire_days": 180
 }
 ```
 
+### 响应
 
-### 响应示例
-
-```json
-{}
-
-```
-
-### 响应参数说明
-
-| 字段      | 类型     | 描述 |
-|---------|--------|----|
-| data    | object | 空  |
+续期成功时返回 HTTP 204，无响应体。

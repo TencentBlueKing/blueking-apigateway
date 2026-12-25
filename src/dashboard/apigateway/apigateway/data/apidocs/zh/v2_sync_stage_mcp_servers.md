@@ -1,6 +1,8 @@
 ### 描述
 
-同步 stage 的 MCP Server，不存在则创建，存在则更新
+同步指定环境的 MCP Server，不存在则创建，存在则更新。每个 MCP Server 都要指定 `status`。
+
+如果环境正在发布，接口先返回 `action=pending` 和 `id=0`。系统会在发布成功后执行创建或更新。
 
 
 ### 输入参数
@@ -28,10 +30,10 @@ mcp_servers 参数说明
 | `title`    | string        | 否  | MCP Server 中文名/显示名称                                                    |
 | `description` | string        | 是  | MCP Server 描述                                                           |
 | `labels`   | array[string] | 否  | MCP Server 标签                                                          |
-| `resource_names` | array[string] | 是  | MCP Server 关联的 resource 列表                                             |
+| `resource_names` | array[string] | 是  | MCP Server 关联的资源名称列表，不能为空或包含重复值 |
 | `tool_names` | array[string] | 否  | MCP Server 工具名称列表，默认等于 resource_names。如果需要对资源进行重命名，可设置此字段，长度必须与 resource_names 一致，且不能重复                                                              |
 | `is_public` | bool          | 否  | 是否公开，默认不公开                                                             |
-| `status`   | integer          | 否  | 状态：1：启用，0：关闭(默认关闭)                                                     |
+| `status`   | integer          | 是  | 1 表示启用，0 表示停用 |
 | `protocol_type` | string       | 否  | MCP 协议类型：sse（默认）、streamable_http                                       |
 | `target_app_codes`   | array[string]          | 否  | 主动授权的应用列表                                                              |
 | `oauth2_public_client_enabled`     | bool                   | 否  | 是否开启 OAuth2 公开客户端模式，开启后将会对 bk_app_code=public 的应用进行授权，默认不开启                     |
@@ -102,12 +104,12 @@ mcp_servers 参数说明
 
 | 字段    | 类型   | 描述                               |
 | ------- | ------ | ---------------------------------- |
-| data    | object | 结果数据，详细信息请见下面说明     |
+| data    | array[object] | 各 MCP Server 的同步结果 |
 
 data
 
 | 参数名称   | 参数类型 | 描述               |
 |--------| -------- |------------------|
-| id     | integer  | MCP Server ID    |
+| id     | integer  | MCP Server ID，等待同步时为 0 |
 | name   | string   | MCP Serve name   |
-| action | string   | updated / created |
+| action | string   | `created` 已创建，`updated` 已更新，`pending` 等待同步 |

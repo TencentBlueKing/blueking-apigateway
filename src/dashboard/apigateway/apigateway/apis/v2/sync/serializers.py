@@ -1004,9 +1004,9 @@ class StageMcpServersSyncInputSLZ(serializers.Serializer):
 
 
 class StageMcpServersSyncOutputSLZ(serializers.Serializer):
-    id = serializers.IntegerField(read_only=True, help_text="mcp server id")
+    id = serializers.IntegerField(read_only=True, help_text="MCP Server ID，待发布完成时为 0")
     name = serializers.CharField(read_only=True, help_text="mcp server name")
-    action = serializers.CharField(read_only=True, help_text="mcp server action: create, update")
+    action = serializers.CharField(read_only=True, help_text="MCP Server 同步结果：created、updated、pending")
 
     class Meta:
         ref_name = "apigateway.apis.v2.sync.serializers.StageMcpServersSyncOutputSLZ"

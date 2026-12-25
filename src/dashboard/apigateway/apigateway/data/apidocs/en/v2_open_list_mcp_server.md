@@ -95,7 +95,7 @@ Use `gateway.name` to look up the gateway's APIs.
 | id | int | MCP server ID |
 | name | string | Server name |
 | title | string | Display name |
-| description | string or null | Server description |
+| description | string | Server description. May be `null` if unset. |
 | is_public | boolean | Whether the server is public |
 | is_official | boolean | Whether the server belongs to the active `Official` category |
 | labels | array | Server labels |
