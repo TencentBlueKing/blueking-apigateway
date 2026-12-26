@@ -114,15 +114,10 @@ function archive(entries) {
   return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
 }
 
-function upload(v, entries) {
-  const boundary = 'bruno-docs-' + v.suffix;
-  return {
-    body: Buffer.concat([
-      Buffer.from('--' + boundary + '\r\nContent-Disposition: form-data; name="file"; filename="docs.tgz"\r\nContent-Type: application/gzip\r\n\r\n'),
-      archive(entries), Buffer.from('\r\n--' + boundary + '--\r\n'),
-    ]),
-    headers: { 'Content-Type': 'multipart/form-data; boundary=' + boundary },
-  };
+function upload(entries) {
+  const body = new FormData();
+  body.append('file', new Blob([archive(entries)], { type: 'application/gzip' }), 'docs.tgz');
+  return { body, headers: { 'Content-Type': 'multipart/form-data' } };
 }
 
 function pythonFiles(tar) {
@@ -185,7 +180,7 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   add('POST', syncPath + 'resource-docs/', 'Import bilingual resource documentation, ignoring ConfigMap hidden directories', v => {
     const marker = 'Bruno documentation ' + g(v, 'docs');
     return { path: gateway(v, 'docs'), status: 201,
-      ...upload(v, {
+      ...upload({
         'en/echo.md': '# Echo\n\n' + marker, 'zh/echo.md': '# Echo\n\n' + marker,
         'zh/..2026_12_08_08_08_00.123/echo.md': '# Echo\n\n' + marker,
       }) };
@@ -198,7 +193,7 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   get(openPath + 'resources/{resource_name}/', 'Published resource documentation matches imported content', documentInput, documentCheck, undefined,
     (r, v) => r.status === 200 && r.data?.data?.doc?.content?.includes('Bruno documentation ' + g(v, 'docs')));
   add('POST', syncPath + 'resource-docs/', 'Resource documentation rejects an archive without documents', v => ({
-    path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT', ...upload(v, { 'readme.txt': 'No resource docs' }),
+    path: gateway(v, 'docs'), status: 400, error: 'INVALID_ARGUMENT', ...upload({ 'readme.txt': 'No resource docs' }),
   }));
   get(openPath + 'resources/{resource_name}/', 'Rejected documentation archive preserves published content', documentInput, documentCheck);
   sync('docs', 'artifact', [['echo'], ['hidden', false], ['draft_only']]);

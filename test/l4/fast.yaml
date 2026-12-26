@@ -1,0 +1,12 @@
+# Explicitly opt in to shorter timers. The full suite uses the original image/binary.
+services:
+  apisix:
+    volumes:
+      - ./.build/fast/bk-permission.lua:/usr/local/apisix/apisix/plugins/bk-permission.lua:ro
+      - ./.build/fast/radixtree_uri_with_parameter.lua:/usr/local/apisix/apisix/http/router/radixtree_uri_with_parameter.lua:ro
+  core-api:
+    volumes:
+      - ./.build/fast/core-api:/app/core-api:ro
+  operator:
+    volumes:
+      - ./.build/fast/operator.yaml:/app/config.yaml:ro

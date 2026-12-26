@@ -1,0 +1,107 @@
+# 本地 L4 验证
+
+在 Linux 上用 Docker Compose 运行 [现有 Bruno 集合](../cases)，不需要 kubeconfig。
+从仓库根目录执行以下命令，准备一次后可以反复运行。
+
+```bash
+cd test/l4
+./run.sh prepare fast
+./run.sh run fast
+```
+
+| 模式 | 启动内容 | `test` 执行范围 |
+| --- | --- | --- |
+| `release`（默认） | 真实 Dashboard 发布链路，无宿主机端口 | 15 个请求文件，80 个发布、升级和回滚步骤 |
+| `acceptance` | 发布链路、Dashboard 前端和 MCP Proxy | 同一组 80 步，可保留环境做页面验收 |
+| `full` | 验收环境、测试网关、ESB 权限库和外部服务夹具 | 全量，保留 APISIX 和 Core API 的原始缓存时间 |
+| `fast` | 和 `full` 相同，使用缩短等待时间的本地构建 | 相同的全量用例和断言，适合日常并行回归 |
+
+`prepare fast` 支持四种模式。仅需发布链路时用 `./run.sh prepare`，只需验收时用
+`./run.sh prepare acceptance`。要验证原始缓存时序可直接 `./run.sh prepare full`
+和 `./run.sh run full`。Kubernetes 部署、Ingress 和真实平台联调仍走
+[原有集群入口](../README.md#run)。
+
+## 环境准备
+
+- 需要本地 Docker Engine 和 Compose v2（验证环境为 Linux amd64、27.3.1 和 2.32.1），
+  Bash、Git、GNU tar、gzip、flock、Python 3、Go、uv 和 npm。带前端的模式还需要
+  Node.js 和 pnpm，按 [前端项目](../../src/dashboard-front/package.json) 的版本准备。
+  首次准备需要能访问镜像、Go、Python 和 npm 依赖源。宿主机下载的 Python 依赖须兼容
+  容器的 Linux 架构和 CPython 3.14。替换蓝鲸 APISIX 镜像时，在准备和运行前设置 `APISIX_IMAGE`。
+- `prepare` 拉取缺失镜像，编译本地 Go 组件，在独立副本激活 Dashboard EE，
+  用 uv.lock 安装依赖，安装 Bruno CLI。前端也在副本构建。构建纳入已跟踪文件和
+  未被 Git 忽略的新源码。请把本地密钥放在忽略路径。应用源码变化后，先停止该 worktree
+  下的 L4 项目，再重新准备。
+- [数据库准备脚本](prepare-db.sh) 在全新 MySQL 实例运行主库和 bkcore 迁移，
+  干净停库后缓存数据目录，排除实例 UUID。首次准备、Dashboard 源码及配置变化或 MySQL 镜像变更时需重新构建。
+  每次启动都用独立的新卷恢复迁移结果，重新初始化、注册网关和发布。快照没有预发布的
+  网关、历史和测试请求数据。相同项目的容器重启会保留现有卷。
+
+## 页面验收与真实 API
+
+从 `test/l4` 执行。每个项目仅由前端在 `127.0.0.1` 发布一个随机端口。
+用独立浏览器上下文打开脚本打印的登录地址，本地测试票据会进入 Dashboard。
+首次访问可关闭版本提示或刷新页面，等待“新建网关”和网关列表出现后再截图。
+
+```bash
+export L4_ID=review
+./run.sh up acceptance
+./run.sh test
+base=$(./run.sh url)
+printf '%s/__l4/login\n' "$base"
+curl -fsS "$base/api/bk-apigateway/prod/api/v2/open/gateways/" \
+  -H 'X-Bkapi-Authorization: {"bk_app_code":"bk_apigateway","bk_app_secret":"l4-only-app-secret"}'
+./run.sh down
+```
+
+上例能查到内置网关和刚发布的 `bp-e2e-release-*`。如需预置多个网关和 MCP Server，
+改用 `./run.sh up fast` 或 `./run.sh up full`。前端的 `/backend/` 访问 Dashboard，
+`/api/` 经过 APISIX。前端、MCP Proxy 和后端都来自当前 worktree。
+全量计划包括 MCP 应用及用户身份的初始化、工具列表、工具调用、审批、拒绝和版本更新。
+
+## 多个 Agent
+
+同一 worktree 先准备一次，在各终端使用不同的 ID。以下命令可以同时运行。
+
+```bash
+L4_ID=agent-a ./run.sh run fast
+L4_ID=agent-b ./run.sh run fast
+```
+
+项目名由 worktree 绝对路径校验值和 `L4_ID` 组成，ID 默认是 `local`。
+镜像、构建目录和只读快照可共享，每套独立使用网络、数据库、Redis、etcd、日志和报告。
+不同浏览器上下文可防止同域不同端口的 Cookie 互相覆盖。仅在可信的本机运行，
+固定测试凭据、模拟登录及用于 IP 限制用例的测试请求头均限本地使用。
+
+- `run` 启动、验证并清理，包括测试失败退出。分步调试时使用相同的 ID 执行
+  `up [模式]`、`test`、`logs`、`down`。已有项目不会被覆盖。
+  `test` 读取启动时记录的模式。重跑全量建议重新建卷，避免限流计数和历史数据影响结果。
+- `down` 删除当前项目的容器和卷，保留缓存和上次 Bruno 报告
+  `.build/reports/<项目名>/release.json` 或 `full.json`。报告省略请求头和正文。
+  脚本或配置有变化时先重建环境。清理整个 worktree 的构建缓存前先停止各项目。
+
+## 验证边界
+
+[启动脚本](bootstrap.py) 调用 Dashboard 的初始化和自注册命令。真实的 Celery、
+MySQL、Redis、etcd、Operator、Core API、蓝鲸 APISIX 和 httpbin 共同完成发布。
+[全量初始化](seed.py) 加载 [测试网关定义](../sync)，逐个核对加载事件、当前版本和
+APISIX 的 `__apigw_version` 后才启动用例。发布子集还核对 prod 和 test 的 4 条发布历史、
+升级、回滚和转发结果。
+
+[报告校验](verify-bruno.js) 在 Bruno 退出后核对独立请求、[业务计划](../cases/dashboard/03-v2-native/plan.js)
+的步骤、方法、断言和异步重试。当前全量有 260 个请求文件，包括 APISIX 142 个、
+Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计划，另有 152 个独立请求。
+重试单独统计，漏跑、跳过或断言失败会返回非零状态。
+
+- 本地采用单租户 EE、单个 APISIX 和 Gunicorn worker。全量用 16 个 Celery 线程
+  处理同时等待发布事件的任务。ITSM 和 ESB 数据复用[集群夹具](../cases/fixtures/dashboard.py)，
+  在本项目的 Dashboard 容器执行。ESB 使用直接权限管理模式。
+- [本地平台](platform.py) 提供固定测试应用、登录、用户和授权令牌数据。
+  [外部服务](external/server.py) 接收真实 Twine 上传并提供下载，按用例需要的查询条件
+  检索真实 APISIX 文件日志。告警和审批由用例发起回调。没有部署完整的鉴权平台、
+  ITSM、监控、日志检索集群或公共包仓库。
+- 仅 `fast` 使用[临时覆盖](prepare-fast.py)。APISIX 路由树重建间隔由 5–15 秒改为
+  1 秒，权限缓存由 90 秒改为 2 秒。Core API 两个权限缓存由 60–70 秒改为 1–2 秒。
+  Operator 版本探测从 60 次改为 8 次，每次间隔仍为 500 毫秒。
+  变更只在 `.build/fast` 的文件和 Go 构建覆盖中，产品源码和原始镜像保留原样。
+  源码或镜像不匹配会报错。涉及缓存失效、延迟或原始制品时使用 `full`。

@@ -1,0 +1,130 @@
+# Local L4 only. Service addresses and credentials belong to the Compose network.
+apisix:
+  node_listen: 9080
+  enable_ipv6: false
+  enable_admin: false
+  dns_resolver: [127.0.0.11]
+  router:
+    http: radixtree_uri_with_parameter
+  proxy_cache:
+    zones:
+      - name: disk_cache_one
+        memory_size: 4m
+        disk_size: 32m
+        disk_path: /tmp/disk_cache_one
+        cache_levels: "1:2"
+      - name: memory_cache
+        memory_size: 8m
+
+nginx_config:
+  worker_processes: 1
+  error_log: /dev/stderr
+  error_log_level: warn
+  http:
+    enable_access_log: false
+    client_max_body_size: 40m
+    custom_lua_shared_dict:
+      plugin-bk-cache-fallback-lock: 1m
+      plugin-bk-permission: 2m
+
+deployment:
+  role: data_plane
+  role_data_plane:
+    config_provider: etcd
+  etcd:
+    host: [http://etcd:2379]
+    prefix: /bk-gateway-apisix
+
+bk_gateway:
+  enable_multi_tenant_mode: false
+  jwt_issuer: APIGW
+  bkapp:
+    bk_app_code: bk_apigateway
+    bk_app_secret: l4-only-app-secret
+  instance:
+    id: coreapi
+    secret: l4-only-instance-secret
+  bkauth:
+    authorization_keys:
+      [app_code, app_secret, access_token, jwt, bk_app_code, bk_app_secret, bk_username, username, bk_token]
+    sensitive_keys:
+      [access_token, app_secret, bk_app_secret, bk_token, bk_nonce, bk_timestamp, bk_signature]
+  hosts:
+    bkauth:
+      addr: http://platform:8080
+    login:
+      addr: http://platform:8080
+      token: l4-only-login-client
+    ssm:
+      addr: http://platform:8080
+    bk-apigateway-core-api:
+      addr: http://core-api:8000
+    bk-apigateway-api:
+      tmpl: http://apisix:9080/api/{api_name}
+
+# Runtime plugins used by the built-in gateway and the full local Bruno suite.
+plugins:
+  - bk-legacy-invalid-params
+  - bk-opentelemetry
+  - bk-not-found-handler
+  - bk-request-id
+  - bk-stage-context
+  - bk-backend-context
+  - bk-resource-context
+  - bk-status-rewrite
+  - bk-verified-user-exempted-apps
+  - bk-real-ip
+  - bk-log-context
+  - bk-oauth2-protected-resource
+  - bk-access-token-source
+  - bk-oauth2-verify
+  - bk-auth-verify
+  - bk-username-required
+  - bk-cors
+  - bk-break-recursive-call
+  - bk-request-body-limit
+  - bk-auth-validate
+  - bk-user-restriction
+  - bk-oauth2-appcode-validate
+  - bk-oauth2-audience-validate
+  - bk-jwt
+  - bk-ip-restriction
+  - bk-concurrency-limit
+  - bk-resource-rate-limit
+  - bk-resource-user-rate-limit
+  - bk-stage-rate-limit
+  - bk-permission
+  - bk-traffic-label
+  - bk-delete-sensitive
+  - bk-delete-cookie
+  - bk-proxy-rewrite
+  - bk-default-tenant
+  - bk-stage-header-rewrite
+  - bk-resource-header-rewrite
+  - bk-query-string-rewrite
+  - bk-mock
+  - bk-response-check
+  - bk-error-wrapper
+  - api-breaker
+  - request-validation
+  - fault-injection
+  - response-rewrite
+  - redirect
+  - proxy-cache
+  - uri-blocker
+  - file-logger
+  - limit-req
+  - mocking
+  - prometheus
+
+stream_plugins: []
+
+plugin_attr:
+  bk-opentelemetry:
+    enabled: false
+  bk-rate-limit:
+    redis_host: redis
+    redis_port: 6379
+    redis_password: l4-only-redis
+    redis_database: 1
+    redis_timeout: 1001

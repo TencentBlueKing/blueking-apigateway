@@ -1,0 +1,42 @@
+operator:
+  defaultGateway: bk-default
+  defaultStage: default
+  etcdPutInterval: 50ms
+  etcdDelInterval: 200ms
+  agentEventsWaitingTimeWindow: 250ms
+  agentCommitTimeWindow: 250ms
+dashboard:
+  etcd:
+    endpoints: etcd:2379
+    keyPrefix: /bk-gateway-apigw
+apisix:
+  etcd:
+    endpoints: etcd:2379
+    keyPrefix: /bk-gateway-apisix
+  virtualStage:
+    fileLoggerLogPath: /usr/local/apisix/logs/not-found.log
+eventReporter:
+  coreAPIHost: http://core-api:8000
+  apisixHost: http://apisix:9080
+  versionProbe:
+    timeout: 45s
+    waitTime: 250ms
+    bufferSize: 300
+    retry:
+      count: 60
+      interval: 500ms
+  eventBufferSize: 300
+  reporterBufferSize: 100
+auth:
+  id: coreapi
+  secret: l4-only-instance-secret
+httpServer:
+  bindAddress: 0.0.0.0
+  bindAddressV6: "[::]"
+  bindPort: 6004
+logger:
+  default: &log
+    level: warn
+    writer: os
+    settings: {name: stdout}
+  controller: *log
