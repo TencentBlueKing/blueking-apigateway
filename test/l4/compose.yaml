@@ -1,0 +1,128 @@
+networks:
+  default:
+    internal: true
+
+x-dashboard: &dashboard
+  image: hub.bktencent.com/blueking/python:3.14-tencentos4
+  env_file: ./dashboard.env
+  working_dir: /app
+  volumes:
+    - ./.build/venv/lib/python3.14/site-packages:/usr/local/lib/python3.14/site-packages:ro
+    - ./.build/dashboard/apigateway:/app:ro
+    - ./bootstrap.py:/l4/bootstrap.py:ro
+  depends_on:
+    mysql: {condition: service_healthy}
+    redis: {condition: service_healthy}
+    etcd: {condition: service_healthy}
+
+services:
+  mysql:
+    image: mysql:8.0
+    entrypoint: [sh, /l4/mysql-start.sh]
+    volumes:
+      - ./mysql-start.sh:/l4/mysql-start.sh:ro
+      - ./.build/seed:/seed:ro
+    command: [--innodb-buffer-pool-size=64M, --performance-schema=OFF, --max-connections=60, --skip-log-bin, --innodb-flush-log-at-trx-commit=2]
+    environment:
+      MYSQL_DATABASE: bk_apigateway
+      MYSQL_USER: bk_apigateway
+      MYSQL_PASSWORD: l4-only-mysql
+      MYSQL_ROOT_PASSWORD: l4-only-root
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -u$$MYSQL_USER -D$$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 30s
+      start_interval: 1s
+      start_period: 90s
+      timeout: 3s
+      retries: 45
+
+  etcd:
+    image: bitnamilegacy/etcd:3.5.9-debian-11-r99
+    entrypoint: [/opt/bitnami/etcd/bin/etcd]
+    command: [--listen-client-urls=http://0.0.0.0:2379, --advertise-client-urls=http://etcd:2379, --data-dir=/tmp/l4-etcd]
+    healthcheck:
+      test: [CMD, etcdctl, endpoint, health]
+      interval: 30s
+      start_interval: 1s
+      start_period: 90s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --requirepass, l4-only-redis, --save, ""]
+    healthcheck:
+      test: [CMD-SHELL, "REDISCLI_AUTH=l4-only-redis redis-cli ping | grep PONG"]
+      interval: 30s
+      start_interval: 1s
+      start_period: 90s
+      timeout: 3s
+      retries: 20
+
+  platform:
+    image: hub.bktencent.com/blueking/python:3.14-tencentos4
+    command: [python, /l4/platform.py]
+    volumes:
+      - ./platform.py:/l4/platform.py:ro
+    environment:
+      BK_APP_CODE: bk_apigateway
+      BK_APP_SECRET: l4-only-app-secret
+
+  httpbin:
+    image: kennethreitz/httpbin:latest
+
+  core-api:
+    image: alpine:3.19
+    entrypoint: [/app/core-api, -c, /app/config.yaml]
+    depends_on:
+      mysql: {condition: service_healthy}
+    volumes:
+      - ./.build/bk-apigateway-core-api:/app/core-api:ro
+      - ./core.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8000/healthz]
+      interval: 30s
+      start_interval: 1s
+      start_period: 90s
+      timeout: 3s
+      retries: 20
+
+  operator:
+    image: alpine:3.19
+    entrypoint: [/app/operator, --config=/app/config.yaml]
+    depends_on:
+      etcd: {condition: service_healthy}
+    volumes:
+      - ./.build/micro-gateway-operator:/app/operator:ro
+      - ./operator.yaml:/app/config.yaml:ro
+
+  apisix:
+    image: ${APISIX_IMAGE:-mirrors.tencent.com/build/blueking/bk-apigateway-apisix:v1.26.0-alpha.1}
+    depends_on:
+      etcd: {condition: service_healthy}
+    volumes:
+      - ./apisix.yaml:/usr/local/apisix/conf/config.yaml:ro
+
+  dashboard:
+    <<: *dashboard
+    command: [python, -m, gunicorn, wsgi, --env, prometheus_multiproc_dir=/tmp/, -k, gevent, -w, "1", -b, "0.0.0.0:6000", --timeout, "90"]
+
+  celery:
+    <<: *dashboard
+    command: [python, -m, celery, -A, apigateway.apigateway, worker, -l, INFO, -c, "2", --without-gossip, --without-mingle, --without-heartbeat]
+
+  runner:
+    profiles: [check]
+    image: node:24.15.0-bookworm
+    working_dir: /cases
+    entrypoint: [bash, /l4/runner.sh]
+    environment:
+      HOME: /tmp
+      PATH: /opt/node_modules/.bin:/usr/local/bin:/usr/bin:/bin
+    volumes:
+      - ./.build/runner/node_modules:/opt/node_modules:ro
+      - ../cases:/cases:ro
+      - ./release.bru:/l4/release.bru:ro
+      - ./runner.sh:/l4/runner.sh:ro
+      - ./verify-bruno.js:/l4/verify-bruno.js:ro
+      - ./.build/reports/${COMPOSE_PROJECT_NAME}:/reports

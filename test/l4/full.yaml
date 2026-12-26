@@ -1,0 +1,41 @@
+volumes:
+  apisix-logs: {}
+
+x-full: &full
+  environment:
+    ENABLE_ESB: "true"
+    PYTHONPATH: /app:/l4
+    DJANGO_SETTINGS_MODULE: external.settings
+    BKMONITOR_CALLBACK_TOKEN: l4-monitor-token
+  volumes:
+    - ./external:/l4/external:ro
+    - ./external/twine:/usr/local/bin/twine:ro
+    - ../sync:/sync:ro
+    - ./seed.py:/l4/seed.py:ro
+    - ../cases/fixtures/dashboard.py:/l4/fixtures.py:ro
+    - ./fixture.py:/l4/fixture.py:ro
+    - ./full.bru:/l4/full.bru:ro
+
+services:
+  dashboard: *full
+  celery:
+    <<: *full
+    # Several concurrent releases can each block a task waiting for load events.
+    command: [python, -m, celery, -A, apigateway.apigateway, worker, -l, INFO, -P, threads, -c, "16", --without-gossip, --without-mingle, --without-heartbeat]
+  apisix:
+    networks:
+      default:
+        aliases: [apisix.l4.test]
+    volumes:
+      - apisix-logs:/usr/local/apisix/logs
+  external:
+    image: hub.bktencent.com/blueking/python:3.14-tencentos4
+    command: [python, /l4/external/server.py]
+    volumes:
+      - ./external:/l4/external:ro
+      - apisix-logs:/logs:ro
+  runner:
+    environment:
+      APIGW_E2E_MODE: compose
+    volumes:
+      - ./full.bru:/l4/full.bru:ro

@@ -1,9 +1,13 @@
 // Keep request inputs, retry deadlines, and captured results in Bruno runtime variables.
 const { spawnSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
-const { writeFileSync } = require('node:fs');
+const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { steps } = require('./plan.js');
+const { steps, releaseSteps } = require('./plan.js');
+
+function releaseOnly(bru) {
+  return bru.getProcessEnv('APIGW_E2E_MODE') === 'release';
+}
 
 function environment(bru, key, fallback) {
   const value = bru.getEnvVar(key);
@@ -17,13 +21,15 @@ function clearState(bru) {
 }
 
 function checkEnvironment(bru) {
-  const missing = [
-    'scheme', 'host', 'dashboard_host', 'dashboard_fe_host',
-    'bk_app_code', 'bk_app_secret', 'test_bk_app_code', 'test_bk_app_secret',
-    'oauth2_app_delegated_token', 'oauth2_app_only_token', 'oauth2_app_no_permission_token',
-    'access_token', 'v2_dashboard_cookie', 'v2_backend_url', 'v2_second_maintainer', 'v2_auth_server_url',
-    'v2_monitor_token',
-  ].filter(key => !bru.hasEnvVar(key) || !String(bru.getEnvVar(key) ?? '').trim());
+  const required = ['scheme', 'host', 'bk_app_code', 'bk_app_secret', 'v2_backend_url'];
+  if (!releaseOnly(bru)) {
+    required.push(
+      'dashboard_host', 'dashboard_fe_host', 'test_bk_app_code', 'test_bk_app_secret',
+      'oauth2_app_delegated_token', 'oauth2_app_only_token', 'oauth2_app_no_permission_token',
+      'access_token', 'v2_dashboard_cookie', 'v2_second_maintainer', 'v2_auth_server_url', 'v2_monitor_token',
+    );
+  }
+  const missing = required.filter(key => !bru.hasEnvVar(key) || !String(bru.getEnvVar(key) ?? '').trim());
   if (missing.length) {
     throw new Error('Set these values in the private Bruno environment: ' + missing.join(', '));
   }
@@ -36,6 +42,14 @@ function initialize(bru) {
   const app = environment(bru, 'test_bk_app_code');
   const maintainer = environment(bru, 'v2_maintainer', 'admin');
   if (app === environment(bru, 'bk_app_code')) throw new Error('Configure a separate ordinary test application');
+  const { itsmFixtures, esbEnv } = bru.getProcessEnv('APIGW_E2E_MODE') === 'compose'
+    ? JSON.parse(readFileSync(join(directory, 'fixtures.json'), 'utf8'))
+    : prepareClusterFixtures(directory, app, maintainer);
+  const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  bru.setVar('v2_values', { suffix, gateways: {}, itsmFixtures, itsm: {}, esbEnv });
+}
+
+function prepareClusterFixtures(directory, app, maintainer) {
   const runId = randomBytes(10).toString('hex');
   writeFileSync(join(directory, 'inputs.json'), JSON.stringify({ runId, app, maintainer }) + '\n',
     { mode: 0o600, flag: 'wx' });
@@ -45,9 +59,7 @@ function initialize(bru) {
   if (setup.status !== 0 || !output) {
     throw new Error('Could not prepare the ITSM and ESB E2E fixtures in Dashboard');
   }
-  const { itsmFixtures, esbEnv } = JSON.parse(output.slice('APIGW_E2E_FIXTURES='.length));
-  const suffix = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  bru.setVar('v2_values', { suffix, gateways: {}, itsmFixtures, itsm: {}, esbEnv });
+  return JSON.parse(output.slice('APIGW_E2E_FIXTURES='.length));
 }
 
 function read(bru) {
@@ -55,9 +67,10 @@ function read(bru) {
   if (!values) throw new Error('Run the full Bruno collection to initialize API v2 fixtures');
   const env = (key, fallback) => values.esbEnv[key] ?? environment(bru, key, fallback);
   const index = Number(bru.getVar('v2_step') || 0);
-  const step = steps[index];
+  const plan = releaseOnly(bru) ? releaseSteps : steps;
+  const step = plan[index];
   if (!step) throw new Error('Unknown API v2 flow step ' + index);
-  return { env, values, step, index };
+  return { env, values, step, index, plan };
 }
 
 function inputUrl(req, input, env) {
@@ -81,6 +94,9 @@ function inputUrl(req, input, env) {
 }
 
 function prepare(bru, req) {
+  if (releaseOnly(bru) && !bru.getVar('v2_values') && req.getName() === releaseSteps[0].name) {
+    bru.setVar('v2_values', { suffix: randomBytes(6).toString('hex'), gateways: {}, esbEnv: {} });
+  }
   const { env, values, step } = read(bru);
   if (step.name !== req.getName()) {
     throw new Error('Expected native request ' + step.name + ', got ' + req.getName());
@@ -95,11 +111,14 @@ function prepare(bru, req) {
     if (caller === 'user') auth.access_token = env('access_token');
     headers['X-Bkapi-Authorization'] = JSON.stringify(auth);
   }
-  if (input.web) headers.Cookie = env('v2_dashboard_cookie');
+  if (input.web) {
+    headers.Cookie = env('v2_dashboard_cookie');
+    const csrf = headers.Cookie.match(/(?:^|;\s*)bkapigw_csrftoken_[^=]+=([^;]+)/);
+    if (csrf) headers['X-CSRFToken'] = csrf[1];
+  }
   if (input.body !== undefined) {
-    const binary = Buffer.isBuffer(input.body);
     headers['Content-Type'] ||= 'application/json';
-    req.setBody(input.body, { mode: binary ? 'file' : 'json' });
+    req.setBody(input.body, { raw: headers['Content-Type'] === 'multipart/form-data' });
   }
   req.setHeaders(headers);
   req.setUrl(url);
@@ -108,7 +127,7 @@ function prepare(bru, req) {
 }
 
 async function validate(bru, req, res, test, expect, assertions = {}) {
-  const { env, values, step, index } = read(bru);
+  const { env, values, step, index, plan } = read(bru);
   const body = res.getBody();
   const status = res.getStatus();
   const ready = !step.settle || step.settle({ status, data: body }, values, env);
@@ -144,15 +163,19 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
     }
     verify(step.check, expect, data, values, env, res);
     step.save?.(data, values, env, res);
-    const next = steps[index + 1];
+    const next = plan[index + 1];
     if (next) {
       bru.setVar('v2_values', values);
       bru.setVar('v2_step', index + 1);
       bru.runner.setNextRequest(next.name);
     } else {
       clearState(bru);
-      // Continue with Dashboard health, then let Bruno run the remaining collection.
-      bru.runner.setNextRequest('dashboard-healthz');
+      if (releaseOnly(bru)) {
+        bru.runner.setNextRequest(null);
+      } else {
+        // Continue with Dashboard health, then let Bruno run the remaining collection.
+        bru.runner.setNextRequest('dashboard-healthz');
+      }
     }
   });
 }

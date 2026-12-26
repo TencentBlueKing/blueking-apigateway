@@ -1,0 +1,3 @@
+#!/bin/sh
+# The host venv's entry point has a host-only interpreter path.
+exec python -m twine "$@"

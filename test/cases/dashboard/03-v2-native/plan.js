@@ -17,7 +17,12 @@ const mcpRecords = '/inner/mcp-server/permissions/apply-records/';
 const requiredApp = e => e('test_bk_app_code');
 const byName = (rows, name) => rows.find(row => row.name === name);
 const keys = obj => Object.keys(obj || {});
-const g = (v, kind) => 'bp-e2e-' + kind + '-' + v.suffix;
+function g(v, kind) {
+  // The Python packager inserts a separator before digits after a letter.
+  // Use the same spelling for the SDK project name and the PyPI index lookup.
+  if (kind === 'docs') return 'bp-docs-' + v.suffix.replace(/([a-z])(\d)/g, '$1-$2');
+  return 'bp-e2e-' + kind + '-' + v.suffix;
+}
 const gateway = (v, group) => ({ gateway_name: g(v, group) });
 const namesOf = items => items.map(item => item.name);
 
@@ -126,6 +131,7 @@ function projection(group, stageName, marker, published) {
 create('release');
 require('./integrations.js').early({ add, get });
 
+const releaseStart = steps.length;
 create('release');
 add('POST', s + 'related-apps/', 'Link the managing application', (v, e) => ({
   path: gateway(v, 'release'), body: { related_app_codes: [e('bk_app_code')] }, status: 201,
@@ -219,6 +225,7 @@ dataplane('release', 'test', 'echo', 'v1');
 dataplane('release', 'test', 'removed', 'v1');
 projection('release', 'test', 'v1', ['echo', 'removed']);
 projection('release', 'prod', 'v1', ['echo', 'removed']);
+const releaseSteps = steps.slice(releaseStart);
 
 configure('private', 'private', [['echo']]);
 create('private', () => ({ is_public: false }));
@@ -567,7 +574,8 @@ function syncMcp(group, short, changes = () => ({}), active = true, stageName = 
     }] },
   }), { name: "MCP sync result and identity", context: { serverName: stageServerName, group, short, active, server } }, (data, v) => {
     if (data[0].id || !server(v, group, short)) rememberServer(group, short, v, data[0]);
-  });
+  // APISIX may already serve the new route while Dashboard is still activating the stage.
+  }, r => !(r.status === 400 && r.data?.error?.code === 'FAILED_PRECONDITION'));
   get('/inner/mcp-servers/-/lookup/', 'Read visible MCP ' + group + '/' + short, v => ({
     query: { names: stageServerName(v, group, short) },
   }), { name: "MCP lookup visibility and identity", context: { active, serverName: stageServerName, group, short, server } }, active ? (data, v) => rememberServer(group, short, v, data[0]) : undefined,
@@ -908,4 +916,4 @@ get('/open/.well-known/oauth-protected-resource', 'Reject invalid OAuth resource
 cleanup('oauth');
 
 require('./integrations.js').late({ add, get, configure, create, stage, sync, version, publish, drop, cleanup, dataplane, gateway, g });
-module.exports = { steps };
+module.exports = { steps, releaseSteps };

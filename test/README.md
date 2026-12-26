@@ -5,6 +5,17 @@ test
 
 该目录在部署后，可以执行用以验证功能正确性，相当于集成测试
 
+## 本地 L4 验证
+
+在仓库根目录用 Docker Compose 运行本地全量 Bruno 用例并清理，无需 Kubernetes。
+只跑发布闭环可省略两个命令中的 `fast`。前端验收、MCP Proxy、原始缓存时序和并发隔离见
+[本地 L4 指南](l4/README.md)。
+
+```bash
+test/l4/run.sh prepare fast
+test/l4/run.sh run fast
+```
+
 ## run
 
 ### config file

@@ -1,0 +1,39 @@
+# Only the UI also joins a bridge with loopback port publishing.
+networks:
+  browser: {}
+
+services:
+  frontend:
+    image: nginx:1.28-alpine
+    depends_on: [dashboard, apisix, platform]
+    networks: [default, browser]
+    ports:
+      - "127.0.0.1::80"
+    volumes:
+      - ./.build/optional/frontend:/usr/share/nginx/html:ro
+      - ./optional/frontend.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: [CMD, wget, -q, --spider, http://127.0.0.1/.vite/manifest.json]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+      timeout: 3s
+      retries: 3
+
+  mcp-proxy:
+    image: alpine:3.19
+    entrypoint: [/app/mcp-proxy, -c, /app/config.yaml]
+    depends_on:
+      mysql: {condition: service_healthy}
+    # Reuse Dashboard's API URL template and key to read the real gateway records.
+    env_file: ./dashboard.env
+    volumes:
+      - ./.build/optional/mcp-proxy:/app/mcp-proxy:ro
+      - ./optional/mcp-proxy.yaml:/app/config.yaml:ro
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8889/ping]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+      timeout: 3s
+      retries: 3

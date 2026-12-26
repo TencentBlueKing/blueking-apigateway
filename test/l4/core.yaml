@@ -1,0 +1,26 @@
+server:
+  host: 0.0.0.0
+  port: 8000
+  readTimeout: 60
+  writeTimeout: 60
+  idleTimeout: 180
+auth:
+  id: coreapi
+  secret: l4-only-instance-secret
+databases:
+  - id: apigateway
+    host: mysql
+    port: 3306
+    user: bk_apigateway
+    password: l4-only-mysql
+    name: bk_apigateway
+    maxOpenConns: 10
+    maxIdleConns: 3
+    connMaxLifetimeSecond: 600
+    timeout: 2
+logger:
+  default: &log
+    level: info
+    writer: os
+    settings: {name: stdout}
+  api: *log
