@@ -10,3 +10,7 @@ services:
   operator:
     volumes:
       - ./.build/fast/operator.yaml:/app/config.yaml:ro
+  runner:
+    environment:
+      # The two local permission caches expire in at most 2s each.
+      L4_PERMISSION_TIMEOUT_MS: "10000"

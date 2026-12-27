@@ -49,6 +49,10 @@ cd cases
 E2E_KUBE_CONTEXT=minikube ./run.sh e2e
 ```
 
+集群入口固定使用 `APIGW_E2E_MODE=cluster`，忽略父进程遗留的发布子集模式。
+Bruno 成功后还会[校验全量覆盖](cases/verify-bruno.js)。缺少独立请求或业务计划步骤都会失败。
+默认临时报告随夹具一起清理，需要保留时可显式指定 `--reporter-json` 路径并妥善保护报告。
+
 在容器内也执行同一个入口。以下为 Linux 主机示例，容器内须能访问测试集群
 API 和测试域名。使用已经配置好测试集群凭据的容器可读 kubeconfig，以及与
 容器架构匹配的现有 `kubectl`。私有 Bruno 环境文件通过只读挂载提供。

@@ -18,7 +18,7 @@ script:pre-request {
 tests {
   const flow = require('./dashboard/03-v2-native/chain.js');
   await flow.validate(bru, req, res, test, expect, {
-    "Downloaded SDK includes the versioned resource implementation": ({ pythonFiles, gunzipSync }, assert, data, v, env, res) => {
+    "Downloaded SDK includes the versioned resource implementation": ({ pythonFiles, gunzipSync, g }, assert, data, v, env, res) => {
       const raw = res.getDataBuffer();
       assert(raw).to.not.equal(null);
       const binary = Buffer.from(raw);
@@ -26,6 +26,7 @@ tests {
       const generated = pythonFiles(gunzipSync(binary, {
         maxOutputLength: 16777216
       }));
+      assert(generated.match(/^    _api_name = "([^"]+)"$/m)?.[1]).to.equal(g(v, 'docs'));
       for (const resource of ['echo', 'hidden', 'removed', 'snapshot_only']) assert(generated).to.include(resource);
       assert(generated).to.not.include('draft_only');
     },

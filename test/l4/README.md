@@ -70,15 +70,23 @@ L4_ID=agent-b ./run.sh run fast
 
 项目名由 worktree 绝对路径校验值和 `L4_ID` 组成，ID 默认是 `local`。
 镜像、构建目录和只读快照可共享，每套独立使用网络、数据库、Redis、etcd、日志和报告。
+用例目录按白名单只读挂载，runner 无法读取集群的 `cases/environments`。并发修改源码或用例时请分开 worktree。
 不同浏览器上下文可防止同域不同端口的 Cookie 互相覆盖。仅在可信的本机运行，
 固定测试凭据、模拟登录及用于 IP 限制用例的测试请求头均限本地使用。
 
 - `run` 启动、验证并清理，包括测试失败退出。分步调试时使用相同的 ID 执行
   `up [模式]`、`test`、`logs`、`down`。已有项目不会被覆盖。
   `test` 读取启动时记录的模式。重跑全量建议重新建卷，避免限流计数和历史数据影响结果。
-- `down` 删除当前项目的容器和卷，保留缓存和上次 Bruno 报告
-  `.build/reports/<项目名>/release.json` 或 `full.json`。报告省略请求头和正文。
-  脚本或配置有变化时先重建环境。清理整个 worktree 的构建缓存前先停止各项目。
+- `up` 启动失败或启动期间收到 TERM、INT、HUP 会清理本次创建的环境，成功后保留。
+  `run` 会在退出时回收。SIGKILL 无法捕获，宿主脚本结束后 runner 仍可能存活。
+  同 ID 的 `test` 发现遗留 runner 或中断标记会拒绝执行。任务管理器应为每次任务分配唯一 ID，
+  在退出时只对自己创建的项目执行 `L4_ID=<本次ID> ./run.sh down`，遇到 busy 可稍后有限次重试。
+  可通过 `python3 test-isolation.py` 验证启动中断、运行中断、强杀后重试和回收流程。
+- `down` 移除本项目的 runner、服务、网络、卷和临时夹具。构建缓存和每次验证的
+  `.build/reports/<项目名>/<模式>-<运行ID>/` 保留。`bruno.json` 省略请求头和正文，
+  `meta.json` 记录模式、运行 ID、Git 提交、工作区是否有改动、APISIX 镜像 ID、验证状态和退出码。
+  只接受命令成功且 `verified=true`、`exit_code=0` 的结果。取消可能留下不完整的报告。
+  脚本或配置变化时重新创建环境，清理构建缓存前先停止该 worktree 下的各项目。
 
 ## 验证边界
 
@@ -88,10 +96,12 @@ MySQL、Redis、etcd、Operator、Core API、蓝鲸 APISIX 和 httpbin 共同完
 APISIX 的 `__apigw_version` 后才启动用例。发布子集还核对 prod 和 test 的 4 条发布历史、
 升级、回滚和转发结果。
 
-[报告校验](verify-bruno.js) 在 Bruno 退出后核对独立请求、[业务计划](../cases/dashboard/03-v2-native/plan.js)
+[报告校验](../cases/verify-bruno.js) 在 Bruno 退出后核对独立请求、[业务计划](../cases/dashboard/03-v2-native/plan.js)
 的步骤、方法、断言和异步重试。当前全量有 260 个请求文件，包括 APISIX 142 个、
 Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计划，另有 152 个独立请求。
-重试单独统计，漏跑、跳过或断言失败会返回非零状态。
+重试单独统计，漏跑、跳过或断言失败会返回非零状态。MCP 同步每步只提交一次，
+发布中允许返回 `pending`，再通过查询确认可见性。Python SDK 用带相邻字母和数字的原始网关名
+校验下载地址、压缩包内容和客户端的网关名。
 
 - 本地采用单租户 EE、单个 APISIX 和 Gunicorn worker。全量用 16 个 Celery 线程
   处理同时等待发布事件的任务。ITSM 和 ESB 数据复用[集群夹具](../cases/fixtures/dashboard.py)，
@@ -103,5 +113,10 @@ Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计�
 - 仅 `fast` 使用[临时覆盖](prepare-fast.py)。APISIX 路由树重建间隔由 5–15 秒改为
   1 秒，权限缓存由 90 秒改为 2 秒。Core API 两个权限缓存由 60–70 秒改为 1–2 秒。
   Operator 版本探测从 60 次改为 8 次，每次间隔仍为 500 毫秒。
-  变更只在 `.build/fast` 的文件和 Go 构建覆盖中，产品源码和原始镜像保留原样。
+  这些时序变更只在 `.build/fast` 的文件和 Go 构建覆盖中，原始镜像保留原样。
   源码或镜像不匹配会报错。涉及缓存失效、延迟或原始制品时使用 `full`。
+- 权限变更后只允许重试上一次合法状态。授权前为 `403 APP_NO_PERMISSION`，
+  撤权前为正确路由的 GET 200。未变更权限的检查要求首次响应正确。计时从第一次数据面检查发出前开始，
+  本地 `fast` 上限 10 秒，`full` 上限 170 秒，同时受 `v2_poll_timeout_ms` 限制。
+  上限用于检测不收敛，不能用来推断线上撤权时限。路由、授权和发布时序改动需要补跑 `full`，
+  多副本和多 worker 一致性仍需在 L5 验证。

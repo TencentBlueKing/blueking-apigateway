@@ -26,9 +26,12 @@ fi
 
 APIGW_E2E_FIXTURE_DIR=$(mktemp -d) || exit 1
 export APIGW_E2E_FIXTURE_DIR
+# A parent shell must never turn the cluster collection into the release subset.
+export APIGW_E2E_MODE=cluster
 
 cleanup() {
     local result=$?
+    rm -f "$APIGW_E2E_FIXTURE_DIR/report.json"
     if [[ -f "$APIGW_E2E_FIXTURE_DIR/inputs.json" ]] &&
         ! bash fixtures/run.sh cleanup "$APIGW_E2E_FIXTURE_DIR"; then
         echo "Fixture cleanup failed. Retry with: bash fixtures/run.sh cleanup $APIGW_E2E_FIXTURE_DIR" >&2
@@ -42,4 +45,15 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-bru run . -r --sandbox developer --disable-cookies --bail "${ENV_ARGS[@]}" "$@"
+# Respect an explicit reporter path. The default report lives only for verification.
+report="$APIGW_E2E_FIXTURE_DIR/report.json"
+report_args=(--reporter-json "$report" --reporter-skip-all-headers --reporter-skip-body)
+args=("$@")
+for i in "${!args[@]}"; do
+    case "${args[i]}" in
+        --reporter-json) report=${args[i+1]}; report_args=() ;;
+        --reporter-json=*) report=${args[i]#*=}; report_args=() ;;
+    esac
+done
+bru run . -r --sandbox developer --disable-cookies --bail "${ENV_ARGS[@]}" "${report_args[@]}" "$@" &&
+    node verify-bruno.js "$report"

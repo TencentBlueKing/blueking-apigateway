@@ -607,6 +607,8 @@ def fake_publish_success_event(fake_release_history):
     return G(
         PublishEvent,
         publish=fake_release_history,
+        gateway=fake_release_history.gateway,
+        stage=fake_release_history.stage,
         name=PublishEventNameTypeEnum.LOAD_CONFIGURATION.value,
         status=PublishEventStatusTypeEnum.SUCCESS.value,
         created_time=dummy_time.time,

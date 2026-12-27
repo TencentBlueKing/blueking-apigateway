@@ -17,11 +17,14 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
@@ -52,8 +55,9 @@ from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import require_page
 from apigateway.components.bkauth import get_app_tenant_info
-from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
-from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
+from apigateway.core.constants import PublishSourceEnum, ReleaseHistoryStatusEnum, ReleaseStatusEnum, StageStatusEnum
+from apigateway.core.models import JWT, Gateway, Release, ReleaseHistory, Resource, ResourceVersion, Stage
+from apigateway.service.release import DEFAULT_WAIT_RELEASE_TIMEOUT
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
@@ -715,11 +719,29 @@ class GatewayMcpServerSyncViewSet(generics.CreateAPIView):
 
         # 检查当前环境是否正在发布
         stage_release_status = ReleaseHandler.batch_get_stage_release_status([stage.id])
-        stage_status_info = stage_release_status.get(stage.id)
-        is_releasing = stage_status_info and stage_status_info.get("status") in (
+        stage_status_info = stage_release_status.get(stage.id, {})
+        is_releasing = stage_status_info.get("status") in (
             ReleaseHistoryStatusEnum.DOING.value,
             ReleaseStatusEnum.PENDING.value,
         )
+
+        if (
+            stage_status_info.get("status") == ReleaseHistoryStatusEnum.SUCCESS.value
+            and resource_version_id
+            and request.gateway.is_active
+            and (
+                stage.status == StageStatusEnum.INACTIVE.value
+                or resource_version_id != stage_status_info["resource_version_id"]
+            )
+        ):
+            # APISIX can report success before the callback switches Release and activates the stage.
+            # Only defer a recent version publish that started after the stage was last changed.
+            is_releasing = ReleaseHistory.objects.filter(
+                id=stage_status_info["publish_id"],
+                source=PublishSourceEnum.VERSION_PUBLISH.value,
+                created_time__gte=timezone.now() - timedelta(seconds=DEFAULT_WAIT_RELEASE_TIMEOUT),
+                stage__updated_time__lte=F("created_time"),
+            ).exists()
 
         if is_releasing:
             validate_resource_version_id = stage_status_info["resource_version_id"]

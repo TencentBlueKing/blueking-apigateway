@@ -13,16 +13,15 @@ if [[ ${APIGW_E2E_MODE:-} == compose ]]; then
     export APIGW_E2E_FIXTURE_DIR=/reports
     requests=(. -r)
     suite=full
-    extra=(--env-var "v2_dashboard_cookie=$(cat /reports/cookie)")
+    extra=(--env-var "v2_dashboard_cookie=$(cat /reports/cookie)" --env-var "v2_permission_timeout_ms=$L4_PERMISSION_TIMEOUT_MS")
 else
+    export APIGW_E2E_MODE=release
     request_list=$(node /l4/verify-bruno.js requests)
     mapfile -t requests <<< "$request_list"
-    export APIGW_E2E_MODE=release
     suite=release
 fi
 
-rm -f -- "/reports/$suite.json" /reports/gateway.txt
 bru run "${requests[@]}" "${extra[@]}" --sandbox developer --disable-cookies --bail \
-    --env-file "/l4/$suite.bru" --reporter-json "/reports/$suite.json" \
+    --env-file "/l4/$suite.bru" --reporter-json /reports/bruno.json \
     --reporter-skip-all-headers --reporter-skip-body
-node /l4/verify-bruno.js "/reports/$suite.json" /reports/gateway.txt
+node /l4/verify-bruno.js /reports/bruno.json /reports/gateway.txt

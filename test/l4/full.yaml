@@ -37,5 +37,7 @@ services:
   runner:
     environment:
       APIGW_E2E_MODE: compose
+      # APISIX 90s + Core API up to 70s, plus polling and scheduling margin.
+      L4_PERMISSION_TIMEOUT_MS: "170000"
     volumes:
       - ./full.bru:/l4/full.bru:ro

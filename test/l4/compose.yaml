@@ -121,8 +121,13 @@ services:
       PATH: /opt/node_modules/.bin:/usr/local/bin:/usr/bin:/bin
     volumes:
       - ./.build/runner/node_modules:/opt/node_modules:ro
-      - ../cases:/cases:ro
+      # Never expose private cluster environments, even read-only.
+      - ../cases/bruno.json:/cases/bruno.json:ro
+      - ../cases/collection.bru:/cases/collection.bru:ro
+      - ../cases/apisix:/cases/apisix:ro
+      - ../cases/dashboard:/cases/dashboard:ro
+      - ../cases/dashboard-front:/cases/dashboard-front:ro
       - ./release.bru:/l4/release.bru:ro
       - ./runner.sh:/l4/runner.sh:ro
-      - ./verify-bruno.js:/l4/verify-bruno.js:ro
-      - ./.build/reports/${COMPOSE_PROJECT_NAME}:/reports
+      - ../cases/verify-bruno.js:/l4/verify-bruno.js:ro
+      - ./.build/reports/${COMPOSE_PROJECT_NAME}/${L4_REPORT_DIR:-idle}:/reports

@@ -15,11 +15,14 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, ClassVar, Dict, List
 
 from bkapi_client_generator import GenerateFailed, generate_client
@@ -76,6 +79,25 @@ class OpenAPITemplateGenerator(Generator):
 
 class PythonTemplateGenerator(OpenAPITemplateGenerator):
     template_name = "bkapi_python"
+
+    def _generate_client(self, swagger_path, output_dir):
+        package_dir = super()._generate_client(swagger_path, output_dir)
+        # The 0.1.30 template applies kebabcase even to the routing identity
+        # (e.g. e2e -> e-2e). The endpoint must use the exact gateway name.
+        clients = list(Path(package_dir).glob("bkapi/*/client.py"))
+        if len(clients) != 1:
+            raise GenerateError("expected one generated Python client")
+        client = clients[0]
+        source, count = re.subn(
+            r'^    _api_name = "[^"]*"$',
+            lambda _: f"    _api_name = {json.dumps(self.context.resource_version.gateway.name)}",
+            client.read_text(encoding="utf-8"),
+            flags=re.MULTILINE,
+        )
+        if count != 1:
+            raise GenerateError("expected one Python client gateway name")
+        client.write_text(source, encoding="utf-8")
+        return package_dir
 
 
 class GolangTemplateGenerator(OpenAPITemplateGenerator):

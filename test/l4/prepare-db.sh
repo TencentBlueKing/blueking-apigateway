@@ -9,7 +9,7 @@ key=$(
         # Migrations import live fields and helpers outside migrations/ as well.
         # editionctl lists linked files in variable order. Hash the files themselves.
         find .build/dashboard/apigateway -type f ! -name '*.pyc' ! -name .gitignore \
-            ! -name edition-metadata.json -print0 | sort -z | xargs -0 sha256sum
+            ! -name edition-metadata.json -print0 | LC_ALL=C sort -z | xargs -0 sha256sum
         sha256sum ../../src/dashboard/uv.lock dashboard.env prepare-db.sh bootstrap.py
         "${db[@]}" config --format json | python3 -c 'import sys,json; m=json.load(sys.stdin)["services"]["mysql"]; print(m["command"],m["environment"])'
     } | sha256sum

@@ -101,6 +101,12 @@ function prepare(bru, req) {
   if (step.name !== req.getName()) {
     throw new Error('Expected native request ' + step.name + ', got ' + req.getName());
   }
+  if (step.timeout && !bru.getVar('v2_retry_deadline')) {
+    const limit = Number(env('v2_poll_timeout_ms', '240000'));
+    const timeout = Math.min(limit, Number(env(step.timeout, limit)));
+    if (!(timeout > 0)) throw new Error('Expected a positive timeout for ' + step.label);
+    bru.setVar('v2_retry_deadline', Date.now() + timeout);
+  }
   const input = step.input(values, env);
   const url = inputUrl(req, input, env);
   const caller = input.caller || 'admin';
@@ -131,8 +137,9 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
   const body = res.getBody();
   const status = res.getStatus();
   const ready = !step.settle || step.settle({ status, data: body }, values, env);
+  const previousDeadline = bru.getVar('v2_retry_deadline');
   if (!ready) {
-    const deadline = bru.getVar('v2_retry_deadline') || Date.now() + Number(env('v2_poll_timeout_ms', '240000'));
+    const deadline = previousDeadline || Date.now() + Number(env('v2_poll_timeout_ms', '240000'));
     if (Date.now() < deadline) {
       bru.setVar('v2_retry_deadline', deadline);
       await bru.sleep(1000);
@@ -146,6 +153,9 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
     expect(req.getName()).to.equal(step.name);
     expect(status, body?.error?.code || body?.code_name || step.name).to.equal(input.status ?? 200);
     expect(ready, 'asynchronous state did not converge before the retry deadline').to.equal(true);
+    if (step.timeout) {
+      expect(Date.now(), 'permission cache did not converge within the configured window').to.be.at.most(previousDeadline);
+    }
     if (input.error) expect(body?.error?.code || body?.code_name).to.equal(input.error);
     if (status < 300) expect(body?.error).to.be.undefined;
     const raw = step.path.startsWith('/api/') || step.path === '{download_url}';

@@ -16,6 +16,9 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from concurrent.futures import ThreadPoolExecutor
+from io import StringIO
+
 import yaml
 from django.core.serializers.pyyaml import DjangoSafeDumper
 from django.test import TestCase
@@ -107,3 +110,15 @@ def test_multiline_str_presenter():
     data = {"colors": "green\nblue"}
     result = yaml.dump(data, Dumper=DjangoSafeDumper)
     assert "|" in result
+
+
+def test_overlapping_yaml_loads_keep_each_document_isolated():
+    class NestedStream(StringIO):
+        def read(self, size=-1):
+            # A second publish starts while the first document is only partly read.
+            if self.tell() == len("name: config\n"):
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    assert pool.submit(yaml_loads, "stage: prod").result(timeout=5) == {"stage": "prod"}
+            return super().readline(size)
+
+    assert yaml_loads(NestedStream("name: config\nstage: test\n")) == {"name": "config", "stage": "test"}

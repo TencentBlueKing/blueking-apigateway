@@ -18,6 +18,7 @@
 import os
 import subprocess
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -25,6 +26,8 @@ import pytest
 
 from apigateway.apps.support.constants import ProgrammingLanguageEnum
 from apigateway.biz.sdk.distributors import PypiSourceDistributor
+from apigateway.biz.sdk.generators import PythonTemplateGenerator
+from apigateway.biz.sdk.packagers.pypi import SourcePackager
 
 
 @pytest.fixture
@@ -93,7 +96,7 @@ setup(
         subprocess.check_call([sys.executable, "setup.py", "sdist"])
     finally:
         os.chdir(current_dir)
-    return dist.join(f"{sdk_context.name}-1.0.0.tar.gz")
+    return str(dist.join(f"{sdk_context.name}-1.0.0.tar.gz"))
 
 
 @pytest.fixture
@@ -129,3 +132,34 @@ def test_distribute(
     assert sdk_context.config["python"]["repository"] == distributor.repository
     assert result.url == package_searcher_result.url
     assert not result.is_local
+
+
+def test_distribute_uses_built_project_name(
+    output_dir, sdk_context, distributor, package_searcher, public_api_resources, mocker
+):
+    gateway_name = "bp-e2e-docs"
+    sdk_context.resource_version.gateway.name = gateway_name
+    sdk_context.name = f"bkapi-{gateway_name}"
+    sdk_context.package = gateway_name
+    sdk_context.version = "1.0.0"
+    index_url = "https://pypi.example/packages/bkapi_bp_e_2e_docs-1.0.0.tar.gz"
+
+    def search(project_name, version):
+        if (project_name, version) == ("bkapi-bp-e-2e-docs", "1.0.0"):
+            return SimpleNamespace(url=index_url)
+        return None
+
+    package_searcher.search.side_effect = search
+    PythonTemplateGenerator(context=sdk_context).generate(output_dir, public_api_resources)
+    files = SourcePackager(context=sdk_context).pack(output_dir)
+    twine = mocker.patch(
+        "apigateway.biz.sdk.distributors.pypi.subprocess.run",
+        return_value=SimpleNamespace(stdout="", stderr="", check_returncode=lambda: None),
+    )
+    result = distributor.distribute(output_dir, files)
+
+    assert result.url == index_url
+    assert Path(files[0]).is_file()
+    assert twine.call_args.args[0] == ["twine", "upload", files[0], "-r", distributor.repository]
+    assert sdk_context.name == "bkapi-bp-e2e-docs"
+    assert sdk_context.config["python"]["pypi_project_name"] == "bkapi-bp-e-2e-docs"

@@ -3,7 +3,7 @@ const { readFileSync, readdirSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { steps, releaseSteps } = require(join(process.cwd(), 'dashboard/03-v2-native/plan.js'));
 
-const full = process.env.APIGW_E2E_MODE === 'compose';
+const full = process.env.APIGW_E2E_MODE !== 'release';
 const plan = full ? steps : releaseSteps;
 const names = new Set(plan.map(step => step.name));
 const paths = new Map();

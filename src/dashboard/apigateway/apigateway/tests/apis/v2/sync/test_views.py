@@ -18,6 +18,7 @@
 #
 
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -42,15 +43,27 @@ from apigateway.apps.permission.constants import (
 )
 from apigateway.apps.permission.models import AppGatewayPermission, AppResourcePermission
 from apigateway.biz.gateway import GatewayHandler
-from apigateway.core.constants import BackendKindEnum, GatewayKindEnum, GatewayTypeEnum, ResourceKindEnum
+from apigateway.core.constants import (
+    BackendKindEnum,
+    GatewayKindEnum,
+    GatewayTypeEnum,
+    PublishEventEnum,
+    PublishEventNameTypeEnum,
+    PublishEventStatusEnum,
+    PublishSourceEnum,
+    ResourceKindEnum,
+    StageStatusEnum,
+)
 from apigateway.core.models import (
     Backend,
     BackendConfig,
     Gateway,
     GatewayRelatedApp,
     Proxy,
+    PublishEvent,
     Release,
     ReleasedResource,
+    ReleaseHistory,
     Resource,
     ResourceVersion,
     Stage,
@@ -1407,6 +1420,104 @@ class TestSyncApi:
             data=data,
         )
         assert resp.status_code == 404
+
+    @pytest.mark.parametrize(
+        ("publish_state", "expected_status"),
+        [
+            ("publishing", 200),
+            ("awaiting_activation", 200),
+            ("awaiting_version_switch", 200),
+            ("publish_failed", 400),
+            ("stage_disabled", 400),
+            ("stage_changed_since_publish", 400),
+            ("stale_publish", 400),
+        ],
+    )
+    def test_mcp_server_sync_during_stage_activation(
+        self,
+        request_view,
+        mocker,
+        fake_gateway,
+        fake_stage,
+        fake_resource,
+        fake_resource_schema_with_body,
+        fake_release_v2,
+        disable_app_permission,
+        publish_state,
+        expected_status,
+    ):
+        fake_gateway.name = "test"
+        fake_gateway.save()
+        fake_stage.name = "test"
+        fake_stage.status = StageStatusEnum.INACTIVE.value
+        fake_stage.save()
+        resource_version = fake_release_v2.resource_version
+        make_resource_schema_version(resource_version)
+        if publish_state == "awaiting_version_switch":
+            fake_stage.status = StageStatusEnum.ACTIVE.value
+            fake_stage.save()
+            previous = ResourceVersion.objects.create(
+                gateway=fake_gateway, version="0.1.0", schema_version=resource_version.schema_version, data=[]
+            )
+            Release.objects.filter(pk=fake_release_v2.pk).update(resource_version=previous)
+        history = ReleaseHistory.objects.create(
+            gateway=fake_gateway,
+            stage=fake_stage,
+            resource_version=resource_version,
+            source=(
+                PublishSourceEnum.STAGE_DISABLE.value
+                if publish_state == "stage_disabled"
+                else PublishSourceEnum.VERSION_PUBLISH.value
+            ),
+        )
+        assert history.created_time is not None
+        if publish_state == "stage_changed_since_publish":
+            Stage.objects.filter(pk=fake_stage.pk).update(updated_time=history.created_time + timedelta(seconds=1))
+        elif publish_state == "stale_publish":
+            ReleaseHistory.objects.filter(pk=history.pk).update(created_time=history.created_time - timedelta(hours=1))
+            Stage.objects.filter(pk=fake_stage.pk).update(updated_time=fake_stage.updated_time - timedelta(hours=2))
+        PublishEvent.objects.create(
+            gateway=fake_gateway,
+            stage=fake_stage,
+            publish=history,
+            name=PublishEventEnum.LOAD_CONFIGURATION.value,
+            step=PublishEventNameTypeEnum.get_event_step(PublishEventEnum.LOAD_CONFIGURATION.value),
+            status={
+                "publishing": PublishEventStatusEnum.DOING.value,
+                "publish_failed": PublishEventStatusEnum.FAILURE.value,
+            }.get(publish_state, PublishEventStatusEnum.SUCCESS.value),
+        )
+        defer = mocker.patch("apigateway.apis.v2.sync.views.sync_mcp_server_after_release.delay")
+        resp = request_view(
+            method="POST",
+            gateway=fake_gateway,
+            view_name="openapi.v2.sync.gateway.stages.mcp_servers.sync",
+            path_params={"gateway_name": fake_gateway.name, "stage_name": fake_stage.name},
+            data={
+                "mcp_servers": [
+                    {
+                        "name": "server1",
+                        "resource_names": [fake_resource.name],
+                        "tool_names": [fake_resource.name],
+                        "status": 1,
+                        "description": "MCP server",
+                        "is_public": True,
+                    }
+                ]
+            },
+        )
+
+        assert resp.status_code == expected_status, resp.json()
+        assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
+        if expected_status == 200:
+            assert resp.json()["data"] == [
+                {"name": f"{fake_gateway.name}-{fake_stage.name}-server1", "action": "pending", "id": 0}
+            ]
+            defer.assert_called_once()
+            assert defer.call_args.kwargs["release_history_id"] == history.id
+        else:
+            assert resp.json()["error"]["code"] == "FAILED_PRECONDITION"
+            defer.assert_not_called()
 
     def test_mcp_server_sync_with_normal_release(
         self,

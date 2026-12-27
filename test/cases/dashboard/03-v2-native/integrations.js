@@ -205,7 +205,7 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
   }), { name: "Generate a Python SDK from the requested resource version", context: { g } }, (data, v) => { v.sdkDownload = data[0].url; });
   get('{download_url}', 'Downloaded SDK includes the versioned resource implementation', v => ({
     path: { download_url: v.sdkDownload }, caller: 'anonymous',
-  }), { name: "Downloaded SDK includes the versioned resource implementation", context: { pythonFiles, gunzipSync } });
+  }), { name: "Downloaded SDK includes the versioned resource implementation", context: { pythonFiles, gunzipSync, g } });
   add('POST', syncPath + 'sdks/', 'SDK generation rejects a resource version absent from the gateway', v => ({
     path: gateway(v, 'docs'), status: 404, body: { resource_version: '9.9.9', languages: ['python'], version: '1.0.0' },
   }));
