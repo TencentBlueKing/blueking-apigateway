@@ -11,10 +11,10 @@ x-full: &full
     - ./external:/l4/external:ro
     - ./external/twine:/usr/local/bin/twine:ro
     - ../sync:/sync:ro
-    - ./seed.py:/l4/seed.py:ro
+    - ./init/seed.py:/l4/seed.py:ro
     - ../cases/fixtures/dashboard.py:/l4/fixtures.py:ro
-    - ./fixture.py:/l4/fixture.py:ro
-    - ./full.bru:/l4/full.bru:ro
+    - ./bruno/fixture.py:/l4/fixture.py:ro
+    - ./bruno/full.bru:/l4/full.bru:ro
 
 services:
   dashboard: *full
@@ -40,4 +40,4 @@ services:
       # APISIX 90s + Core API up to 70s, plus polling and scheduling margin.
       L4_PERMISSION_TIMEOUT_MS: "170000"
     volumes:
-      - ./full.bru:/l4/full.bru:ro
+      - ./bruno/full.bru:/l4/full.bru:ro

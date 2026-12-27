@@ -4,12 +4,12 @@ networks:
 
 x-dashboard: &dashboard
   image: hub.bktencent.com/blueking/python:3.14-tencentos4
-  env_file: ./dashboard.env
+  env_file: ./config/dashboard.env
   working_dir: /app
   volumes:
     - ./.build/venv/lib/python3.14/site-packages:/usr/local/lib/python3.14/site-packages:ro
     - ./.build/dashboard/apigateway:/app:ro
-    - ./bootstrap.py:/l4/bootstrap.py:ro
+    - ./init/bootstrap.py:/l4/bootstrap.py:ro
   depends_on:
     mysql: {condition: service_healthy}
     redis: {condition: service_healthy}
@@ -20,7 +20,7 @@ services:
     image: mysql:8.0
     entrypoint: [sh, /l4/mysql-start.sh]
     volumes:
-      - ./mysql-start.sh:/l4/mysql-start.sh:ro
+      - ./init/mysql-start.sh:/l4/mysql-start.sh:ro
       - ./.build/seed:/seed:ro
     command: [--innodb-buffer-pool-size=64M, --performance-schema=OFF, --max-connections=60, --skip-log-bin, --innodb-flush-log-at-trx-commit=2]
     environment:
@@ -63,7 +63,7 @@ services:
     image: hub.bktencent.com/blueking/python:3.14-tencentos4
     command: [python, /l4/platform.py]
     volumes:
-      - ./platform.py:/l4/platform.py:ro
+      - ./external/identity.py:/l4/platform.py:ro
     environment:
       BK_APP_CODE: bk_apigateway
       BK_APP_SECRET: l4-only-app-secret
@@ -78,7 +78,7 @@ services:
       mysql: {condition: service_healthy}
     volumes:
       - ./.build/bk-apigateway-core-api:/app/core-api:ro
-      - ./core.yaml:/app/config.yaml:ro
+      - ./config/core-api.yaml:/app/config.yaml:ro
     healthcheck:
       test: [CMD, wget, -qO-, http://127.0.0.1:8000/healthz]
       interval: 30s
@@ -94,14 +94,14 @@ services:
       etcd: {condition: service_healthy}
     volumes:
       - ./.build/micro-gateway-operator:/app/operator:ro
-      - ./operator.yaml:/app/config.yaml:ro
+      - ./config/operator.yaml:/app/config.yaml:ro
 
   apisix:
     image: ${APISIX_IMAGE:-mirrors.tencent.com/build/blueking/bk-apigateway-apisix:v1.26.0-alpha.1}
     depends_on:
       etcd: {condition: service_healthy}
     volumes:
-      - ./apisix.yaml:/usr/local/apisix/conf/config.yaml:ro
+      - ./config/apisix.yaml:/usr/local/apisix/conf/config.yaml:ro
 
   dashboard:
     <<: *dashboard
@@ -127,7 +127,7 @@ services:
       - ../cases/apisix:/cases/apisix:ro
       - ../cases/dashboard:/cases/dashboard:ro
       - ../cases/dashboard-front:/cases/dashboard-front:ro
-      - ./release.bru:/l4/release.bru:ro
-      - ./runner.sh:/l4/runner.sh:ro
+      - ./bruno/release.bru:/l4/release.bru:ro
+      - ./bruno/runner.sh:/l4/runner.sh:ro
       - ../cases/verify-bruno.js:/l4/verify-bruno.js:ro
       - ./.build/reports/${COMPOSE_PROJECT_NAME}/${L4_REPORT_DIR:-idle}:/reports

@@ -37,10 +37,10 @@ case "${1:-}" in
 esac
 case "$mode" in
     release) ;;
-    acceptance) compose+=(-f optional/compose.yaml) ;;
+    acceptance) compose+=(-f overlays/frontend-mcp.yaml) ;;
     full|fast)
-        compose+=(-f full.yaml -f optional/compose.yaml)
-        if [[ $mode == fast ]]; then compose+=(-f fast.yaml); fi
+        compose+=(-f overlays/full.yaml -f overlays/frontend-mcp.yaml)
+        if [[ $mode == fast ]]; then compose+=(-f overlays/fast.yaml); fi
         ;;
     *) echo 'Choose release, acceptance, full or fast.' >&2; exit 2 ;;
 esac
@@ -63,7 +63,7 @@ source_digest() {
 fast_build() {
     local image
     image=$("${compose[@]}" config --format json | python3 -c 'import sys,json;print(json.load(sys.stdin)["services"]["apisix"]["image"])')
-    CGO_ENABLED=0 python3 prepare-fast.py "$image" "$digest" "$@"
+    CGO_ENABLED=0 python3 prepare/fast.py "$image" "$digest" "$@"
 }
 
 require_build() {
@@ -74,9 +74,9 @@ require_build() {
         echo "Missing or stale L4 build. Run ./run.sh prepare $mode." >&2
         exit 1
     fi
-    bash prepare-db.sh check
+    bash prepare/db.sh check
     if [[ $mode == fast ]]; then fast_build check; fi
-    if [[ $mode != release ]]; then bash optional/prepare.sh check; fi
+    if [[ $mode != release ]]; then bash prepare/frontend-mcp.sh check; fi
 }
 
 prepare() {
@@ -114,9 +114,9 @@ prepare() {
         echo 'Application files changed during prepare. Run it again.' >&2
         exit 1
     fi
-    bash prepare-db.sh
+    bash prepare/db.sh
     if [[ $mode == fast ]]; then fast_build; fi
-    if [[ $mode != release ]]; then bash optional/prepare.sh; fi
+    if [[ $mode != release ]]; then bash prepare/frontend-mcp.sh; fi
     echo "$digest" > "$build/ready"
 }
 

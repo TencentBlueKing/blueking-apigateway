@@ -11,7 +11,7 @@ services:
       - "127.0.0.1::80"
     volumes:
       - ./.build/optional/frontend:/usr/share/nginx/html:ro
-      - ./optional/frontend.conf:/etc/nginx/nginx.conf:ro
+      - ./config/frontend.conf:/etc/nginx/nginx.conf:ro
     healthcheck:
       test: [CMD, wget, -q, --spider, http://127.0.0.1/.vite/manifest.json]
       interval: 30s
@@ -26,10 +26,10 @@ services:
     depends_on:
       mysql: {condition: service_healthy}
     # Reuse Dashboard's API URL template and key to read the real gateway records.
-    env_file: ./dashboard.env
+    env_file: ./config/dashboard.env
     volumes:
       - ./.build/optional/mcp-proxy:/app/mcp-proxy:ro
-      - ./optional/mcp-proxy.yaml:/app/config.yaml:ro
+      - ./config/mcp-proxy.yaml:/app/config.yaml:ro
     healthcheck:
       test: [CMD, wget, -qO-, http://127.0.0.1:8889/ping]
       interval: 30s

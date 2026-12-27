@@ -9,17 +9,36 @@ cd test/l4
 ./run.sh run fast
 ```
 
-| 模式 | 启动内容 | `test` 执行范围 |
-| --- | --- | --- |
-| `release`（默认） | 真实 Dashboard 发布链路，无宿主机端口 | 15 个请求文件，80 个发布、升级和回滚步骤 |
-| `acceptance` | 发布链路、Dashboard 前端和 MCP Proxy | 同一组 80 步，可保留环境做页面验收 |
-| `full` | 验收环境、测试网关、ESB 权限库和外部服务夹具 | 全量，保留 APISIX 和 Core API 的原始缓存时间 |
-| `fast` | 和 `full` 相同，使用缩短等待时间的本地构建 | 相同的全量用例和断言，适合日常并行回归 |
+[run.sh](run.sh) 以 [compose.yaml](compose.yaml) 为基础，按表中顺序叠加
+[overlays/](overlays) 下的配置。最后一列是 [bruno/](bruno) 下的环境文件。
+
+| 模式 | 适用场景 | 叠加配置 | Bruno 环境 |
+| --- | --- | --- | --- |
+| `release`（默认） | 真实 Dashboard 发布、升级和回滚，不开放宿主机端口 | 无 | `release.bru` |
+| `acceptance` | 增加 Dashboard 前端和 MCP Proxy，可保留环境做页面验收 | `frontend-mcp.yaml` | `release.bru` |
+| `full` | 增加测试网关、ESB 权限库和外部服务夹具，保留原始缓存时间 | `full.yaml` → `frontend-mcp.yaml` | `full.bru` |
+| `fast` | 在 `full` 上缩短等待时间，适合日常并行回归 | `full.yaml` → `frontend-mcp.yaml` → `fast.yaml` | `full.bru` |
+
+`release` 和 `acceptance` 验证 15 个请求文件、80 个发布步骤。
+`fast` 和 `full` 执行相同的全量用例和断言。
 
 `prepare fast` 支持四种模式。仅需发布链路时用 `./run.sh prepare`，只需验收时用
 `./run.sh prepare acceptance`。要验证原始缓存时序可直接 `./run.sh prepare full`
 和 `./run.sh run full`。Kubernetes 部署、Ingress 和真实平台联调仍走
 [原有集群入口](../README.md#run)。
+
+## 目录导航
+
+| 要查看的内容 | 目录 |
+| --- | --- |
+| 组件构建、空库快照和 fast 加速文件的生成 | [prepare/](prepare) |
+| 各服务的运行配置和各模式的 Compose 配置 | [config/](config)、[overlays/](overlays) |
+| 启动时的空库恢复、网关注册、发布和加载校验 | [init/](init) |
+| 本地模拟的身份平台、包仓库和日志查询 | [external/](external) |
+| Bruno 环境、夹具准备和请求执行 | [bruno/](bruno) |
+| 异常退出、同 ID 重试和资源清理自检 | [checks/](checks) |
+
+新增请求仍放在 [test/cases](../cases)，测试网关定义放在 [test/sync](../sync)。
 
 ## 环境准备
 
@@ -32,7 +51,7 @@ cd test/l4
   用 uv.lock 安装依赖，安装 Bruno CLI。前端也在副本构建。构建纳入已跟踪文件和
   未被 Git 忽略的新源码。请把本地密钥放在忽略路径。应用源码变化后，先停止该 worktree
   下的 L4 项目，再重新准备。
-- [数据库准备脚本](prepare-db.sh) 在全新 MySQL 实例运行主库和 bkcore 迁移，
+- [数据库准备脚本](prepare/db.sh) 在全新 MySQL 实例运行主库和 bkcore 迁移，
   干净停库后缓存数据目录，排除实例 UUID。首次准备、Dashboard 源码及配置变化或 MySQL 镜像变更时需重新构建。
   每次启动都用独立的新卷恢复迁移结果，重新初始化、注册网关和发布。快照没有预发布的
   网关、历史和测试请求数据。相同项目的容器重启会保留现有卷。
@@ -81,7 +100,8 @@ L4_ID=agent-b ./run.sh run fast
   `run` 会在退出时回收。SIGKILL 无法捕获，宿主脚本结束后 runner 仍可能存活。
   同 ID 的 `test` 发现遗留 runner 或中断标记会拒绝执行。任务管理器应为每次任务分配唯一 ID，
   在退出时只对自己创建的项目执行 `L4_ID=<本次ID> ./run.sh down`，遇到 busy 可稍后有限次重试。
-  可通过 `python3 test-isolation.py` 验证启动中断、运行中断、强杀后重试和回收流程。
+  运行 `python3 checks/test-isolation.py` 验证启动中断、运行中断、强杀后重试和回收流程。
+  原命令 `python3 test-isolation.py` 仍可用。
 - `down` 移除本项目的 runner、服务、网络、卷和临时夹具。构建缓存和每次验证的
   `.build/reports/<项目名>/<模式>-<运行ID>/` 保留。`bruno.json` 省略请求头和正文，
   `meta.json` 记录模式、运行 ID、Git 提交、工作区是否有改动、APISIX 镜像 ID、验证状态和退出码。
@@ -90,9 +110,9 @@ L4_ID=agent-b ./run.sh run fast
 
 ## 验证边界
 
-[启动脚本](bootstrap.py) 调用 Dashboard 的初始化和自注册命令。真实的 Celery、
+[启动脚本](init/bootstrap.py) 调用 Dashboard 的初始化和自注册命令。真实的 Celery、
 MySQL、Redis、etcd、Operator、Core API、蓝鲸 APISIX 和 httpbin 共同完成发布。
-[全量初始化](seed.py) 加载 [测试网关定义](../sync)，逐个核对加载事件、当前版本和
+[全量初始化](init/seed.py) 加载 [测试网关定义](../sync)，逐个核对加载事件、当前版本和
 APISIX 的 `__apigw_version` 后才启动用例。发布子集还核对 prod 和 test 的 4 条发布历史、
 升级、回滚和转发结果。
 
@@ -106,11 +126,11 @@ Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计�
 - 本地采用单租户 EE、单个 APISIX 和 Gunicorn worker。全量用 16 个 Celery 线程
   处理同时等待发布事件的任务。ITSM 和 ESB 数据复用[集群夹具](../cases/fixtures/dashboard.py)，
   在本项目的 Dashboard 容器执行。ESB 使用直接权限管理模式。
-- [本地平台](platform.py) 提供固定测试应用、登录、用户和授权令牌数据。
+- [本地平台](external/identity.py) 提供固定测试应用、登录、用户和授权令牌数据。
   [外部服务](external/server.py) 接收真实 Twine 上传并提供下载，按用例需要的查询条件
   检索真实 APISIX 文件日志。告警和审批由用例发起回调。没有部署完整的鉴权平台、
   ITSM、监控、日志检索集群或公共包仓库。
-- 仅 `fast` 使用[临时覆盖](prepare-fast.py)。APISIX 路由树重建间隔由 5–15 秒改为
+- 仅 `fast` [生成临时文件](prepare/fast.py)并[挂载加速配置](overlays/fast.yaml)。APISIX 路由树重建间隔由 5–15 秒改为
   1 秒，权限缓存由 90 秒改为 2 秒。Core API 两个权限缓存由 60–70 秒改为 1–2 秒。
   Operator 版本探测从 60 次改为 8 次，每次间隔仍为 500 毫秒。
   这些时序变更只在 `.build/fast` 的文件和 Go 构建覆盖中，原始镜像保留原样。

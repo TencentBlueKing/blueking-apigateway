@@ -12,13 +12,13 @@ archive() {
 }
 
 digest() {
-    archive src/dashboard-front src/mcp-proxy test/l4/optional/prepare.sh | sha256sum
+    archive src/dashboard-front src/mcp-proxy test/l4/prepare/frontend-mcp.sh | sha256sum
 }
 
 case "${1:-}" in
     check) ;;
     '') docker image inspect nginx:1.28-alpine >/dev/null 2>&1 || docker pull nginx:1.28-alpine ;;
-    *) echo 'Usage: bash optional/prepare.sh [check]' >&2; exit 2 ;;
+    *) echo 'Usage: bash prepare/frontend-mcp.sh [check]' >&2; exit 2 ;;
 esac
 
 version=$(digest)

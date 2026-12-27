@@ -8,13 +8,14 @@ from pathlib import Path
 
 out = Path(".build/fast").resolve()
 source = Path("../../src/core-api").resolve()
+operator_config = Path("config/operator.yaml")
 image = sys.argv[1]
 image_id = subprocess.check_output(
     ["docker", "image", "inspect", "-f", "{{.Id}}", image]
 )
 key = hashlib.sha256(image_id)
 key.update(sys.argv[2].encode())
-for item in [Path(__file__), Path("operator.yaml"), source / "pkg/cacheimpls/init.go"]:
+for item in [Path(__file__), operator_config, source / "pkg/cacheimpls/init.go"]:
     key.update(item.read_bytes())
 
 if sys.argv[3:] == ["check"]:
@@ -58,7 +59,7 @@ for path, old, new in [
     (out / Path(path).name).write_text(replace_once(data, old, new))
 
 # A deleted stage otherwise blocks subsequent probes for 30 seconds.
-config = Path("operator.yaml").read_text()
+config = operator_config.read_text()
 (out / "operator.yaml").write_text(replace_once(config, "count: 60", "count: 8"))
 
 original = source / "pkg/cacheimpls/init.go"
