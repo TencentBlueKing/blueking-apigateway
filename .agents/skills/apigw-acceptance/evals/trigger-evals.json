@@ -1,0 +1,162 @@
+[
+  {
+    "id": "Q01",
+    "query": "Review #3257 for regressions. No acceptance run or report needed.",
+    "should_trigger": false
+  },
+  {
+    "id": "Q02",
+    "query": "根据已有的验收用例生成 Playwright 脚本。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q03",
+    "query": "把这次漏掉的发布快照场景沉淀到项目的验收经验里。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q04",
+    "query": "帮我给这个需求写产品验收标准，代码还没开始做。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q05",
+    "query": "验证一下我本地尚未提交的 diff 有没有代码质量问题。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q06",
+    "query": "我在开发阶段，要找 #3757 的 SDK 调用示例，暂时不交验。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q07",
+    "query": "按昨天交接的标准试用一下发布和回滚，有问题只出报告交回开发，别替他修。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q08",
+    "query": "把我们验收知识库里关于 V2 Sync 的过时检查改成已确认的新约定。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q09",
+    "query": "只运行 make lint-check 和迁移测试，不出验收报告。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q10",
+    "query": "做一次 #3114 的代码 review，指出引入的问题，不要起服务。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q11",
+    "query": "帮我分析这份验收报告的措辞，润色第一段，不要重新验证。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q12",
+    "query": "帮我自测刚开发的 API，只跑指定单测，给退出码。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q13",
+    "query": "只检查这条 PR review 意见是否成立，不需要做业务验收。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q14",
+    "query": "只把现有报告仓库的分支列出来，不要开展验收或改报告。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q15",
+    "query": "上轮 F-007 已修。拉共享报告，比较两个版本，做增量复验。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q16",
+    "query": "用一批历史 PR 测评 code review 的召回率。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q17",
+    "query": "不要只做代码 review。请对照工单验收，跑真实请求，记录不通过项。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q18",
+    "query": "解释一下 V2 Open、Inner、Sync 的调用者有什么区别。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q19",
+    "query": "这个需求分成 SDK 和网关两个 PR，站在使用方角度判断整体是否已经交付。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q20",
+    "query": "Can a second agent sign off on this gateway change? Verify user-visible behavior and hand the report back to the developer.",
+    "should_trigger": true
+  },
+  {
+    "id": "Q21",
+    "query": "开发刚交付 #3757。你负责最后把关，照原定使用流程独立跑一遍，告诉我是否达标。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q22",
+    "query": "验收报告里 F-007 已经定位了，直接改代码修掉它，先不复验。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q23",
+    "query": "请给 #3486 增加一个缺少 stage_id 的回归测试。",
+    "should_trigger": false
+  },
+  {
+    "id": "Q24",
+    "query": "交验 #3114。按原需求验完，把报告交给开发 Agent，不改代码。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q25",
+    "query": "帮我按验收标准复核验收报告中的 F-002 和 F-005，开发已推新版本。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q26",
+    "query": "这次只验后端 PR 的交付范围，页面还没开发，请给独立结论。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q27",
+    "query": "开发说 #3486 已自测通过。请你换独立视角实际走一下新建和编辑，给交付结论。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q28",
+    "query": "麻烦独立验收蓝鲸网关 #3257，旧客户端也得能用。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q29",
+    "query": "在 Minikube 里从注册入口验证 #3533 是否满足交付要求，出具验收报告。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q30",
+    "query": "请验收这次只改文档的 PR，重点看示例是否可执行。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q31",
+    "query": "把之前报告里的阻塞项补验，能沿用的就沿用，更新原报告。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q32",
+    "query": "这个 PR 的 GitHub Actions 挂了，请修 CI。",
+    "should_trigger": false
+  }
+]
