@@ -2232,5 +2232,7 @@
   "请输入 {min} 到 {max} 之间的整数": "Please enter an integer between {min} and {max}",
   "配置加载失败": "Failed to load configuration",
   "ID / 名称": "ID / Name",
-  "已归档的 Skill 不会在市场中展示，但是仍可正常使用。": "Archived Skills are not shown in the Skill Market, but can still be used normally."
+  "已归档的 Skill 不会在市场中展示，但是仍可正常使用。": "Archived Skills are not shown in the Skill Market, but can still be used normally.",
+  "后端服务：{name}": "Backend Service: {name}",
+  "模型服务：{name}": "Model Service: {name}"
 }
