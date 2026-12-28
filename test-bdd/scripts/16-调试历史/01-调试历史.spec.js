@@ -44,13 +44,13 @@ test.describe('功能: 调试历史 - 请求记录管理（模拟历史接口）
     expect((await detail).status()).toBe(200);
     const expanded = fixture.slider.locator('.details-tab');
     await expect(expanded).toBeVisible();
-    await expect(expanded.locator('.code .view-lines')).toContainText('history-owned-record');
+    await expect(expanded.locator('.code .cm-content')).toContainText('history-owned-record');
     await expanded.getByText('请求URL', { exact: true }).click();
     await expect(expanded.locator('.request-url')).toContainText(fixture.record.request.request_url);
     await expanded.getByText('Request Body', { exact: true }).click();
-    await expect(expanded.locator('.request-body .view-lines')).toContainText('history-body');
+    await expect(expanded.locator('.request-body .cm-content')).toContainText('history-body');
     await expanded.getByText('Response Body', { exact: true }).click();
-    await expect(expanded.locator('.response-body .view-lines')).toContainText('history-response');
+    await expect(expanded.locator('.response-body .cm-content')).toContainText('history-response');
   });
 
   test('场景: 按资源筛选历史并回填重试（模拟）', async ({ page }, testInfo) => {
@@ -77,6 +77,6 @@ test.describe('功能: 调试历史 - 请求记录管理（模拟历史接口）
     expect(payload.headers).toMatchObject(fixture.record.request.headers);
     expect(JSON.parse(payload.body)).toEqual(JSON.parse(fixture.record.request.body));
     await expect(page.locator('.response-container .response-status')).toContainText('200');
-    await expect(page.locator('.response-container .view-lines')).toContainText('bdd-debug-ok');
+    await expect(page.locator('.response-container .cm-content')).toContainText('bdd-debug-ok');
   });
 });

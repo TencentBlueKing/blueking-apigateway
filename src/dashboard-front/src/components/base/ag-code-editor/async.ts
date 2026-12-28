@@ -19,8 +19,8 @@
 import { defineAsyncComponent } from 'vue';
 import type AgCodeEditor from './Index.vue';
 
-/** AgCodeEditor 暴露给父组件的实例类型（纯类型导入，不触发静态打包 Monaco） */
+/** AgCodeEditor 暴露给父组件的实例类型（纯类型导入，不触发静态打包编辑器内核） */
 export type AgCodeEditorInstance = InstanceType<typeof AgCodeEditor>;
 
-/** 供抽屉、弹窗等按需展示场景使用的异步代码编辑器，避免静态拉入 Monaco Chunk */
+/** 供抽屉、弹窗等按需展示场景使用的异步代码编辑器，避免静态拉入编辑器 Chunk */
 export default defineAsyncComponent(async () => (await import('./Index.vue')).default);

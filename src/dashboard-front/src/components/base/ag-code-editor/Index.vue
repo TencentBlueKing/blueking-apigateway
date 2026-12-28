@@ -19,13 +19,13 @@
 <template>
   <div
     ref="editorContainer"
-    class="codemirror"
+    class="ag-code-editor"
     :class="{ 'with-tools': showFormat || showCopy || showFullScreen }"
+    @keydown.esc="handleEscKeydown"
   >
     <div
-      id="monacoEditor"
-      ref="monacoEditor"
-      class="monaco-editor"
+      ref="editorHost"
+      class="ag-code-editor-host"
       :style="style"
     />
     <div class="tools">
@@ -61,8 +61,54 @@
 
 <script setup lang="ts">
 import { copy } from '@/utils/copy';
+import { Message } from 'bkui-vue';
 import { CopyShape, FilliscreenLine } from 'bkui-vue/lib/icon';
-import { monaco } from './monaco';
+import {
+  EditorSelection,
+  EditorState,
+  EditorView,
+  type ICodeEditorCompartments,
+  applyExternalMarkers,
+  applyFormattedJson,
+  closeSearchPanel,
+  createCodeEditorView,
+  createEditorCompartments,
+  createEditorTheme,
+  createErrorGutterExtension,
+  createFontTheme,
+  createLanguageExtension,
+  forceLinting,
+  formatJsonContent,
+  normalizeEditorValue,
+  offsetToPosition,
+  openSearchPanel,
+  replaceEditorDocument,
+  resolveCursorOffset,
+  searchPanelOpen,
+  setErrorLinesEffect,
+} from './codemirror';
+import type {
+  CodeEditorLanguage,
+  CodeEditorTheme,
+  ICodeEditorChangeEvent,
+  ICodeEditorMarker,
+  ICodeEditorPosition,
+  ICodeEditorRange,
+  ICodeEditorRuntimeOptions,
+} from './types';
+
+interface IProps {
+  modelValue?: string | object | Array<string | object>
+  // 仅支持已接入的语言；新增语言需在 codemirror.ts 中同步注册对应语言包
+  language?: CodeEditorLanguage
+  readOnly?: boolean
+  width?: string | number
+  height?: string | number
+  theme?: CodeEditorTheme
+  showFormat?: boolean
+  showCopy?: boolean
+  showFullScreen?: boolean
+}
 
 const {
   modelValue = 'yaml',
@@ -71,184 +117,223 @@ const {
   width = '100%',
   height = '100%',
   theme = 'vs-dark',
-  minimap = true,
   showFormat = false,
   showCopy = false,
   showFullScreen = false,
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
-  'change': [data: string, event: monaco.editor.IModelContentChangedEvent]
-  'update:modelValue': [data: string, event: monaco.editor.IModelContentChangedEvent]
+  'change': [data: string, event: ICodeEditorChangeEvent]
+  'update:modelValue': [data: string, event: ICodeEditorChangeEvent]
   'find-state-changed': [data: boolean]
 }>();
 
-interface IProps {
-  modelValue?: string | object | Array<string | object>
-  // 仅支持上方已引入的语言；新增语言需同步引入对应的 contribution 和 worker
-  language?: 'yaml' | 'json'
-  readOnly?: boolean
-  width?: string | number
-  height?: string | number
-  theme?: string
-  minimap?: boolean
-  showFormat?: boolean
-  showCopy?: boolean
-  showFullScreen?: boolean
-}
-
-interface IFindControllerContribution extends monaco.editor.IEditorContribution {
-  getState?: () => {
-    isRevealed: boolean
-    onFindReplaceStateChange: (callback: () => void) => monaco.IDisposable
-  }
-}
-
-// 兼容 monaco-editor 0.52.x 内部 WordHighlighter.runDelayer.trigger 未捕获 cancel 拒绝的问题：
-// 在光标或内容变更后 50ms 内销毁编辑器时，Delayer.dispose() 会产生未处理的 Canceled rejection
-interface IWordHighlighterContribution extends monaco.editor.IEditorContribution {
-  wordHighlighter?: {
-    runDelayer?: {
-      completionPromise?: Promise<unknown> | null
-    }
-  } | null
-}
-
 const { t } = useI18n();
 
-let editor: monaco.editor.IStandaloneCodeEditor | null = null; // 编辑器实例
-let ownedModel: monaco.editor.ITextModel | null = null; // 本组件创建并持有的文本模型
-const editorContainer = useTemplateRef('editorContainer');
-const monacoEditor = useTemplateRef('monacoEditor');
-// 编辑器装饰器（高亮效果等）
-let decorations: monaco.editor.IEditorDecorationsCollection | null = null;
-// 当前组件注册的 Monaco 事件订阅
-let editorDisposables: monaco.IDisposable[] = [];
+// CodeMirror 实例与动态配置容器（非响应式，避免被 Vue Proxy 代理）
+let view: EditorView | null = null;
+let compartments: ICodeEditorCompartments | null = null;
+// 文档内容变更版本号，供调用方做异步校验防竞态快照
+let versionId = 0;
+// 记录上一次查找面板的显隐状态，仅在状态切换时向外派发事件
+let lastFindOpen = false;
 // 已绑定 fullscreenchange 事件的容器元素
 let fullscreenContainer: HTMLElement | null = null;
+
+// 运行时生效配置（允许经由 props 或 updateOptions / setTheme 动态修改）
+let activeReadOnly = readOnly;
+let activeLanguage: CodeEditorLanguage = language;
+let activeTheme: CodeEditorTheme = theme;
+let activeGlyphMargin = false;
+let activeFontSize = 14;
+let activeLineHeight = 24;
+
+const editorContainer = useTemplateRef<HTMLElement>('editorContainer');
+const editorHost = useTemplateRef<HTMLElement>('editorHost');
+
 // 全屏开关变量
-const isFullScreen = ref(false);
+const isFullScreen = shallowRef(false);
 const handleFullscreenChange = () => {
   if (!document.fullscreenElement) {
     isFullScreen.value = false;
   }
+  view?.requestMeasure();
 };
-// 可切换字号范围
+
+// 编辑器已处理的 Esc（关闭查找/跳转面板、取消选区）不再冒泡，避免外层侧栏一并关闭而丢失未保存内容
+const handleEscKeydown = (event: KeyboardEvent) => {
+  if (event.defaultPrevented) {
+    event.stopPropagation();
+  }
+};
+
+// 可切换字号与行高档位
 const fontSizeOptions = [14, 20, 24];
-// 可切换行高范围
-const lineHeight = [24, 30, 34];
-// 当前选中字号的index
-const currentFontSizeIndex = ref(0);
+const lineHeightOptions = [24, 30, 34];
+const currentFontSizeIndex = shallowRef(0);
 
 const style = computed(() => ({
   width: typeof width === 'number' ? `${width}px` : width,
   height: typeof height === 'number' ? `${height}px` : height,
 }));
 
-// 设置值
-const setValue = (value: string | object | Array<string | object>) => {
-  try {
-    if (!editor) return null;
-    return editor.setValue(typeof value === 'string' ? value : JSON.stringify(value));
-  }
-  catch (err) {
-    console.log('err', err);
-  }
+// CodeMirror 搜索/跳转面板词条，随应用语言自动响应更新
+const searchPhrases = computed<Record<string, string>>(() => ({
+  'Find': t('查找'),
+  'Replace': t('替换'),
+  'next': t('下一个'),
+  'previous': t('上一个'),
+  'match case': t('区分大小写'),
+  'regexp': t('正则表达式'),
+  'by word': t('全词匹配'),
+  'replace': t('替换'),
+  'replace all': t('全部替换'),
+  'close': t('关闭'),
+  'Go to line': t('跳转至行'),
+  'go': t('跳转'),
+  'current match': t('当前匹配'),
+  'on line': t('位于行'),
+  'No results': t('无结果'),
+  'Toggle Replace': t('切换替换'),
+  'Invalid regexp': t('正则表达式无效'),
+}));
+
+const emitChange = (emitValue: string, nextVersionId: number) => {
+  const payload: ICodeEditorChangeEvent = {
+    value: emitValue,
+    versionId: nextVersionId,
+  };
+  emit('change', emitValue, payload);
+  emit('update:modelValue', emitValue, payload);
 };
 
-// 非只读模式时，建议手动调用setValue方法，watch在双向绑定时会让编辑器抖动
-watch(() => modelValue, () => {
-  if (readOnly) {
-    setValue(modelValue);
+// 设置编辑器内容（外部整体加载/回显时清空撤销栈，与原 Monaco setValue 语义保持一致）
+const setValue = (value: string | object | Array<string | object>) => {
+  if (!view || !compartments) {
+    return null;
   }
+  const nextText = normalizeEditorValue(value);
+  const currentText = view.state.doc.toString();
+  if (nextText === currentText) {
+    return null;
+  }
+  replaceEditorDocument(view, compartments, nextText);
+  return null;
+};
+
+// 非只读模式时由调用方显式调用 setValue，避免双向绑定 watch 导致输入光标抖动
+watch(() => modelValue, (nextValue) => {
+  if (activeReadOnly) {
+    setValue(nextValue);
+  }
+});
+
+watch(() => readOnly, (nextReadOnly) => {
+  updateOptions({ readOnly: nextReadOnly });
+});
+
+watch(() => language, (nextLanguage) => {
+  activeLanguage = nextLanguage;
+  if (!view || !compartments) {
+    return;
+  }
+  view.dispatch({
+    effects: compartments.language.reconfigure(
+      createLanguageExtension(activeLanguage, activeReadOnly),
+    ),
+  });
+  forceLinting(view);
+});
+
+watch(() => theme, (nextTheme) => {
+  setTheme(nextTheme);
+});
+
+watch(searchPhrases, (nextPhrases) => {
+  if (!view || !compartments) {
+    return;
+  }
+  view.dispatch({
+    effects: compartments.phrases.reconfigure(EditorState.phrases.of(nextPhrases)),
+  });
 });
 
 // 获取编辑器中的值
 const getValue = () => {
-  if (!editor) return '';
-  return editor.getValue();
+  if (!view) {
+    return '';
+  }
+  return view.state.doc.toString();
 };
 
-// 释放本组件拥有的编辑器、模型、装饰器及事件监听，不影响外部仍在使用的资源
+// 获取当前文档内容版本号（卸载后返回 0）
+const getVersionId = () => (view ? versionId : 0);
+
+// 将 0-based 文档字符偏移转换为 1-based 行列坐标
+const getPositionAt = (offset: number): ICodeEditorPosition | null => {
+  if (!view) {
+    return null;
+  }
+  return offsetToPosition(view.state.doc, offset);
+};
+
+// 释放编辑器实例与全屏事件监听
 const disposeEditor = () => {
   if (fullscreenContainer) {
     fullscreenContainer.removeEventListener('fullscreenchange', handleFullscreenChange);
     fullscreenContainer = null;
   }
   isFullScreen.value = false;
+  lastFindOpen = false;
 
-  for (const disposable of editorDisposables) {
-    disposable.dispose();
-  }
-  editorDisposables = [];
+  const viewToDispose = view;
+  view = null;
+  compartments = null;
+  versionId = 0;
 
-  decorations?.clear();
-  decorations = null;
-
-  const modelToDispose = ownedModel;
-  ownedModel = null;
-  if (modelToDispose && !modelToDispose.isDisposed()) {
-    // 仅清理本组件自有模型的 markers，避免影响其他编辑器实例
-    monaco.editor.setModelMarkers(modelToDispose, 'owner', []);
-  }
-
-  const editorToDispose = editor;
-  editor = null;
-  // 在编辑器销毁前为挂起的 WordHighlighter 延时任务补充兜底捕获，避免触发未处理的 Canceled rejection
-  const wordHighlighter = editorToDispose
-    ?.getContribution<IWordHighlighterContribution>('editor.contrib.wordHighlighter')
-    ?.wordHighlighter;
-  wordHighlighter?.runDelayer?.completionPromise?.catch(() => undefined);
-  editorToDispose?.dispose();
-
-  // 兜底释放本组件创建且仍存活的自有模型（外部模型不受影响）
-  if (modelToDispose && !modelToDispose.isDisposed()) {
-    modelToDispose.dispose();
-  }
+  viewToDispose?.destroy();
 };
 
-// 初始化编辑器
+// 初始化 CodeMirror 6 编辑器
 const initEditor = () => {
-  if (!monacoEditor.value) return;
-  editor = monaco.editor.create(monacoEditor.value, {
-    value: typeof modelValue === 'string' ? modelValue : JSON.stringify(modelValue),
-    theme: theme, // 主题
-    language: language,
-    folding: true, // 是否折叠
-    foldingHighlight: true, // 折叠等高线
-    foldingStrategy: 'indentation', // 折叠方式  auto | indentation
-    showFoldingControls: 'always', // 是否一直显示折叠 always | mouseover
-    disableLayerHinting: true, // 等宽优化
-    emptySelectionClipboard: false, // 空选择剪切板
-    selectionClipboard: false, // 选择剪切板
-    automaticLayout: true, // 自动布局
-    codeLens: false, // 已裁剪 codelens 特性，显式声明关闭代码镜头
-    scrollBeyondLastLine: false, // 滚动完最后一行后再滚动一屏幕
-    colorDecorators: false, // 已裁剪 colorPicker 特性，显式声明关闭颜色装饰器
-    accessibilitySupport: 'off', // 辅助功能支持  "auto" | "off" | "on"
-    lineNumbers: 'on', // 行号 取值： "on" | "off" | "relative" | "interval" | function
-    lineNumbersMinChars: 5, // 行号最小字符   number
-    readOnly: readOnly, // 是否只读  取值 true | false
-    lineHeight: 24,
-    glyphMargin: false, // 是否显示行号左侧装饰，用于显示当前行的错误信息等级：error | warning
-    minimap: { enabled: minimap }, // 小地图
-    wordWrap: 'on', // 启用 soft-wraps
-    contextmenu: false, // 已裁剪 contextmenu 特性，显式声明禁用右键菜单
-  });
-  ownedModel = editor.getModel();
+  if (!editorHost.value) {
+    return;
+  }
+  activeReadOnly = readOnly;
+  activeLanguage = language;
+  activeTheme = theme;
+  versionId = 1;
+  lastFindOpen = false;
+  compartments = createEditorCompartments();
 
-  editorMounted(); // 编辑器初始化后
-  // 初始化编辑器装饰
-  decorations = editor.createDecorationsCollection([]);
-  // 定义一个资源导入导出页要用的主题
-  monaco.editor.defineTheme('import-theme', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [],
-    colors: { 'editor.background': '#1A1A1A' },
+  const initialDoc = normalizeEditorValue(modelValue);
+  view = createCodeEditorView({
+    parent: editorHost.value,
+    doc: initialDoc,
+    language: activeLanguage,
+    readOnly: activeReadOnly,
+    theme: activeTheme,
+    fontSize: activeFontSize,
+    lineHeight: activeLineHeight,
+    glyphMargin: activeGlyphMargin,
+    phrases: searchPhrases.value,
+    compartments,
+    onUpdate: (update) => {
+      if (!view) {
+        return;
+      }
+      if (update.docChanged) {
+        versionId += 1;
+        emitChange(update.state.doc.toString(), versionId);
+      }
+      const findOpen = searchPanelOpen(update.state);
+      if (findOpen !== lastFindOpen) {
+        lastFindOpen = findOpen;
+        emit('find-state-changed', findOpen);
+      }
+    },
   });
 
-  // 全屏监听
   const container = editorContainer.value;
   if (container) {
     fullscreenContainer = container;
@@ -256,102 +341,110 @@ const initEditor = () => {
   }
 };
 
-const editorMounted = () => {
-  if (!editor) return;
-
-  editorDisposables.push(
-    editor.onDidChangeModelContent((event) => {
-      const yamlValue = getValue();
-      emitChange(yamlValue, event);
-    }),
-  );
-
-  // 监听搜索工具状态变化，把可视状态传递出去
-  const findController = editor.getContribution<IFindControllerContribution>('editor.contrib.findController');
-  const findStateDisposable = findController
-    ?.getState?.()
-    ?.onFindReplaceStateChange(() => {
-      const isVisible = Boolean(findController.getState?.().isRevealed);
-      emit('find-state-changed', isVisible);
-    });
-  if (findStateDisposable) {
-    editorDisposables.push(findStateDisposable);
+// 更改光标位置并滚动至可视区域居中
+const setCursorPos = ({
+  lineNumber,
+  column,
+  toBottom = false,
+}: Partial<ICodeEditorPosition> & { toBottom?: boolean }) => {
+  if (!view) {
+    return;
   }
-};
-
-// 修改editor的值
-const emitChange = (emitValue: string, event: monaco.editor.IModelContentChangedEvent) => {
-  emit('change', emitValue, event);
-  emit('update:modelValue', emitValue, event);
-};
-
-// 更改光标位置
-const setCursorPos = ({ lineNumber, column, toBottom = false }: Partial<monaco.IPosition> & { toBottom?: boolean }) => {
-  const model = editor?.getModel();
-  if (!editor || !model) return;
-
-  const targetLine = toBottom ? model.getLineCount() : lineNumber;
-  if (!targetLine) return;
-
-  const target = new monaco.Position(targetLine, column ?? model.getLineLastNonWhitespaceColumn(targetLine));
-  editor.focus();
-  editor.setPosition(target);
-  editor.revealPositionInCenter(target);
-};
-
-const setLineDecorations = (ranges: monaco.IRange[]) => {
-  decorations?.set(ranges.map(({ startLineNumber, startColumn }) => ({
-    range: new monaco.Range(startLineNumber, startColumn, startLineNumber, startColumn),
-    options: {
-      isWholeLine: true,
-      className: 'line-highlight-error',
-      glyphMarginClassName: 'apigateway-icon icon-ag-exclamation-circle-fill f14',
-    },
-  })));
-};
-
-const setMarkers = (errors: Omit<monaco.editor.IMarkerData, 'severity'>[]) => {
-  const model = editor?.getModel();
-  if (model) {
-    monaco.editor.setModelMarkers(model, 'owner', errors.map(error => ({
-      ...error,
-      severity: monaco.MarkerSeverity.Error,
-    })));
+  const offset = resolveCursorOffset(view.state.doc, {
+    lineNumber,
+    column,
+    toBottom,
+  });
+  if (offset === null) {
+    return;
   }
+  view.dispatch({
+    selection: EditorSelection.cursor(offset),
+    effects: EditorView.scrollIntoView(offset, { y: 'center' }),
+  });
+  view.focus();
 };
 
-const getModel = () => editor?.getModel();
+// 设置错误行高亮装饰与左侧错误图标
+const setLineDecorations = (ranges: ICodeEditorRange[]) => {
+  if (!view) {
+    return;
+  }
+  const lineNumbers = ranges.map(({ startLineNumber }) => startLineNumber);
+  view.dispatch({
+    effects: setErrorLinesEffect.of(lineNumbers),
+  });
+};
+
+// 设置错误波浪线与悬停诊断提示（与可编辑 JSON 内置语法诊断独立合并，互不覆盖）
+const setMarkers = (errors: ICodeEditorMarker[]) => {
+  if (!view) {
+    return;
+  }
+  applyExternalMarkers(view, errors, activeLanguage === 'json' && !activeReadOnly);
+};
 
 const showFindPanel = () => {
-  editor?.trigger('', 'actions.find', null);
+  if (!view) {
+    return;
+  }
+  openSearchPanel(view);
 };
 
 const closeFindPanel = () => {
-  editor?.trigger('', 'closeFindWidget', null);
+  if (!view) {
+    return;
+  }
+  closeSearchPanel(view);
 };
 
 const switchFontSize = () => {
   currentFontSizeIndex.value = (currentFontSizeIndex.value + 1) % fontSizeOptions.length;
-  editor?.updateOptions({
+  updateOptions({
     fontSize: fontSizeOptions[currentFontSizeIndex.value],
-    lineHeight: lineHeight[currentFontSizeIndex.value],
+    lineHeight: lineHeightOptions[currentFontSizeIndex.value],
   });
 };
 
 const handleFormat = () => {
-  if (language === 'json') { // 格式化 JSON 文档
-    editor?.trigger('a', 'editor.action.formatDocument', null);
+  if (!view || !compartments || activeLanguage !== 'json') {
+    return;
   }
-  // yaml 格式 需 npm i yamljs 拓展支持
+  const currentText = view.state.doc.toString();
+  const formatted = formatJsonContent(currentText);
+  if (formatted === null) {
+    // 只读场景会对任意响应体自动调用格式化，仅在可编辑时提示；全屏时挂载到容器内，避免提示被遮挡
+    if (!activeReadOnly && currentText.trim()) {
+      Message({
+        theme: 'warning',
+        message: t('请输入合法的 JSON'),
+        getContainer: isFullScreen.value ? editorContainer.value : undefined,
+      });
+    }
+    return;
+  }
+  if (formatted === currentText) {
+    return;
+  }
+  if (activeReadOnly) {
+    replaceEditorDocument(view, compartments, formatted);
+  }
+  else {
+    applyFormattedJson(view, formatted);
+  }
 };
 
 const handleCopy = () => {
-  if (!editor) return;
-  copy(editor.getValue());
+  if (!view) {
+    return;
+  }
+  copy(view.state.doc.toString());
 };
 
 const handleFullScreen = () => {
-  if (!editor) return;
+  if (!view) {
+    return;
+  }
   const container = editorContainer.value;
 
   if (isFullScreen.value) {
@@ -362,23 +455,76 @@ const handleFullScreen = () => {
     container?.requestFullscreen();
     isFullScreen.value = true;
   }
-  editor.layout();
+  view.requestMeasure();
 };
 
-const setTheme = (theme: string) => {
-  monaco.editor.setTheme(theme);
+const setTheme = (nextTheme: CodeEditorTheme) => {
+  activeTheme = nextTheme;
+  if (!view || !compartments) {
+    return;
+  }
+  view.dispatch({
+    effects: compartments.theme.reconfigure(createEditorTheme(activeTheme)),
+  });
 };
 
-const updateOptions = (options: Parameters<monaco.editor.IStandaloneCodeEditor['updateOptions']>[0]) => {
-  editor?.updateOptions(options);
+const updateOptions = (options: ICodeEditorRuntimeOptions) => {
+  if (!view || !compartments) {
+    if (options.readOnly !== undefined) {
+      activeReadOnly = options.readOnly;
+    }
+    if (options.glyphMargin !== undefined) {
+      activeGlyphMargin = options.glyphMargin;
+    }
+    if (options.fontSize !== undefined) {
+      activeFontSize = options.fontSize;
+    }
+    if (options.lineHeight !== undefined) {
+      activeLineHeight = options.lineHeight;
+    }
+    return;
+  }
+
+  const effects = [];
+  let shouldRefreshLint = false;
+  if (options.readOnly !== undefined && options.readOnly !== activeReadOnly) {
+    activeReadOnly = options.readOnly;
+    shouldRefreshLint = true;
+    effects.push(
+      compartments.readOnly.reconfigure(EditorState.readOnly.of(activeReadOnly)),
+      compartments.language.reconfigure(createLanguageExtension(activeLanguage, activeReadOnly)),
+    );
+  }
+  if (options.glyphMargin !== undefined && options.glyphMargin !== activeGlyphMargin) {
+    activeGlyphMargin = options.glyphMargin;
+    effects.push(
+      compartments.glyphMargin.reconfigure(createErrorGutterExtension(activeGlyphMargin)),
+    );
+  }
+  if (options.fontSize !== undefined || options.lineHeight !== undefined) {
+    if (options.fontSize !== undefined) {
+      activeFontSize = options.fontSize;
+    }
+    if (options.lineHeight !== undefined) {
+      activeLineHeight = options.lineHeight;
+    }
+    effects.push(
+      compartments.font.reconfigure(createFontTheme(activeFontSize, activeLineHeight)),
+    );
+  }
+
+  if (effects.length > 0) {
+    view.dispatch({ effects });
+    if (shouldRefreshLint) {
+      forceLinting(view);
+    }
+  }
 };
 
-// 挂载
 onMounted(() => {
   initEditor();
 });
 
-// 卸载时释放本组件拥有的编辑器实例、模型、装饰器及事件监听
 onBeforeUnmount(() => {
   disposeEditor();
 });
@@ -388,8 +534,9 @@ defineExpose({
   setCursorPos,
   setLineDecorations,
   setMarkers,
-  getModel,
   getValue,
+  getVersionId,
+  getPositionAt,
   showFindPanel,
   closeFindPanel,
   switchFontSize,
@@ -397,16 +544,15 @@ defineExpose({
   updateOptions,
   handleFormat,
 });
-
 </script>
 
 <style scoped lang="scss">
-.codemirror {
+.ag-code-editor {
   position: relative;
   width: 100%;
   height: 100%;
 
-  .monaco-editor {
+  .ag-code-editor-host {
     position: absolute;
     inset: 0;
   }
@@ -414,7 +560,7 @@ defineExpose({
   &.with-tools {
     height: calc(100% - 26px);
 
-    .monaco-editor {
+    .ag-code-editor-host {
       inset: 26px 0 0;
     }
   }

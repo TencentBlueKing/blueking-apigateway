@@ -164,7 +164,6 @@
                   v-model="editorText"
                   theme="Visual Studio"
                   language="json"
-                  :minimap="false"
                   show-copy
                   show-full-screen
                   read-only
@@ -299,13 +298,7 @@ const stopPropagation = (event: Event) => {
 
 const formatBody = () => {
   nextTick(() => {
-    resourceEditorRef.value?.updateOptions({ readOnly: false });
-    setTimeout(() => {
-      resourceEditorRef.value?.handleFormat();
-    });
-    setTimeout(() => {
-      resourceEditorRef.value?.updateOptions({ readOnly: true });
-    }, 200);
+    resourceEditorRef.value?.handleFormat();
   });
 };
 

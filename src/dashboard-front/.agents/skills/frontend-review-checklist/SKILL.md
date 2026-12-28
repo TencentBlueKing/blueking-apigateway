@@ -53,10 +53,10 @@ git diff --name-only
    - 需要区分“未设置”和“显式关闭”的可选 `boolean` prop 已显式声明默认第三态（如 `= undefined` / `= null`），避免 Vue 默认回落为 `false`。
 2. **异步竞态与资源释放**：
    - 切换筛选、分页、Tab 或路由触发的异步请求，已通过 `onWatcherCleanup` / `AbortController` / 请求序号防止旧响应晚到后覆盖新数据；
-   - 轮询定时器、事件监听、观察器及 ECharts / Monaco 实例均在 `onUnmounted` 或 `onScopeDispose` 中清理，同一数据不重复启动多个定时器。
+   - 轮询定时器、事件监听、观察器及 ECharts / CodeMirror 实例均在 `onUnmounted` 或 `onScopeDispose` 中清理，同一数据不重复启动多个定时器。
 3. **模板与状态性能**：
    - 可增删或重排的 `v-for` 列表使用稳定业务键作为 `:key`，禁止使用 `index`；
-   - ECharts、Monaco 等第三方实例使用 `markRaw`，大列表/原始值优先 `shallowRef`；
+   - ECharts、CodeMirror 等第三方实例使用 `markRaw` 或非响应式变量持有，大列表/原始值优先 `shallowRef`；
    - 模板内不使用 `.filter()` / `.sort()` 或直接原地修改响应式数组。
 
 #### C. 时间范围、多租户与接口契约

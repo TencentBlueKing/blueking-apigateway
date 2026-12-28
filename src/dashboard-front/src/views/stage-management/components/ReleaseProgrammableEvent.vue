@@ -849,8 +849,4 @@ defineExpose({ showSideslider });
     }
   }
 }
-
-:deep(.codemirror .monaco-editor) {
-  top: 0;
-}
 </style>

@@ -70,7 +70,7 @@ npm install --package-lock-only --ignore-scripts --force
    pnpm build-only
    pnpm check:chunks
    ```
-2. **涉及 UI 组件库、表格、构建/Vite 插件、路由、i18n、Monaco 或测试框架时追加**：
+2. **涉及 UI 组件库、表格、构建/Vite 插件、路由、i18n、CodeMirror 或测试框架时追加**：
    ```bash
    pnpm test:ag-table
    pnpm test:browser

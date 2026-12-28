@@ -93,16 +93,15 @@
                 <div class="tab-content">
                   <div
                     v-show="row?.activeIndex === 'code'"
-                    class="content-item code"
+                    class="code"
                     :class="`code-${row?.id}`"
                   >
                     <AgCodeEditor
                       v-if="row?.editorText"
                       ref="resourceEditorRef"
                       v-model="row.editorText"
-                      theme="Visual Studio"
+                      theme="light-muted"
                       language="json"
-                      :minimap="false"
                       :show-copy="false"
                       read-only
                     />
@@ -110,7 +109,7 @@
 
                   <div
                     v-show="row?.activeIndex === 'url'"
-                    class="content-item request-url"
+                    class="request-url"
                   >
                     <span class="tag">{{ row?.request?.request_method }}</span>
                     <span class="url">{{ row?.request?.request_url }}</span>
@@ -118,7 +117,7 @@
 
                   <div
                     v-show="row?.activeIndex === 'requestHeader'"
-                    class="content-item request-header"
+                    class="request-header"
                   >
                     <AgTable
                       size="small"
@@ -134,15 +133,14 @@
 
                   <div
                     v-show="row?.activeIndex === 'requestBody'"
-                    class="content-item request-body"
+                    class="request-body"
                     :class="`request-body-${row?.id}`"
                   >
                     <AgCodeEditor
                       v-if="row?.requestBody"
                       v-model="row.requestBody"
-                      theme="Visual Studio"
+                      theme="light-muted"
                       language="json"
-                      :minimap="false"
                       :show-copy="false"
                       read-only
                     />
@@ -150,15 +148,14 @@
 
                   <div
                     v-show="row?.activeIndex === 'responseBody'"
-                    class="content-item response-body"
+                    class="response-body"
                     :class="`response-body-${row?.id}`"
                   >
                     <AgCodeEditor
                       v-if="row?.responseBody"
                       v-model="row.responseBody"
-                      theme="Visual Studio"
+                      theme="light-muted"
                       language="json"
-                      :minimap="false"
                       :show-copy="false"
                       read-only
                     />
@@ -166,7 +163,7 @@
 
                   <div
                     v-show="row?.activeIndex === 'responseHeader'"
-                    class="content-item request-header"
+                    class="request-header"
                   >
                     <AgTable
                       size="small"
@@ -631,23 +628,6 @@ defineExpose({ show });
   &.failure {
     background: var(--ag-color-danger-light);
     border: 1px solid var(--ag-color-danger);
-  }
-}
-
-.content-item {
-  :deep(.monaco-editor),
-  :deep(.monaco-editor-background),
-  :deep(.monaco-editor .inputarea.ime-input) {
-    background-color: var(--ag-bg-page) !important;
-  }
-
-  :deep(.monaco-editor .margin) {
-    background-color: var(--ag-bg-page) !important;
-  }
-
-  :deep(.monaco-editor .line-numbers),
-  :deep(.monaco-editor .current-line ~ .line-numbers) {
-    color: var(--ag-text-muted) !important;
   }
 }
 </style>
