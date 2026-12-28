@@ -49,14 +49,15 @@
           <BkRadio label="user">
             {{ t('用户认证') }}
           </BkRadio>
-          <p class="auth-hint auth-option-hint">
-            <span
-              v-bk-overflow-tips
+          <div class="auth-hint auth-option-hint">
+            <BkOverflowTitle
+              type="tips"
+              resizeable
               class="auth-option-hint-text"
             >
               {{ t('适用于需要校验用户身份的接口') }}
-            </span>
-          </p>
+            </BkOverflowTitle>
+          </div>
         </div>
         <div
           class="auth-option"
@@ -66,14 +67,15 @@
           <BkRadio label="app">
             {{ t('应用认证') }}
           </BkRadio>
-          <p class="auth-hint auth-option-hint">
-            <span
-              v-bk-overflow-tips
+          <div class="auth-hint auth-option-hint">
+            <BkOverflowTitle
+              type="tips"
+              resizeable
               class="auth-option-hint-text"
             >
               {{ t('适用于需要校验应用身份的接口') }}
-            </span>
-          </p>
+            </BkOverflowTitle>
+          </div>
         </div>
         <div
           v-bk-tooltips="{
@@ -93,14 +95,15 @@
           >
             {{ t('不认证') }}
           </BkRadio>
-          <p class="auth-hint auth-option-hint">
-            <span
-              v-bk-overflow-tips
+          <div class="auth-hint auth-option-hint">
+            <BkOverflowTitle
+              type="tips"
+              resizeable
               class="auth-option-hint-text"
             >
               {{ t('适用于完全无需校验的接口') }}
-            </span>
-          </p>
+            </BkOverflowTitle>
+          </div>
         </div>
       </div>
       <div
@@ -124,12 +127,14 @@
               >
                 {{ option.label }}
               </BkCheckbox>
-              <p
-                v-bk-overflow-tips
+              <BkOverflowTitle
+                :key="option.hint"
+                type="tips"
+                resizeable
                 class="auth-hint"
               >
                 {{ option.hint }}
-              </p>
+              </BkOverflowTitle>
             </div>
             <div
               v-if="option.value === 'oauth' && oauthEnabled"
@@ -355,10 +360,8 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
 }
 
 .auth-option-hint-text {
+  flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 :deep(.bk-radio-label),
@@ -441,11 +444,9 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
   }
 
   .auth-hint {
+    flex: 1;
     min-width: 0;
     padding-left: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 }
 
