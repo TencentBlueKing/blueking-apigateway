@@ -35,8 +35,8 @@ Keep dry-run stdout empty for zero matches and check parsed names before
 syncing. Database candidates can miss routes. Follow the
 [restore procedure](../../../../../docs/design/resource-oauth2-app-access-design.md)
 in section 7.4, including the raw etcd scan. Check the
-[runbook tests](../tests/controller/management/commands/test_sync_releases_to_gateway_parallel.py).
+[runbook tests](../tests/integration/controller/management/commands/test_sync_releases_to_gateway_parallel.py).
 
 Cover standard conversion and affected AI, version, plugin and revoke branches
-in [controller tests](../tests/controller/). For task or distributor changes,
+in [controller tests (unit)](../tests/unit/controller/) and [controller tests (integration)](../tests/integration/controller/). For task or distributor changes,
 cover synchronization, events, failure propagation and data-plane selection.

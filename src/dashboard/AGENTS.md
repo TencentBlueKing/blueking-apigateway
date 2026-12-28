@@ -16,7 +16,7 @@ from `apigateway/`. Package paths below are relative to `apigateway/apigateway/`
 - Cover affected workflows, permissions, transactions, audit and side effects.
   For moves between `biz/` and `service/`, run focused tests for both layers
   and affected callers. Service package or export changes also require
-  [the public API contract tests](apigateway/apigateway/tests/service/test_public_api_contract.py).
+  [the public API contract tests](apigateway/apigateway/tests/integration/service/test_public_api_contract.py).
 
 ## Ownership
 

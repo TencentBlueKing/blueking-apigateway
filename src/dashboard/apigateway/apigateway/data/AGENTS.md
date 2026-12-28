@@ -17,5 +17,5 @@
   `uv run make lint-openapi-help` only lists options. `FIX=1` writes missing
   documentation templates that need content review.
 
-For [Skill assets](skill/), check the affected [generation tests](../tests/biz/skill/).
+For [Skill assets](skill/), check the affected [generation tests (unit)](../tests/unit/biz/skill/) and [generation tests (integration)](../tests/integration/biz/skill/).
 See the [Skill guide](../biz/skill/AGENTS.md) for packaging and injection.

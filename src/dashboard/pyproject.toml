@@ -172,6 +172,7 @@ missing-union-attribute = "warn"
 addopts = "-p no:pastebin -p no:doctest -p no:warnings"
 markers = [
     "no_meta_schema: test does not need automatic database access or meta-schema rows",
+    "acceptance(scenario): stable business scenario ID for acceptance tests",
     "migration: validates Django schema or data migrations; run with migrations enabled",
 ]
 testpaths = [

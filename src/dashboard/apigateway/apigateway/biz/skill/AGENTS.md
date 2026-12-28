@@ -53,11 +53,11 @@ A cross-tenant gateway Skill yields `NOT_FOUND` on Open download and
 
 ## Verification
 
-After intentional template changes, regenerate the [golden output](../../tests/biz/skill/fixtures/expected/)
+After intentional template changes, regenerate the [golden output](../../tests/utils/fixtures/expected/)
 with the renderer, review its diff and verify OpenAPI 3.1 snippets in
-[test_renderer.py](../../tests/biz/skill/test_renderer.py).
-[test_shipped_declarations.py](../../tests/biz/skill/test_shipped_declarations.py)
-checks shipped declarations against [fixture resources](../../tests/biz/skill/fixtures/shipped_resources.json).
+[test_renderer.py](../../tests/unit/biz/skill/test_renderer.py).
+[test_shipped_declarations.py](../../tests/integration/biz/skill/test_shipped_declarations.py)
+checks shipped declarations against [fixture resources](../../tests/utils/fixtures/shipped_resources.json).
 Only expected supplement warnings are allowed, including ignored EE-only
 supplements on TE. Rendering must be warning-free. Cover both injection commands in the
-[command tests](../../tests/apps/skill/management/commands/).
+[command tests](../../tests/integration/apps/skill/management/commands/).
