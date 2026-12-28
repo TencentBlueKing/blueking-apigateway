@@ -2,10 +2,7 @@
   <div class="checkbox-collapse">
     <div class="header">
       <div
-        v-bk-tooltips="{
-          content: disabledTips || t('当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查'),
-          disabled: !disabled,
-        }"
+        v-bk-tooltips="disabledTooltipOptions"
         class="prefix"
       >
         <BkCheckbox
@@ -33,12 +30,16 @@
           </div>
         </div>
         <div
+          v-bk-tooltips="disabledTooltipOptions"
           class="suffix transition-transform"
-          :class="{ '-rotate-90': collapsed }"
+          :class="{
+            '-rotate-90': collapsed,
+            'is-disabled': disabled,
+          }"
+          :aria-disabled="disabled"
         >
           <AgIcon
             name="down-shape"
-            color="#979BA5"
             size="10"
           />
         </div>
@@ -74,6 +75,11 @@ const {
 } = defineProps<IProps>();
 
 const { t } = useI18n();
+
+const disabledTooltipOptions = computed(() => ({
+  content: disabledTips || t('当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查'),
+  disabled: !disabled,
+}));
 
 watch(() => disabled, () => {
   if (disabled) {
@@ -159,6 +165,12 @@ const handleTitleClicked = () => {
       justify-content: center;
       padding: 8px;
       margin-left: auto;
+      color: var(--ag-text-muted);
+
+      &.is-disabled {
+        color: var(--ag-text-disabled);
+        cursor: not-allowed;
+      }
     }
   }
 

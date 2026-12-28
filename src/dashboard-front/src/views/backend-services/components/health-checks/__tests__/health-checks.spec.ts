@@ -89,20 +89,20 @@ describe('views/backend-services/components/health-checks', () => {
   });
 
   describe('CheckboxCollapse 图标方向与点击热区', () => {
+    const BkCheckboxStub = defineComponent({
+      name: 'BkCheckbox',
+
+      props: {
+        modelValue: Boolean,
+        disabled: Boolean,
+      },
+
+      setup() {
+        return () => h('input', { type: 'checkbox' });
+      },
+    });
+
     it('默认收起态图标旋转 -90 度（向右），点击右侧图标区域可正常展开与收起', async () => {
-      const BkCheckboxStub = defineComponent({
-        name: 'BkCheckbox',
-
-        props: {
-          modelValue: Boolean,
-          disabled: Boolean,
-        },
-
-        setup() {
-          return () => h('input', { type: 'checkbox' });
-        },
-      });
-
       const wrapper = mount(CheckboxCollapse, {
         props: {
           name: '主动检查',
@@ -140,6 +140,98 @@ describe('views/backend-services/components/health-checks', () => {
       await suffixEl.trigger('click');
       await flushPromises();
       expect(suffixEl.classes()).toContain('-rotate-90');
+    });
+
+    it('禁用态下右侧展开按钮呈禁用状态并绑定禁用提示，点击不展开且切换禁用态时自动收起', async () => {
+      interface ITooltipBinding {
+        content: string
+        disabled: boolean
+      }
+      const tooltipMap = new WeakMap<HTMLElement, ITooltipBinding>();
+
+      const wrapper = mount(CheckboxCollapse, {
+        props: {
+          name: '被动检查',
+          desc: '探活说明',
+          disabled: true,
+          disabledTips: '请先开启主动健康检查',
+        },
+        slots: {
+          default: '<div data-test="panel-body">内容</div>',
+        },
+        global: {
+          directives: {
+            'bk-tooltips': {
+              mounted(el: HTMLElement, binding: { value: ITooltipBinding }) {
+                tooltipMap.set(el, binding.value);
+              },
+              updated(el: HTMLElement, binding: { value: ITooltipBinding }) {
+                tooltipMap.set(el, binding.value);
+              },
+            },
+          },
+          stubs: {
+            AgIcon: true,
+            BkCheckbox: BkCheckboxStub,
+            BkOverflowTitle: { template: '<span><slot /></span>' },
+          },
+        },
+      });
+
+      const prefixEl = wrapper.get('.prefix');
+      const triggerEl = wrapper.get('.header-trigger');
+      const suffixEl = wrapper.get('.suffix');
+      const contentEl = wrapper.get('.content');
+      const iconStub = wrapper.get('ag-icon-stub');
+
+      // 禁用态下右侧按钮携带禁用类与语义属性，图标不硬编码正常色，并复用禁用原因提示
+      expect(triggerEl.classes()).toContain('is-disabled');
+      expect(suffixEl.classes()).toContain('is-disabled');
+      expect(suffixEl.attributes('aria-disabled')).toBe('true');
+      expect(iconStub.attributes('color')).toBeUndefined();
+      expect(tooltipMap.get(prefixEl.element as HTMLElement)).toEqual({
+        content: '请先开启主动健康检查',
+        disabled: false,
+      });
+      expect(tooltipMap.get(suffixEl.element as HTMLElement)).toEqual({
+        content: '请先开启主动健康检查',
+        disabled: false,
+      });
+
+      // 禁用态点击右侧按钮保持收起
+      await suffixEl.trigger('click');
+      await flushPromises();
+      expect(suffixEl.classes()).toContain('-rotate-90');
+      expect(contentEl.attributes('style')).toContain('display: none');
+
+      // 解除禁用后恢复正常态、关闭禁用提示并可展开
+      await wrapper.setProps({
+        disabled: false,
+        disabledTips: undefined,
+      });
+      await flushPromises();
+      expect(suffixEl.classes()).not.toContain('is-disabled');
+      expect(suffixEl.attributes('aria-disabled')).toBe('false');
+      expect(tooltipMap.get(suffixEl.element as HTMLElement)).toEqual({
+        content: '当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查',
+        disabled: true,
+      });
+
+      await suffixEl.trigger('click');
+      await flushPromises();
+      expect(suffixEl.classes()).not.toContain('-rotate-90');
+      expect(contentEl.attributes('style') || '').not.toContain('display: none');
+
+      // 再次切换为禁用态时应自动收起并重新启用默认禁用提示
+      await wrapper.setProps({ disabled: true });
+      await flushPromises();
+      expect(suffixEl.classes()).toContain('-rotate-90');
+      expect(suffixEl.classes()).toContain('is-disabled');
+      expect(contentEl.attributes('style')).toContain('display: none');
+      expect(tooltipMap.get(suffixEl.element as HTMLElement)).toEqual({
+        content: '当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查',
+        disabled: false,
+      });
     });
   });
 });
