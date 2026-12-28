@@ -29,6 +29,7 @@ from apigateway.utils.time import SmartTimeRange
 
 from .constants import MCP_SERVER_LOG_OUTPUT_FIELDS, STATUS_HTTP_CODES
 from .es_query import filter_search_by_gateway_id
+from .utils import normalize_log_status, parse_http_status
 
 logger = logging.getLogger(__name__)
 
@@ -168,34 +169,22 @@ class MCPServerLogSearchClient:
                     minimum_should_match=1,
                 )
 
-        # status 字段需要特殊处理：HTTP 层 status 是整数（如 200、500），
-        # MCP 协议层 status 是字符串（"success"/"failed"），需要同时兼容两种格式。
         if self._status:
             s = self._filter_status(s)
         return s
 
     def _filter_status(self, s: Search) -> Search:
-        """过滤 status 字段，同时兼容 MCP 层字符串和 HTTP 层整数格式。
-
-        MCP 协议层: status 是字符串 "success"/"failed"，在顶层。
-        HTTP 层: status 是整数 HTTP 状态码（如 200），存储在 __ext_json 中，
-                 但 __ext_json 是 flattened 类型（所有值为字符串），且顶层 status
-                 的 mapping 类型不确定（可能是 keyword 或 integer）。
-
-        策略：用 terms 枚举具体状态码值（同时包含 int 和 str 两种形式），
-        避免 range 查询在 keyword/flattened 类型上的不确定行为。
-        """
+        """过滤 status，兼容新日志执行结果和旧 HTTP 状态码"""
         status_value = self._status
         http_codes = STATUS_HTTP_CODES.get(status_value or "", [])
 
         should_clauses = [
-            # MCP 协议层：status 是字符串 "success"/"failed"
             Q("term", status=status_value),
             Q({"term": {"__ext_json.status": status_value}}),
         ]
 
         if http_codes:
-            # HTTP 层：status 是 HTTP 状态码，用 terms 同时匹配 int 和 str 形式
+            # 兼容旧 HTTP 日志 int / str 状态码
             should_clauses.append(Q("terms", status=http_codes))
             should_clauses.append(Q({"terms": {"__ext_json.status": http_codes}}))
 
@@ -282,19 +271,6 @@ class MCPServerLogSearchClient:
     # 类似的字段还有 method、gateway_name 等。
     _EXT_JSON_OVERRIDE_FIELDS = frozenset({"path", "method", "gateway_name", "mcp_server_name"})
 
-    def _normalize_status(self, status_value) -> str:
-        """将 status 字段统一为 "success"/"failed" 字符串格式。
-
-        HTTP 层日志的 status 是整数（如 200、500），
-        MCP 协议层日志的 status 是字符串（"success"/"failed"）。
-        前端统一展示为字符串格式。
-        """
-        if isinstance(status_value, int):
-            return "success" if 200 <= status_value < 400 else "failed"
-        if isinstance(status_value, str):
-            return status_value
-        return str(status_value) if status_value is not None else ""
-
     def _to_log_display(self, hit: Dict) -> Dict:
         log = dict(hit["_source"])
         log["timestamp"] = time_utils.convert_epoch_millisecond_to_second(hit["sort"][0])
@@ -323,8 +299,40 @@ class MCPServerLogSearchClient:
                 if key in self._EXT_JSON_OVERRIDE_FIELDS or key not in log or log.get(key) is None:
                     log[key] = value
 
-        # 统一 status 展示格式：HTTP 层整数状态码映射为 "success"/"failed"
-        if "status" in log and log["status"] is not None:
-            log["status"] = self._normalize_status(log["status"])
+        # 优先取 http_status，回退旧日志 status 提取 HTTP 状态码
+        status = log.get("status")
+        log["http_status"] = parse_http_status(log.get("http_status")) or parse_http_status(status)
+        log["status"] = normalize_log_status(status)
 
         return LogDataScrubber(mcp=True).scrub_log(log)
+
+
+def build_mcp_server_log_client(
+    gateway_name: str, data: dict, gateway_id: Optional[int] = None
+) -> MCPServerLogSearchClient:
+    """根据网关名称和查询参数构建 MCP Server 日志搜索客户端
+
+    Args:
+        gateway_name: 网关名称
+        data: 查询参数字典
+        gateway_id: 网关 ID，用于 ES 精确过滤（优先使用，比 gateway_name 更可靠）
+    """
+    return MCPServerLogSearchClient(
+        gateway_name=gateway_name,
+        gateway_id=gateway_id,
+        mcp_server_name=data.get("mcp_server_name"),
+        mcp_method=data.get("mcp_method"),
+        tool_name=data.get("tool_name"),
+        prompt_name=data.get("prompt_name"),
+        app_code=data.get("app_code"),
+        request_id=data.get("request_id"),
+        x_request_id=data.get("x_request_id"),
+        session_id=data.get("session_id"),
+        status=data.get("status"),
+        query=data.get("query"),
+        include_conditions=data.get("include_conditions"),
+        exclude_conditions=data.get("exclude_conditions"),
+        time_start=data.get("time_start"),
+        time_end=data.get("time_end"),
+        time_range=data.get("time_range"),
+    )

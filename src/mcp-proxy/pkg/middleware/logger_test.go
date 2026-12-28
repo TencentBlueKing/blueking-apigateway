@@ -155,20 +155,31 @@ var _ = Describe("Logger", func() {
 			Expect(capturedTraceID).To(Equal("11223344556677889900aabbccddeeff"))
 		})
 
-		It("should log error responses", func() {
-			r := gin.New()
-			r.Use(middleware.APILogger())
-			r.GET("/error", func(c *gin.Context) {
-				c.String(http.StatusInternalServerError, "error")
-			})
+		DescribeTable("logs the outcome separately from the HTTP status code",
+			func(code int, outcome string) {
+				r := gin.New()
+				r.Use(middleware.RequestID(), middleware.APILogger())
+				r.GET("/mcp", func(c *gin.Context) { c.Status(code) })
+				requestID := util.GenUUID4()
+				req := httptest.NewRequest(http.MethodGet, "/mcp", nil)
+				req.Header.Set(constant.BkGatewayRequestIDKey, requestID)
+				w := httptest.NewRecorder()
+				r.ServeHTTP(w, req)
 
-			req, _ := http.NewRequest("GET", "/error", nil)
-			w := httptest.NewRecorder()
-
-			r.ServeHTTP(w, req)
-
-			Expect(w.Code).To(Equal(500))
-		})
+				Expect(w.Code).To(Equal(code))
+				logged := apiLogsForRequest(requestID)
+				Expect(logged).To(HaveLen(1))
+				var fields map[string]any
+				Expect(json.Unmarshal([]byte(logged[0]), &fields)).To(Succeed())
+				Expect(fields).To(HaveKeyWithValue("status", outcome))
+				Expect(fields).To(HaveKeyWithValue("http_status", float64(code)))
+			},
+			Entry("ok", http.StatusOK, "success"),
+			Entry("redirect", http.StatusFound, "success"),
+			Entry("bad request", http.StatusBadRequest, "failed"),
+			Entry("method not allowed", http.StatusMethodNotAllowed, "failed"),
+			Entry("internal error", http.StatusInternalServerError, "failed"),
+		)
 
 		It("should create middleware function", func() {
 			mw := middleware.APILogger()

@@ -35,6 +35,14 @@ import (
 	"mcp_proxy/pkg/util"
 )
 
+// httpStatusToLogStatus maps HTTP status code to log status
+func httpStatusToLogStatus(status int) string {
+	if status >= http.StatusOK && status < http.StatusBadRequest {
+		return "success"
+	}
+	return "failed"
+}
+
 // logGatewayJWTFailure records early authentication exits before APILogger can identify the MCP server.
 func logGatewayJWTFailure(c *gin.Context, elapsed time.Duration) {
 	const message = "gateway JWT authentication failed"
@@ -46,7 +54,8 @@ func logGatewayJWTFailure(c *gin.Context, elapsed time.Duration) {
 	logging.GetAPILogger().Info(message,
 		zap.String("request_id", requestID),
 		zap.String("x_request_id", xRequestID),
-		zap.Int("status", status),
+		zap.String("status", httpStatusToLogStatus(status)),
+		zap.Int("http_status", status),
 		zap.String("latency", latency),
 	)
 	if status >= http.StatusInternalServerError {
@@ -123,9 +132,8 @@ func APILogger() gin.HandlerFunc {
 			protocolType = constant.MCPServerProtocolTypeStreamableHTTP
 		}
 
-		// 输出与 MCP 协议层日志（middleware.go）相同的字段集合，
-		// 确保 ES 中两层日志结构一致，前端展示不会出现大量 null。
-		// HTTP 层没有的 MCP 特有字段（mcp_method、params、response 等）输出零值。
+		// status 统一表示执行结果，http_status 仅在 HTTP 层记录
+		// HTTP 层无 MCP 字段，输出零值保持字段一致
 		fields := []zap.Field{
 			// 链路标识
 			zap.String("request_id", c.GetString(util.RequestIDKey)),
@@ -139,7 +147,8 @@ func APILogger() gin.HandlerFunc {
 			// HTTP 请求信息
 			zap.String("method", c.Request.Method),
 			zap.String("path", c.Request.URL.Path),
-			zap.Int("status", status),
+			zap.String("status", httpStatusToLogStatus(status)),
+			zap.Int("http_status", status),
 			// MCP 协议层字段（无法确认的值留空）
 			zap.String("protocol_type", protocolType),
 			zap.String("protocol_version", ""), // HTTP 层无法确认协议协商结果

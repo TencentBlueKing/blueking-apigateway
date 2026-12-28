@@ -26,6 +26,33 @@ from apigateway.biz.gateway import replace_gateway_administrators
 from apigateway.core.models import Gateway
 
 
+@pytest.mark.parametrize(
+    ("fields", "code", "result"),
+    [
+        ({"status": "405"}, 405, "failed"),
+        ({"status": "failed", "http_status": "405"}, 405, "failed"),
+        ({"status": "success", "http_status": 200}, 200, "success"),
+    ],
+)
+def test_http_chain_keeps_numeric_status(request_view, mocker, fake_gateway, fields, code, result):
+    source = {"gateway_id": fake_gateway.id, "request_id": "entry-id", "__ext_json": {"method": "GET", **fields}}
+    es = mocker.patch("apigateway.biz.mcp_server_log.chain_search.BKLogESClient").return_value
+    es.execute_search.return_value = {"hits": {"hits": [{"_source": source, "sort": [1700000000000]}]}}
+    mocker.patch("apigateway.biz.mcp_server_log.chain_search.search_gateway_log", return_value=None)
+    params = {"gateway_id": fake_gateway.id, "request_id": "entry-id"}
+
+    chain = request_view("GET", "mcp_server_log.logs.chain", path_params=params, gateway=fake_gateway)
+    assert chain.status_code == 200
+    data = chain.json()["data"]
+    assert data["status"] == result
+    assert data["spans"][0]["status"] == data["spans"][0]["detail"]["status"] == code
+    assert "http_status" in es.execute_search.call_args.args[0]["_source"]
+
+    detail = request_view("GET", "mcp_server_log.logs.detail", path_params=params, gateway=fake_gateway)
+    assert detail.status_code == 200
+    assert detail.json()["data"]["results"][0]["status"] == code
+
+
 @pytest.fixture
 def chain_logs(mocker, fake_gateway):
     logs = [
