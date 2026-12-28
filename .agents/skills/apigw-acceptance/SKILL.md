@@ -27,22 +27,22 @@ PR 交验时，先用 `gh` 只读核对目标仓库，固定目标分支和 base
 
 1. 先划定[本轮承诺和证据边界](references/decision.md#本轮承诺和证据边界)。按核心交付结果选一个主类，追踪所有消费者和副作用。只有漏掉某类会使一项独立结果无法判定时才追加，注明对应 R 或 T。测试手段、经过的组件、配套用例和文件目录本身不增加类别。
 2. 读命中类别的对应章节及其共同检查。将适用的历史场景转为 T，为不适用的关键分支写明理由。历史编号均指本项目 PR，只作选样依据，不直接决定当前契约。
-3. 确认[关联类别、公共检查及五类附加检查](references/additional-checks.md)。按复验规则确定本轮实跑和沿用范围。按表中最低环境及实际依赖选层级。表和各分类中的 L2 集成行为可在[本地 L4 Docker Compose](references/environment.md#l4-docker-compose) 实测，集群专属行为仍需对应环境。
+3. 确认[关联类别、公共检查及五类附加检查](references/additional-checks.md)。按复验规则确定本轮实跑和沿用范围。按[项目测试分层](../../../TESTING.md)和下表确定证据范围。组件契约按行为选择 L1–L3。需要项目级验证时，能在[本地 L4](references/environment.md#l4-本地端到端测试)完整观察的行为可在 Compose 实测；涉及 Kubernetes、Ingress、多副本等集群行为时用[隔离的 L5](references/environment.md#l5-集群端到端测试)。实测覆盖多项要求时复用证据，保留组件门禁。
 
-| 类别 | 交付行为 | 最低环境 |
+| 类别 | 交付行为 | 最低验证范围 |
 |---|---|---|
-| [A 页面与交互](references/web.md#a-页面与交互) | 页面、表单、前端共享组件与状态 | L1，涉及集成加 L2 |
-| [B Web API](references/web.md#b-web-api) | Dashboard 前端调用的 HTTP 契约 | L1，涉及集成加 L2 |
-| [C1 V2 Open](references/v2.md#c1-v2-open) | 外部平台访问与租户边界 | L1 + L2 |
-| [C2 V2 Inner](references/v2.md#c2-v2-inner) | PaaS 内部系统的已授权协作 | L1 + L2 |
-| [C3 V2 Sync](references/v2.md#c3-v2-sync) | Related App 经 apigw-manager 自定义同步 | L1 + L2 |
-| [D 业务与数据处理](references/data.md#d-业务与数据处理) | 计算、查询、校验、导入导出 | L1，按影响加 L2 |
-| [E 数据库与迁移](references/data.md#e-数据库与迁移) | 表结构、存量升级、回填 | L1，部署升级加 L2 |
-| [F 异步任务与外部集成](references/runtime.md#f-异步任务与外部集成) | 命令、任务、回调 | L1，真实任务链路加 L2 |
-| [G 配置发布与同步](references/runtime.md#g-配置发布与同步) | 快照、发布、Operator 与加载 | L1 + L2 |
-| [H 运行时服务与协议](references/runtime.md#h-运行时服务与协议) | Core API、MCP Proxy、兼容服务 | L1 + L2 |
-| [I 构建、依赖与部署](references/engineering.md#i-构建依赖与部署) | 依赖、配置开关、产物和环境 | L1，涉及部署加 L2 |
-| [J 文档、测试与工程质量](references/engineering.md#j-文档测试与工程质量) | 说明、用例、Lint 和 CI 行为 | L1，按目标加 L2 |
+| [A 页面与交互](references/web.md#a-页面与交互) | 页面、表单、前端共享组件与状态 | L3，跨组件加 L4 或 L5 |
+| [B Web API](references/web.md#b-web-api) | Dashboard 前端调用的 HTTP 契约 | L3，跨组件加 L4 或 L5 |
+| [C1 V2 Open](references/v2.md#c1-v2-open) | 外部平台访问与租户边界 | 组件契约 + L4 或 L5 |
+| [C2 V2 Inner](references/v2.md#c2-v2-inner) | PaaS 内部系统的已授权协作 | 组件契约 + L4 或 L5 |
+| [C3 V2 Sync](references/v2.md#c3-v2-sync) | Related App 经 apigw-manager 自定义同步 | 组件契约 + L4 或 L5 |
+| [D 业务与数据处理](references/data.md#d-业务与数据处理) | 计算、查询、校验、导入导出 | L1 独立规则，持久化或模块协作加 L2，真实入口加 L3 |
+| [E 数据库与迁移](references/data.md#e-数据库与迁移) | 表结构、存量升级、回填 | L2，部署升级加 L4 或 L5 |
+| [F 异步任务与外部集成](references/runtime.md#f-异步任务与外部集成) | 命令、任务、回调 | 组件内按行为选 L1–L3，真实任务链路加 L4 或 L5 |
+| [G 配置发布与同步](references/runtime.md#g-配置发布与同步) | 快照、发布、Operator 与加载 | 组件契约 + L4 或 L5 |
+| [H 运行时服务与协议](references/runtime.md#h-运行时服务与协议) | Core API、MCP Proxy、兼容服务 | 组件契约 + L4 或 L5 |
+| [I 构建、依赖与部署](references/engineering.md#i-构建依赖与部署) | 依赖、配置开关、产物和环境 | 核对构建及产物，涉及部署加 L4 或 L5 |
+| [J 文档、测试与工程质量](references/engineering.md#j-文档测试与工程质量) | 说明、用例、Lint 和 CI 行为 | 按交付目标检查，涉及项目链路加 L4 或 L5 |
 
 ## 把要求写成可判定的检查
 

@@ -1,5 +1,6 @@
 # 本地 L4 验证
 
+按[项目测试分层](../../TESTING.md)，L4 验证本地跨组件链路。
 在 Linux 上用 Docker Compose 运行 [现有 Bruno 集合](../cases)，不需要 kubeconfig。
 从仓库根目录执行以下命令，准备一次后可以反复运行。
 
@@ -25,7 +26,7 @@ cd test/l4
 `prepare fast` 支持四种模式。仅需发布链路时用 `./run.sh prepare`，只需验收时用
 `./run.sh prepare acceptance`。要验证原始缓存时序可直接 `./run.sh prepare full`
 和 `./run.sh run full`。Kubernetes 部署、Ingress 和真实平台联调仍走
-[原有集群入口](../README.md#run)。
+[L5 集群入口](../l5/README.md)。
 
 ## 目录导航
 

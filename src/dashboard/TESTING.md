@@ -13,6 +13,9 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 
 ## 测试分层
 
+这里说明[项目测试分层](../../TESTING.md)中的 Dashboard L1–L3。跨组件发布和网关转发见
+[项目级 L4、L5 测试](../../test/README.md)。
+
 所有用例放在 `apigateway/apigateway/tests/` 的三层目录中。按**要证明的行为**选择目录。
 同一个需求可以有多层证据。同一组边界输入只在能验证该规则的最低层完整枚举。
 
