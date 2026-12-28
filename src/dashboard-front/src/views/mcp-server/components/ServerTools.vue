@@ -709,6 +709,7 @@ onMounted(() => {
     .tool-list {
       flex: 1;
       min-height: 0;
+      padding: 0 8px;
       overflow-y: auto;
 
       .tool-group-collapse {
@@ -730,7 +731,7 @@ onMounted(() => {
         .tool-group-collapse-header {
           display: flex;
           align-items: center;
-          padding: 4px 16px;
+          padding: 4px 8px;
           cursor: pointer;
 
           .tool-group-collapse-title {
@@ -760,10 +761,11 @@ onMounted(() => {
         flex-direction: column;
         justify-content: center;
         height: 48px;
-        padding-right: 16px;
-        padding-left: 52px;
+        padding-right: 8px;
+        padding-left: 44px;
         cursor: pointer;
         background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
 
         .tool-item-name,
         .tool-item-desc {

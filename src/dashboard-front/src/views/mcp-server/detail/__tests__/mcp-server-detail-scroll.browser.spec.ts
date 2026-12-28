@@ -164,9 +164,13 @@ describe('MCP Server 详情分栏滚动', () => {
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar').height).toBe('4px');
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar-thumb').width).toBe('5px');
     const toolItem = screen.container.querySelector<HTMLElement>('.tool-item')!;
-    expect(getComputedStyle(toolList).paddingRight).toBe('0px');
-    expect(getComputedStyle(toolItem).paddingRight).toBe('16px');
-    expect(toolItem.getBoundingClientRect().right).toBe(toolList.getBoundingClientRect().right);
+    expect(getComputedStyle(toolList).paddingLeft).toBe('8px');
+    expect(getComputedStyle(toolList).paddingRight).toBe('8px');
+    expect(getComputedStyle(toolItem).paddingRight).toBe('8px');
+    expect(getComputedStyle(toolItem).borderRadius)
+      .toBe(getComputedStyle(document.documentElement).getPropertyValue('--ag-radius-sm').trim());
+    expect(toolItem.getBoundingClientRect().left).toBe(toolList.getBoundingClientRect().left + 8);
+    expect(toolList.getBoundingClientRect().right - toolItem.getBoundingClientRect().right).toBeGreaterThanOrEqual(8);
   });
 
   it('使用指引页签右侧长配置独立滚动，不带动页面滚动', async () => {

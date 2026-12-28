@@ -144,8 +144,12 @@ describe('ServerTools 1440 视口小屏幕布局', () => {
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar').height).toBe('4px');
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar-thumb').width).toBe('5px');
     const toolItem = screen.container.querySelector<HTMLElement>('.tool-item')!;
-    expect(getComputedStyle(toolList).paddingRight).toBe('0px');
-    expect(getComputedStyle(toolItem).paddingRight).toBe('16px');
-    expect(toolItem.getBoundingClientRect().right).toBe(toolList.getBoundingClientRect().right);
+    expect(getComputedStyle(toolList).paddingLeft).toBe('8px');
+    expect(getComputedStyle(toolList).paddingRight).toBe('8px');
+    expect(getComputedStyle(toolItem).paddingRight).toBe('8px');
+    expect(getComputedStyle(toolItem).borderRadius)
+      .toBe(getComputedStyle(document.documentElement).getPropertyValue('--ag-radius-sm').trim());
+    expect(toolItem.getBoundingClientRect().left).toBe(toolList.getBoundingClientRect().left + 8);
+    expect(toolList.getBoundingClientRect().right - toolItem.getBoundingClientRect().right).toBeGreaterThanOrEqual(8);
   });
 });
