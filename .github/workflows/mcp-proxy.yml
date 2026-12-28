@@ -3,10 +3,15 @@ name: mcp-proxy ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/mcp-proxy/**']
+    paths: &ci-paths
+      - .github/workflows/mcp-proxy.yml
+      - src/mcp-proxy/**
+      - '!src/mcp-proxy/**/AGENTS.md'
+      - '!src/mcp-proxy/README.md'
+      - '!src/mcp-proxy/docs/**/*.md'
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/mcp-proxy/**']
+    paths: *ci-paths
 
 jobs:
   build:

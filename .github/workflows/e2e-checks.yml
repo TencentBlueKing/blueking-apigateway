@@ -1,0 +1,29 @@
+name: E2E checks
+
+on:
+  push:
+    branches: [ master, pre_*, ft_*, release/* ]
+    paths: &check-paths
+      - .github/workflows/e2e-checks.yml
+      - test/**
+      - '!test/**/README.md'
+      - '!test/**/AGENTS.md'
+  pull_request:
+    branches: [ master, pre_*, ft_*, release/* ]
+    paths: *check-paths
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.1'
+      - name: Test shared, L4 and L5 runners
+        run: node --test test/checks/*.test.js test/l4/checks/*.test.js test/l5/checks/*.test.js
+      - name: ShellCheck
+        run: git ls-files -z -- 'test/*.sh' test/l4/external/twine | xargs -0 shellcheck
