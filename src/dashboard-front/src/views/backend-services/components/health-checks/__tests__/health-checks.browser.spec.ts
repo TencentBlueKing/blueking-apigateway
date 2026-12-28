@@ -28,7 +28,7 @@ interface IHealthChecksExposed {
   getValue: () => Partial<IHealthCheck> | undefined
 }
 
-const createHost = (checks?: Record<string, unknown>) => {
+const createHost = (checks?: Record<string, unknown>, disabled = false) => {
   const healthChecksRef = shallowRef<IHealthChecksExposed | null>(null);
   const Host = defineComponent({
     name: 'HealthChecksBrowserHost',
@@ -43,7 +43,7 @@ const createHost = (checks?: Record<string, unknown>) => {
           }, {
             default: () => h(HealthChecks, {
               ref: healthChecksRef,
-              disabled: false,
+              disabled,
               checks: checks as IHealthCheck | undefined,
             }),
           }),
@@ -295,6 +295,104 @@ describe('HealthChecks 浏览器表单校验与折叠热区回归', () => {
     }
     finally {
       await legacyRender.screen.unmount();
+    }
+  });
+
+  it('健康检查不可选时右侧展开按钮使用禁用色并悬停提示禁用原因，可选后恢复正常色与展开交互', async () => {
+    const NORMAL_ICON_COLOR = 'rgb(151, 155, 165)';
+    const DISABLED_ICON_COLOR = 'rgb(196, 198, 204)';
+
+    // 场景 1：后端服务地址不足 2 个（整体 disabled=true），主动与被动检查右侧按钮均为禁用色且不可展开
+    const allDisabled = createHost(undefined, true);
+    const allDisabledRender = await renderWithApp(allDisabled.Host);
+
+    try {
+      allDisabledRender.screen.container.querySelector<HTMLElement>('.cursor-pointer')?.click();
+
+      await vi.waitFor(() => {
+        expect(allDisabledRender.screen.container.querySelectorAll('.checkbox-collapse .suffix').length).toBe(2);
+      });
+
+      const [activeSuffix, passiveSuffix] = Array.from(
+        allDisabledRender.screen.container.querySelectorAll<HTMLElement>('.checkbox-collapse .suffix'),
+      );
+      const activeIcon = activeSuffix.querySelector<HTMLElement>('.apigateway-icon')!;
+      const passiveIcon = passiveSuffix.querySelector<HTMLElement>('.apigateway-icon')!;
+
+      expect(activeSuffix.classList.contains('is-disabled')).toBe(true);
+      expect(passiveSuffix.classList.contains('is-disabled')).toBe(true);
+      expect(activeSuffix.getAttribute('aria-disabled')).toBe('true');
+      expect(passiveSuffix.getAttribute('aria-disabled')).toBe('true');
+      expect(getComputedStyle(activeSuffix).cursor).toBe('not-allowed');
+      expect(getComputedStyle(passiveSuffix).cursor).toBe('not-allowed');
+      expect(getComputedStyle(activeIcon).color).toBe(DISABLED_ICON_COLOR);
+      expect(getComputedStyle(passiveIcon).color).toBe(DISABLED_ICON_COLOR);
+
+      // 禁用态点击展开按钮不生效
+      activeSuffix.click();
+      passiveSuffix.click();
+      await vi.waitFor(() => {
+        expect(activeSuffix.classList.contains('-rotate-90')).toBe(true);
+        expect(passiveSuffix.classList.contains('-rotate-90')).toBe(true);
+      });
+
+      // 悬停右侧禁用按钮展示禁用原因提示
+      await userEvent.hover(activeSuffix);
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查');
+      });
+      await userEvent.unhover(activeSuffix);
+    }
+    finally {
+      await allDisabledRender.screen.unmount();
+    }
+
+    // 场景 2：多地址但未开启主动检查时，主动检查按钮为正常色，被动检查按钮为禁用色并提示先开启主动健康检查
+    const partialDisabled = createHost(undefined, false);
+    const partialDisabledRender = await renderWithApp(partialDisabled.Host);
+
+    try {
+      partialDisabledRender.screen.container.querySelector<HTMLElement>('.cursor-pointer')?.click();
+
+      await vi.waitFor(() => {
+        expect(partialDisabledRender.screen.container.querySelectorAll('.checkbox-collapse .suffix').length).toBe(2);
+      });
+
+      const [activeSuffix, passiveSuffix] = Array.from(
+        partialDisabledRender.screen.container.querySelectorAll<HTMLElement>('.checkbox-collapse .suffix'),
+      );
+      const activeIcon = activeSuffix.querySelector<HTMLElement>('.apigateway-icon')!;
+      const passiveIcon = passiveSuffix.querySelector<HTMLElement>('.apigateway-icon')!;
+
+      expect(activeSuffix.classList.contains('is-disabled')).toBe(false);
+      expect(getComputedStyle(activeIcon).color).toBe(NORMAL_ICON_COLOR);
+      expect(passiveSuffix.classList.contains('is-disabled')).toBe(true);
+      expect(getComputedStyle(passiveSuffix).cursor).toBe('not-allowed');
+      expect(getComputedStyle(passiveIcon).color).toBe(DISABLED_ICON_COLOR);
+
+      // 悬停被动检查右侧禁用按钮展示对应禁用原因
+      await userEvent.hover(passiveSuffix);
+      await vi.waitFor(() => {
+        expect(document.body.textContent).toContain('请先开启主动健康检查');
+      });
+      await userEvent.unhover(passiveSuffix);
+
+      // 勾选主动检查后，被动检查右侧按钮恢复正常色并可点击展开
+      const activeCheckbox = partialDisabledRender.screen.container.querySelector<HTMLElement>('.checkbox-collapse .bk-checkbox')!;
+      await userEvent.click(activeCheckbox);
+
+      await vi.waitFor(() => {
+        expect(passiveSuffix.classList.contains('is-disabled')).toBe(false);
+        expect(getComputedStyle(passiveIcon).color).toBe(NORMAL_ICON_COLOR);
+      });
+
+      passiveSuffix.click();
+      await vi.waitFor(() => {
+        expect(passiveSuffix.classList.contains('-rotate-90')).toBe(false);
+      });
+    }
+    finally {
+      await partialDisabledRender.screen.unmount();
     }
   });
 });
