@@ -744,8 +744,14 @@ onMounted(() => {
         .tool-group-collapse-header {
           display: flex;
           align-items: center;
-          padding: 4px 8px;
+          padding: 0 8px;
+          line-height: 22px;
           cursor: pointer;
+          border-radius: var(--ag-radius-sm);
+
+          &:hover {
+            background: var(--ag-bg-hover);
+          }
 
           .tool-group-collapse-title {
             margin-left: 8px;
@@ -884,26 +890,6 @@ onMounted(() => {
   :deep(.bk-resize-layout-right > .bk-resize-layout-aside) {
     border-left: none;
     transition: none !important;
-  }
-
-  // 折叠按钮不绘制灰底，避免与分割线/滚动条形成双竖条
-
-  :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
-    color: var(--ag-text-muted);
-    background-color: transparent;
-    border-radius: 0;
-
-    &:hover {
-      color: var(--ag-color-primary);
-      background-color: transparent;
-    }
-
-    // 避免折叠按钮溢出制造横向滚动条
-
-    svg {
-      width: 16px !important;
-      height: 16px !important;
-    }
   }
 }
 
