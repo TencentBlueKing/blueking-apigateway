@@ -6,7 +6,9 @@ const get = (path, label, input, check, save, settle) => add('GET', path, label,
 function add(method, path, label, input = () => ({}), check, save, settle, name) {
   const selected = name || names[method + ' ' + path];
   if (!selected) throw new Error('No native Bruno request for ' + method + ' ' + path);
-  steps.push({ name: selected, label, input, check, save, settle, method, path });
+  const step = { name: selected, label, input, check, save, settle, method, path };
+  steps.push(step);
+  return step;
 }
 
 const s = '/sync/gateways/{gateway_name}/';
@@ -98,7 +100,7 @@ function cleanup(group) {
 }
 function dataplane(group, stageName, resource, marker, status = 200, caller = 'anonymous', error, save, settle) {
   const expectedRoute = data => data && typeof data.url === 'string' && data.url.endsWith('/anything/' + marker + '/' + resource);
-  get('/api/{gateway_name}/{stage_name}/{resource_name}', 'Call ' + group + '/' + stageName + '/' + resource + ' as ' + caller, v => ({
+  return get('/api/{gateway_name}/{stage_name}/{resource_name}', 'Call ' + group + '/' + stageName + '/' + resource + ' as ' + caller, v => ({
     path: { ...gateway(v, group), stage_name: stageName, resource_name: resource }, status, caller, error,
   }), { name: "Echo the requested resource version", context: { status, expectedRoute } }, save,
   settle || (r => r.status === status && (status !== 200 || expectedRoute(r.data))));
@@ -126,6 +128,7 @@ function projection(group, stageName, marker, published) {
 create('release');
 require('./integrations.js').early({ add, get });
 
+const releaseStart = steps.length;
 create('release');
 add('POST', s + 'related-apps/', 'Link the managing application', (v, e) => ({
   path: gateway(v, 'release'), body: { related_app_codes: [e('bk_app_code')] }, status: 201,
@@ -219,6 +222,7 @@ dataplane('release', 'test', 'echo', 'v1');
 dataplane('release', 'test', 'removed', 'v1');
 projection('release', 'test', 'v1', ['echo', 'removed']);
 projection('release', 'prod', 'v1', ['echo', 'removed']);
+const releaseSteps = steps.slice(releaseStart);
 
 configure('private', 'private', [['echo']]);
 create('private', () => ({ is_public: false }));
@@ -382,8 +386,17 @@ function resourceIDs(group, key, wanted) {
   }), { name: "Read resource IDs for perm", context: { namesOf, wanted } },
     (data, v) => { v[key] = Object.fromEntries(data.map(item => [item.name, item.id])); });
 }
-function permissionCall(resource, granted, caller = 'test') {
-  dataplane('perm', 'prod', resource, 'permission', granted ? 200 : 403, caller, granted ? undefined : 'APP_NO_PERMISSION');
+function permissionCall(resource, granted, caller = 'test', changed = false) {
+  // Only a stale result from the previous grant may be retried. Unexpected
+  // errors, wrong routes and checks without a preceding change must fail now.
+  const settled = r => {
+    if (!changed) return true;
+    if (granted) return !(r.status === 403 && (r.data?.error?.code || r.data?.code_name) === 'APP_NO_PERMISSION');
+    return !(r.status === 200 && r.data?.method === 'GET' && r.data?.url?.endsWith('/anything/permission/' + resource));
+  };
+  const step = dataplane('perm', 'prod', resource, 'permission', granted ? 200 : 403, caller,
+    granted ? undefined : 'APP_NO_PERMISSION', undefined, settled);
+  if (changed) step.timeout = 'v2_permission_timeout_ms';
 }
 function activePermission(group, dimension, resources, source = 'ordinary', revoke = false, statusCode, error) {
   const path = s + 'permissions/' + (revoke ? 'revoke/' : 'grant/');
@@ -456,7 +469,7 @@ openApply('resource', 'applied');
 openApply('resource', null, 400, 'INVALID_ARGUMENT');
 approveAPI('perm', 'resource');
 innerRecord('applied', 'approved');
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 permissionCall('second', false);
 currentPermissions('resource', 'Open reports the selected app and resource', { name: "Open reports the selected app and resource", context: { requiredApp, g } }, (data, v) => { v.selectedPermission = data; v.initialExpiry = data.results[0].expires; });
 get('/open/gateways/-/permissions/', 'Platform-selected permission matches app-facing query', (v, e) => ({
@@ -476,26 +489,26 @@ get('/inner/gateways/permissions/app-permissions/', 'Inner lists the grant on th
 activePermission('perm', 'resource', ['second']);
 activePermission('perm', 'resource', ['echo'], 'control');
 listSyncPermission('perm', 'resource', 'Sync lists both owned resource grants', { name: "Sync lists both owned resource grants" });
-permissionCall('second', true);
+permissionCall('second', true, 'test', true);
 permissionCall('echo', true, 'admin');
 activePermission('perm', 'resource', ['echo'], 'ordinary', true);
 listSyncPermission('perm', 'resource', 'Selective revoke leaves only second', { name: "Selective revoke leaves only second" });
-permissionCall('echo', false);
+permissionCall('echo', false, 'test', true);
 permissionCall('second', true);
 permissionCall('echo', true, 'admin');
 activePermission('perm', 'resource', null, 'ordinary', true, 400, 'INVALID_ARGUMENT');
 listSyncPermission('perm', 'resource', 'Invalid revoke leaves the other grant', { name: "Invalid revoke leaves the other grant" });
 activePermission('perm', 'gateway', null);
 listSyncPermission('perm', 'gateway', 'Sync returns the gateway-level grant', { name: "Sync returns the gateway-level grant" });
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 activePermission('perm', 'gateway', null, 'ordinary', true);
 listSyncPermission('perm', 'gateway', 'No gateway grants after revocation', { name: "No gateway grants after revocation" });
-permissionCall('echo', false);
+permissionCall('echo', false, 'test', true);
 permissionCall('echo', true, 'admin');
 openApply('gateway', 'whole');
 approveAPI('perm', 'api');
 innerRecord('whole', 'approved', { name: "API application whole is approved details" });
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 add('POST', anyRecords + '{record_id}/cancel/', 'Approved historical record cannot be canceled', (v, e) => ({
   status: 404, error: 'NOT_FOUND', path: { record_id: v.whole },
   body: { target_app_code: requiredApp(e), operated_by: e('v2_maintainer', 'admin') },
@@ -823,8 +836,17 @@ get('/backend/gateways/{gateway_id}/', 'Dashboard shows disabled status', v => (
 }), { name: "Dashboard shows disabled status" });
 webMcpStatus(0);
 dataplane('admin', 'prod', 'echo', 'admin', 404);
+add('POST', s + 'stages/{stage_name}/mcp-servers/', 'Reject MCP sync while the gateway is disabled', v => ({
+  path: { ...gateway(v, 'admin'), stage_name: 'prod' },
+  body: { mcp_servers: [{ name: 'during-disable', description: 'Disabled gateway fixture', status: 1,
+    resource_names: ['echo'], is_public: true }] },
+  status: 400, error: 'FAILED_PRECONDITION',
+}));
 status('admin', 1);
 dataplane('admin', 'prod', 'echo', 'admin');
+get('/inner/mcp-servers/-/lookup/', 'Rejected MCP sync remains absent after the gateway is enabled', v => ({
+  query: { names: serverName(v, 'admin', 'during-disable', 'prod') },
+}), { name: "Missing MCP lookup returns no result" });
 cleanup('admin');
 get(i, 'Deleted gateway is no longer readable', v => ({ path: gateway(v, 'admin'), status: 404 }));
 get('/inner/gateways/-/lookup/', 'Deleted gateway is absent from lookup', v => ({
@@ -908,4 +930,6 @@ get('/open/.well-known/oauth-protected-resource', 'Reject invalid OAuth resource
 cleanup('oauth');
 
 require('./integrations.js').late({ add, get, configure, create, stage, sync, version, publish, drop, cleanup, dataplane, gateway, g });
-module.exports = { steps };
+const clusterSteps = steps.filter(step => step.fullMode !== 'compose');
+const composeSteps = steps.filter(step => step.fullMode !== 'cluster');
+module.exports = { steps: clusterSteps, composeSteps, releaseSteps };

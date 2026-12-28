@@ -15,6 +15,8 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from pathlib import Path
+
 import pytest
 
 from apigateway.biz.sdk.packagers import SourcePackager
@@ -28,7 +30,9 @@ def packager(faker, sdk_context):
 
 
 def test_pack(output_dir, python_setup_script, python_setup_history, packager: SourcePackager):
-    packager.pack(output_dir)
+    files = packager.pack(output_dir)
+
+    assert files == [str(Path(output_dir) / "dist" / "test-1.0.0.tar.gz")]
 
     python_setup_history = python_setup_history.read()
     assert "setup.py sdist" in python_setup_history

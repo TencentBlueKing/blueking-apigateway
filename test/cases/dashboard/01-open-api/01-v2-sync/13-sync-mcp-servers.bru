@@ -44,8 +44,13 @@ tests {
     "MCP sync result and identity": ({ serverName, group, short, active, server }, assert, data, v) => {
       assert(data).to.have.length(1);
       assert(data[0].name).to.equal(serverName(v, group, short));
-      if (!data[0].id) assert(data[0].action).to.equal('pending');
-      if (!active) assert(data[0].id).to.be.greaterThan(0);
+      if (data[0].action === 'pending') {
+        assert(active).to.be.true;
+        assert(data[0].id).to.equal(0);
+      } else {
+        assert(data[0].action).to.be.oneOf(['created', 'updated']);
+        assert(data[0].id).to.be.greaterThan(0);
+      }
       if (data[0].id && server(v, group, short)) assert(data[0].id).to.equal(server(v, group, short).id);
     },
   });

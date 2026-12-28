@@ -24,6 +24,8 @@ from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 import redis_lock
 from celery import shared_task
 from django.conf import settings
+from django.db import transaction
+from django.db.models import Q
 
 from apigateway.apps.mcp_server.constants import (
     ADD_STAGE_MCP_SERVER_PERMISSIONS_BEFORE_RELEASE_UPDATE_TASK_NAME,
@@ -35,9 +37,15 @@ from apigateway.biz.mcp_server import (
     MCPServerHandler,
     MCPServerPromptHandler,
 )
-from apigateway.core.constants import ReleaseHistoryStatusEnum
-from apigateway.core.models import PublishEvent, Release, ReleaseHistory, ResourceVersion
-from apigateway.service.release import wait_release_ready
+from apigateway.core.constants import (
+    PublishEventEnum,
+    PublishEventStatusEnum,
+    PublishSourceEnum,
+    ReleaseHistoryStatusEnum,
+    StageStatusEnum,
+)
+from apigateway.core.models import PublishEvent, Release, ReleaseHistory, ResourceVersion, Stage
+from apigateway.service.release import lock_publish_gateway, wait_release_ready
 from apigateway.utils.exception import LockTimeout
 from apigateway.utils.redis_utils import get_default_redis_client, get_redis_lock_name
 
@@ -366,7 +374,11 @@ def sync_mcp_server_prompts():
     logger.info("sync_mcp_server_prompts task completed, updated %d MCPServers", update_count)
 
 
-@shared_task(name="apigateway.apps.mcp_server.tasks.sync_mcp_server_after_release", ignore_result=True)
+@shared_task(
+    name="apigateway.apps.mcp_server.tasks.sync_mcp_server_after_release",
+    ignore_result=True,
+    store_errors_even_if_ignored=True,
+)
 def sync_mcp_server_after_release(
     gateway_id: int,
     gateway_name: str,
@@ -376,75 +388,97 @@ def sync_mcp_server_after_release(
     mcp_servers_data: List[Dict[str, Any]],
     username: str = "",
     comment: Optional[str] = None,
-):
-    """等待发布完成后同步 MCP Server 数据到 DB
+) -> None:
+    """Wait for the requested release and save only if it is still current."""
+    disable_sources = (PublishSourceEnum.STAGE_DISABLE.value, PublishSourceEnum.GATEWAY_DISABLE.value)
+    if ReleaseHistory.objects.filter(
+        id=release_history_id, gateway_id=gateway_id, stage_id=stage_id, source__in=disable_sources
+    ).exists():
+        logger.info("skip MCP sync for disable publish, release_history_id=%d", release_history_id)
+        return
 
-    当同步 MCP Server 时检测到环境正在发布，将写入操作投递到此异步任务：
-    1. 等待 release_history_id 对应的发布完成且控制面数据就绪
-    2. 发布成功：使用发布后的资源版本写入 MCP Server
-    3. 发布失败/超时：跳过写入，记录日志
-    """
     logger.info(
-        "sync_mcp_server_after_release: waiting for release, gateway=%s(%d), stage=%s(%d), release_history_id=%d",
-        gateway_name,
+        "sync_mcp_server_after_release: waiting for release, gateway_id=%d, stage_id=%d, release_history_id=%d",
         gateway_id,
-        stage_name,
         stage_id,
         release_history_id,
     )
 
     final_status = wait_release_ready(release_history_id)
 
-    if final_status != ReleaseHistoryStatusEnum.SUCCESS.value:
-        logger.warning(
-            "sync_mcp_server_after_release: release failed or release data not ready (status=%s), "
-            "skip mcp server sync, gateway=%s(%d), stage=%s(%d), release_history_id=%d",
-            final_status,
-            gateway_name,
-            gateway_id,
-            stage_name,
-            stage_id,
-            release_history_id,
+    with transaction.atomic():
+        # Take the same locks as the release callback before inspecting the version and events.
+        gateway = lock_publish_gateway(gateway_id)
+        if gateway is None or not gateway.is_active or gateway.name != gateway_name:
+            logger.info("skip MCP sync for unavailable gateway, release_history_id=%d", release_history_id)
+            return
+        release = Release.objects.select_for_update().filter(gateway_id=gateway_id, stage_id=stage_id).first()
+        # Lock the event FK target before checking for a superseding publish.
+        stage_active = (
+            Stage.objects.select_for_update()
+            .filter(id=stage_id, gateway_id=gateway_id, name=stage_name, status=StageStatusEnum.ACTIVE.value)
+            .exists()
         )
-        return
+        publish = ReleaseHistory.objects.filter(
+            id=release_history_id, gateway_id=gateway_id, stage_id=stage_id
+        ).first()
+        if publish is None:
+            logger.info("skip MCP sync for unavailable publish, release_history_id=%d", release_history_id)
+            return
+        if release is None:
+            raise Release.DoesNotExist(f"Missing Release for MCP sync, release_history_id={release_history_id}")
 
-    logger.info(
-        "sync_mcp_server_after_release: release succeeded, writing mcp servers, gateway=%s(%d), stage=%s(%d)",
-        gateway_name,
-        gateway_id,
-        stage_name,
-        stage_id,
-    )
+        if (
+            PublishEvent.objects.filter(
+                gateway_id=gateway_id,
+                stage_id=stage_id,
+                publish_id__gt=publish.id,
+                status=PublishEventStatusEnum.SUCCESS.value,
+            )
+            .filter(
+                (
+                    Q(
+                        name=PublishEventEnum.LOAD_CONFIGURATION.value,
+                        publish__source=PublishSourceEnum.VERSION_PUBLISH.value,
+                    )
+                    & ~Q(publish__resource_version_id=publish.resource_version_id)
+                )
+                | Q(
+                    name=PublishEventEnum.DISTRIBUTE_CONFIGURATION.value,
+                    publish__source__in=disable_sources,
+                )
+            )
+            .exists()
+        ):
+            logger.info("skip MCP sync for superseded release, release_history_id=%d", release_history_id)
+            return
 
-    try:
-        audit_username = username or settings.GATEWAY_DEFAULT_CREATOR
+        if final_status != ReleaseHistoryStatusEnum.SUCCESS.value:
+            event = PublishEvent.objects.get_release_history_id_to_latest_publish_event_map([publish.id]).get(
+                publish.id
+            )
+            if event is not None and event.status == PublishEventStatusEnum.FAILURE.value:
+                logger.info("skip MCP sync for failed publish, release_history_id=%d", release_history_id)
+                return
+
+            raise RuntimeError(f"MCP sync release did not become ready, release_history_id={release_history_id}")
+
+        # Recheck the projection after waiting. The locks keep it stable during the write.
+        if release.resource_version_id != publish.resource_version_id or not stage_active:
+            logger.info("skip MCP sync for changed release or stage, release_history_id=%d", release_history_id)
+            return
+
         results = MCPServerHandler.save_mcp_servers(
             gateway_id=gateway_id,
             gateway_name=gateway_name,
             stage_id=stage_id,
             stage_name=stage_name,
             mcp_servers_data=mcp_servers_data,
-            username=audit_username,
+            username=username or settings.GATEWAY_DEFAULT_CREATOR,
             comment=comment,
         )
-        logger.info(
-            "sync_mcp_server_after_release: completed, %d mcp servers synced, gateway=%s(%d), stage=%s(%d)",
-            len(results),
-            gateway_name,
-            gateway_id,
-            stage_name,
-            stage_id,
-        )
-    except Exception:
-        logger.exception(
-            "sync_mcp_server_after_release: failed to save mcp servers, "
-            "gateway=%s(%d), stage=%s(%d), release_history_id=%d",
-            gateway_name,
-            gateway_id,
-            stage_name,
-            stage_id,
-            release_history_id,
-        )
+
+    logger.info("Synced %d MCP servers, release_history_id=%d", len(results), release_history_id)
 
 
 @shared_task(name="apigateway.apps.mcp_server.tasks.refresh_official_mcp_server_category", ignore_result=True)

@@ -17,11 +17,13 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
+from datetime import timedelta
 from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from drf_spectacular.utils import extend_schema
@@ -52,8 +54,9 @@ from apigateway.common.constants import CallSourceTypeEnum
 from apigateway.common.error_codes import error_codes
 from apigateway.common.pagination import require_page
 from apigateway.components.bkauth import get_app_tenant_info
-from apigateway.core.constants import ReleaseHistoryStatusEnum, ReleaseStatusEnum
-from apigateway.core.models import JWT, Gateway, Release, Resource, ResourceVersion, Stage
+from apigateway.core.constants import PublishSourceEnum, ReleaseHistoryStatusEnum, ReleaseStatusEnum, StageStatusEnum
+from apigateway.core.models import JWT, Gateway, Release, ReleaseHistory, Resource, ResourceVersion, Stage
+from apigateway.service.release import DEFAULT_WAIT_RELEASE_TIMEOUT, lock_publish_gateway
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
@@ -190,6 +193,9 @@ class GatewayStageSyncViewSet(generics.CreateAPIView):
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
+        # Stage updates may also insert backend configuration with a gateway FK.
+        if lock_publish_gateway(request.gateway.pk) is None:
+            raise error_codes.NOT_FOUND.format(_("网关不存在。"), replace=True)
         instance = get_object_or_None(Stage, gateway=request.gateway, name=request.data.get("name", ""))
         data_before = get_model_dict(instance) if instance else {}
         slz = StageSyncInputSLZ(
@@ -715,11 +721,51 @@ class GatewayMcpServerSyncViewSet(generics.CreateAPIView):
 
         # 检查当前环境是否正在发布
         stage_release_status = ReleaseHandler.batch_get_stage_release_status([stage.id])
-        stage_status_info = stage_release_status.get(stage.id)
-        is_releasing = stage_status_info and stage_status_info.get("status") in (
+        stage_status_info = stage_release_status.get(stage.id, {})
+        publish_status = stage_status_info.get("status")
+        is_releasing = publish_status in (
             ReleaseHistoryStatusEnum.DOING.value,
             ReleaseStatusEnum.PENDING.value,
         )
+        if (
+            is_releasing
+            or (publish_status == ReleaseHistoryStatusEnum.SUCCESS.value and not request.gateway.is_active)
+        ) and ReleaseHistory.objects.filter(
+            pk=stage_status_info["publish_id"],
+            source__in=(PublishSourceEnum.STAGE_DISABLE.value, PublishSourceEnum.GATEWAY_DISABLE.value),
+        ).exists():
+            raise error_codes.FAILED_PRECONDITION.format(
+                _("网关或环境正在下架或已停用，请重新发布后再同步 MCP Server。"), replace=True
+            )
+
+        if (
+            publish_status == ReleaseHistoryStatusEnum.SUCCESS.value
+            and resource_version_id
+            and request.gateway.is_active
+            and (
+                stage.status == StageStatusEnum.INACTIVE.value
+                or resource_version_id != stage_status_info["resource_version_id"]
+            )
+        ):
+            # APISIX can report success before the callback switches Release and activates the stage.
+            publish = (
+                ReleaseHistory.objects.filter(
+                    id=stage_status_info["publish_id"],
+                    source=PublishSourceEnum.VERSION_PUBLISH.value,
+                )
+                .only("created_time")
+                .first()
+            )
+            if publish:
+                is_releasing = (
+                    publish.created_time is not None
+                    and publish.created_time >= timezone.now() - timedelta(seconds=DEFAULT_WAIT_RELEASE_TIMEOUT)
+                    and (stage.updated_time is None or stage.updated_time <= publish.created_time)
+                )
+                if not is_releasing:
+                    raise error_codes.FAILED_PRECONDITION.format(
+                        _("环境发布数据尚未就绪，请确认发布状态后重试。"), replace=True
+                    )
 
         if is_releasing:
             validate_resource_version_id = stage_status_info["resource_version_id"]

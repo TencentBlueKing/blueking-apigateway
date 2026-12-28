@@ -21,6 +21,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from celery import current_app, shared_task
+from django.db import OperationalError, transaction
+from django.db.models import Q
 
 from apigateway.apps.data_plane.models import DataPlane
 from apigateway.apps.mcp_server.constants import RECONCILE_STAGE_MCP_SERVER_PERMISSIONS_AFTER_RELEASE_TASK_NAME
@@ -29,8 +31,15 @@ from apigateway.common.constants import RELEASE_GATEWAY_INTERVAL_SECOND
 from apigateway.controller.distributor.etcd import GatewayResourceDistributor
 from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.release_logger import ReleaseProcedureLogger
-from apigateway.core.constants import ReleaseHistoryStatusEnum, StageStatusEnum
+from apigateway.core.constants import (
+    PublishEventEnum,
+    PublishEventStatusEnum,
+    PublishSourceEnum,
+    ReleaseHistoryStatusEnum,
+    StageStatusEnum,
+)
 from apigateway.core.models import (
+    Gateway,
     PublishEvent,
     Release,
     ReleasedResource,
@@ -40,6 +49,7 @@ from apigateway.core.models import (
 )
 from apigateway.service.event import PublishEventReporter
 from apigateway.service.mcp import update_stage_mcp_server_related_resource_names
+from apigateway.service.release import lock_publish_gateway
 from apigateway.service.resource_doc import clear_unreleased_resource_doc
 from apigateway.utils.time import now_datetime
 
@@ -140,10 +150,9 @@ def update_release_data_after_success(
     """
 
     # 检测发布状态，只有最终发布成功才更新
-    doing = True
     start_time = datetime.now().timestamp()
     wait_times = 0
-    while doing:
+    while True:
         # 如果等待时间超过 10*RELEASE_GATEWAY_INTERVAL_SECOND 就退出等待
         now = datetime.now().timestamp()
         if now - start_time > 10 * RELEASE_GATEWAY_INTERVAL_SECOND:
@@ -162,6 +171,12 @@ def update_release_data_after_success(
         latest_event = latest_release_event_map.get(publish_id)
 
         if not latest_event:
+            if (
+                not ReleaseHistory.objects.filter(pk=publish_id).exists()
+                and not Release.objects.filter(pk=release_id).exists()
+            ):
+                logger.info("Publish and release deleted while waiting, publish_id=%d", publish_id)
+                return
             logger.error(
                 "release[publish_id=%d,resource_version_id=%d get latest event  fail", publish_id, resource_version_id
             )
@@ -171,38 +186,87 @@ def update_release_data_after_success(
         publish_status = latest_event.get_release_history_status()
 
         if publish_status == ReleaseHistoryStatusEnum.SUCCESS.value:
-            doing = False
-        else:
-            logger.debug(
-                "release[publish_id=%d,resource_version_id=%d current status is %s",
-                publish_id,
-                resource_version_id,
-                publish_status,
-            )
-
-    release = Release.objects.get(id=release_id)
-    if not release:
-        logger.error(
-            "release[publish_id=%d,resource_version_id=%d get release[id=%d] fail",
+            break
+        logger.debug(
+            "release[publish_id=%d,resource_version_id=%d current status is %s",
             publish_id,
             resource_version_id,
-            release_id,
+            publish_status,
         )
+
+    # A deadlock rolls back the entire projection. Repeat only that transaction,
+    # including the supersession check, never the external publish or task dispatch.
+    for attempt in range(1, 4):
+        try:
+            applied = _apply_release(
+                latest_event.gateway_id, publish_id, release_id, resource_version_id, author, comment
+            )
+            break
+        except OperationalError as exc:
+            if not exc.args or exc.args[0] != 1213 or attempt == 3:
+                raise
+            logger.warning("MySQL deadlock applying publish_id=%d, attempt=%d", publish_id, attempt)
+            time.sleep(0.05 * attempt)
+
+    if applied is None:
         return
+    gateway, release = applied
+    current_app.send_task(
+        RECONCILE_STAGE_MCP_SERVER_PERMISSIONS_AFTER_RELEASE_TASK_NAME,
+        kwargs={
+            "stage_id": release.stage_id,
+            "expected_resource_version_id": resource_version_id,
+            "expected_release_history_id": publish_id,
+        },
+        countdown=MCP_SERVER_PERMISSION_CLEANUP_DELAY_SECONDS,
+    )
+
+    try:
+        OAuth2BuiltinPermissionReconciler().reconcile_gateway(gateway)
+    except Exception:
+        logger.exception(
+            "reconcile OAuth2 built-in permissions failed after release success: gateway_id=%s, publish_id=%s",
+            release.gateway_id,
+            publish_id,
+        )
+
+
+@transaction.atomic
+def _apply_release(
+    gateway_id: int, publish_id: int, release_id: int, resource_version_id: int, author: str, comment: str
+) -> tuple[Gateway, Release] | None:
+    gateway = lock_publish_gateway(gateway_id)
+    if gateway is None:
+        logger.info("Gateway deleted before publication callback, publish_id=%d", publish_id)
+        return None
+
+    # Cleanup spans all stages. Lock the gateway's releases in the same order across
+    # callbacks, without blocking foreign key checks for concurrent publications.
+    releases = Release.objects.select_for_update().filter(gateway_id=gateway_id).order_by("pk").in_bulk()
+    release = releases.get(release_id)
+    if release is None:
+        if ReleaseHistory.objects.filter(pk=publish_id).exists():
+            raise Release.DoesNotExist(f"Missing release {release_id} for publish {publish_id}")
+        logger.info("Stage deleted before publication callback, publish_id=%d", publish_id)
+        return None
+
+    # Core API inserts events with a Stage FK. Lock it before the supersession
+    # check so a newer loaded event cannot commit between the check and our write.
+    Stage.objects.select_for_update().only("pk").get(pk=release.stage_id)
+    if PublishEvent.objects.filter(
+        Q(publish__source=PublishSourceEnum.VERSION_PUBLISH.value, name=PublishEventEnum.LOAD_CONFIGURATION.value)
+        | Q(
+            publish__source__in=[PublishSourceEnum.GATEWAY_DISABLE.value, PublishSourceEnum.STAGE_DISABLE.value],
+            name=PublishEventEnum.DISTRIBUTE_CONFIGURATION.value,
+        ),
+        stage_id=release.stage_id,
+        publish_id__gt=publish_id,
+        status=PublishEventStatusEnum.SUCCESS.value,
+    ).exists():
+        logger.info("Skip superseded publish_id=%d for stage_id=%d", publish_id, release.stage_id)
+        return None
 
     resource_version = ResourceVersion.objects.get(id=resource_version_id)
-    if not resource_version:
-        logger.error(
-            "release[publish_id=%d,resource_version_id=%d get resource_version fail", publish_id, resource_version_id
-        )
-        return
-
-    # at this point, the release is published to one data_plane successfully
-    # its'ok to update the release and stage status here
-    # - release risk: the resource_version is not the newest if two data_plane with different resource_version?
-    # - stage risk: no risk
-
-    # NOTE: here would update the release object each data_plane release
     # update release
     release.resource_version = resource_version
     release.comment = comment
@@ -211,43 +275,26 @@ def update_release_data_after_success(
     release.save()
 
     # activate stages
-    Stage.objects.filter(id=release.stage.id).update(status=StageStatusEnum.ACTIVE.value)
+    Stage.objects.filter(id=release.stage_id).update(status=StageStatusEnum.ACTIVE.value)
 
     # update_and_clear_released_resources
     ReleasedResource.objects.save_released_resource(resource_version)
-    clear_unreleased_resource(release.gateway.id)
+    clear_unreleased_resource(gateway.id)
 
     # update_and_clear_released_resource_docs()
     resource_doc_version = ResourceDocVersion.objects.get_by_resource_version_id(
-        release.gateway.id,
+        gateway.id,
         resource_version.id,
     )
     ReleasedResourceDoc.objects.save_released_resource_doc(resource_doc_version)
-    clear_unreleased_resource_doc(release.gateway.id)
+    clear_unreleased_resource_doc(gateway.id)
 
     # update the mcp_server related resource_names
     update_stage_mcp_server_related_resource_names(
-        release.stage.id,
+        release.stage_id,
         resource_version.id,
     )
-    current_app.send_task(
-        RECONCILE_STAGE_MCP_SERVER_PERMISSIONS_AFTER_RELEASE_TASK_NAME,
-        kwargs={
-            "stage_id": release.stage.id,
-            "expected_resource_version_id": resource_version.id,
-            "expected_release_history_id": publish_id,
-        },
-        countdown=MCP_SERVER_PERMISSION_CLEANUP_DELAY_SECONDS,
-    )
-
-    try:
-        OAuth2BuiltinPermissionReconciler().reconcile_gateway(release.gateway)
-    except Exception:
-        logger.exception(
-            "reconcile OAuth2 built-in permissions failed after release success: gateway_id=%s, publish_id=%s",
-            release.gateway_id,
-            publish_id,
-        )
+    return gateway, release
 
 
 def clear_unreleased_resource(gateway_id: int) -> None:

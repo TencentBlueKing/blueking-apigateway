@@ -31,6 +31,15 @@ tests {
         assert(Number.isInteger(row.timestamp)).to.equal(true);
       }
     },
+    "Alarm source log matches the captured request": ({ g }, assert, data, v) => {
+      assert(data.count).to.equal(1);
+      assert(data.results).to.have.lengthOf(1);
+      const row = data.results[0];
+      assert([row.request_id, row.gateway_name, row.stage, row.resource_id, row.resource_name, row.status]).to.eql(
+        [v.alarmRequestId, g(v, 'alarm'), 'prod', v.alarmResource, 'echo', 200]
+      );
+      assert(Number.isInteger(row.timestamp)).to.equal(true);
+    },
     "Application log pagination offset 0": (_context, assert, data) => {
       assert(data.count).to.equal(2);
       assert(data.results).to.have.lengthOf(1);

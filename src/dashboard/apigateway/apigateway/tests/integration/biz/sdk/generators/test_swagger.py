@@ -16,6 +16,7 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import ast
+from pathlib import Path
 
 import pytest
 from bkapi_client_generator import GenerateFailed
@@ -64,3 +65,21 @@ def test_python_generator_preserves_dependency_error(public_api_resources, outpu
         python_generator.generate(output_dir, public_api_resources)
 
     assert exc_info.value.__cause__ is failure
+
+
+def test_python_client_targets_original_gateway(public_api_resources, output_dir, python_generator):
+    gateway_name = "bp-e2e-docs-my4mo20z50f3i"
+    python_generator.context.resource_version.gateway.name = gateway_name
+    python_generator.context.package = gateway_name
+    python_generator.context.name = f"bkapi-{gateway_name}"
+
+    python_generator.generate(output_dir, public_api_resources)
+
+    (client,) = Path(output_dir).glob("bkapi/*/client.py")
+    tree = ast.parse(client.read_text())
+    api_names = [
+        ast.literal_eval(node.value)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign) and any(getattr(target, "id", "") == "_api_name" for target in node.targets)
+    ]
+    assert api_names == [gateway_name]

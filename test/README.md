@@ -5,6 +5,17 @@ test
 
 该目录在部署后，可以执行用以验证功能正确性，相当于集成测试
 
+## 本地 L4 验证
+
+在仓库根目录用 Docker Compose 运行本地全量 Bruno 用例并清理，无需 Kubernetes。
+只跑发布闭环可省略两个命令中的 `fast`。前端验收、MCP Proxy、原始缓存时序和并发隔离见
+[本地 L4 指南](l4/README.md)。
+
+```bash
+test/l4/run.sh prepare fast
+test/l4/run.sh run fast
+```
+
 ## run
 
 ### config file
@@ -37,6 +48,14 @@ curl -H 'X-Bk-App-Code: <test app code>' -H 'X-Bk-App-Secret: <test app secret>'
 cd cases
 E2E_KUBE_CONTEXT=minikube ./run.sh e2e
 ```
+
+集群入口固定使用 `APIGW_E2E_MODE=cluster`，忽略父进程遗留的发布子集模式。
+Bruno 成功后还会[校验全量覆盖](cases/verify-bruno.js)。缺少独立请求或业务计划步骤都会失败。
+默认临时报告随夹具一起清理。如需保留报告，可用 `--reporter-json <文件路径>` 指定报告的位置。
+文件路径不能为空。自定义路径同样执行全量覆盖校验。请妥善保护报告。
+
+无需集群即可检查集群入口的报告路径与覆盖校验。从仓库根目录执行
+`node --test test/checks/cluster-reporter.test.js`。
 
 在容器内也执行同一个入口。以下为 Linux 主机示例，容器内须能访问测试集群
 API 和测试域名。使用已经配置好测试集群凭据的容器可读 kubeconfig，以及与

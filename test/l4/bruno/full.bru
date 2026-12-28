@@ -1,0 +1,22 @@
+vars {
+  scheme: http
+  host: apisix.l4.test:9080
+  instance_id: coreapi
+  dashboard_host: dashboard:6000
+  dashboard_fe_host: frontend
+  bk_app_code: bk_apigateway
+  bk_app_secret: l4-only-app-secret
+  test_bk_app_code: l4app
+  test_bk_app_secret: l4-only-test-secret
+  gateway_name: bp-e2e-test
+  access_token: l4-legacy-access-token
+  oauth2_app_delegated_token: bko_l4_delegated
+  oauth2_app_only_token: bko_l4_app
+  oauth2_app_no_permission_token: bko_l4_no_permission
+  v2_dashboard_cookie: bk_token=l4-admin-bk-token
+  v2_backend_url: http://httpbin
+  v2_maintainer: admin
+  v2_second_maintainer: l4-second-admin
+  v2_auth_server_url: http://platform:8080
+  v2_monitor_token: l4-monitor-token
+}

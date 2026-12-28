@@ -340,6 +340,7 @@ class TestTriggerRevokeDisable:
     def mock_gateway(self):
         """Create a mock gateway"""
         gateway = Mock(spec=Gateway)
+        gateway.is_programmable = False
         gateway.pk = 1
         return gateway
 

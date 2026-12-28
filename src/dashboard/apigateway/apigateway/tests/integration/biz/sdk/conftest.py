@@ -118,10 +118,15 @@ def python_setup_script(tmpdir):
         r"""
 import os
 import sys
+from pathlib import Path
 
 with open(os.path.join(os.path.dirname(__file__), "setup.history"), "at") as fp:
     cmds = " ".join(sys.argv)
     fp.write(cmds + "\n")
+
+dist = Path("dist")
+dist.mkdir()
+(dist / "test-1.0.0.tar.gz").touch()
     """
     )
 

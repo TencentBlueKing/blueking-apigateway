@@ -21,6 +21,8 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
 
+from packaging.utils import InvalidSdistFilename, parse_sdist_filename
+
 from apigateway.biz.sdk.constants import PYPIRC_TMPL
 from apigateway.biz.sdk.exceptions import DistributeError
 from apigateway.biz.sdk.models import DistributeResult, Distributor
@@ -55,11 +57,11 @@ class PypiSourceDistributor(Distributor):
         )
         write_to_file(pypirc_content, os.path.join(home_dir, ".pypirc"))
 
-    def get_download_url(self):
+    def get_download_url(self, project_name: str):
         if not self.package_searcher:
             return ""
 
-        result = self.package_searcher.search(self.context.name, self.context.version)
+        result = self.package_searcher.search(project_name, self.context.version)
         if not result:
             return ""
 
@@ -75,10 +77,18 @@ class PypiSourceDistributor(Distributor):
             logger.error("pypi repository [%s] configuration is not set", self.repository)
             raise DistributeError(f"pypi repository [{self.repository}] configuration is not set")
 
+        # Use the project name produced by the generator and setuptools. The
+        # SDK name exposed by Dashboard can differ from that name.
+        try:
+            project_name, _ = parse_sdist_filename(os.path.basename(files[0]))
+        except InvalidSdistFilename as err:
+            raise DistributeError("invalid Python source archive filename") from err
+
         self.context.update_language_config(
             {
                 "is_uploaded_to_pypi": True,
                 "repository": self.repository,
+                "pypi_project_name": project_name,
             }
         )
 
@@ -92,7 +102,7 @@ class PypiSourceDistributor(Distributor):
             logger.info("start uploading package to pypi repository [%s]", self.repository)
 
             completed_process = subprocess.run(
-                ["twine", "upload", "dist/*", "-r", self.repository],
+                ["twine", "upload", *files, "-r", self.repository],
                 env=env,
                 cwd=source_dir,
                 stdout=subprocess.PIPE,
@@ -108,7 +118,7 @@ class PypiSourceDistributor(Distributor):
             default_logger.exception("upload to pypi repository [%s] failed", self.repository)
             raise DistributeError(f"can not distribute to pypi repository [{self.repository}]")
 
-        result.url = self.get_download_url()
+        result.url = self.get_download_url(project_name)
         result.is_local = result.url == ""
 
         logger.info("distribution completed, download url: %s", result.url)
