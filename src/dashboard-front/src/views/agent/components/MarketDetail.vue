@@ -234,173 +234,175 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
   // 仅当基本信息与页签本身撑满视口时才产生页面滚动条
   height: var(--ag-content-view-height, #{$view-height-fallback});
   background: var(--ag-bg-page);
-}
 
-.skill-doc.is-embedded,
-.skill-doc.is-versions {
-  height: auto;
-  min-height: var(--ag-content-view-height, #{$view-height-fallback});
-}
-
-.skill-doc.is-embedded {
-  min-height: 0;
-}
-
-.detail-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  padding: 24px;
-
-  > :deep(.skill-base-info) {
-    flex-shrink: 0;
-  }
-}
-
-.skill-doc.is-embedded .detail-main {
-  flex: none;
-  padding: 16px 24px 24px;
-}
-
-.tab-wrapper {
-  @include surface-card;
-
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  width: 100%;
-  min-height: $tab-min-height;
-}
-
-.skill-doc.is-embedded .tab-wrapper {
-  flex: none;
-  min-height: 0;
-}
-
-// 历史版本列表按内容撑开，避免长列表溢出卡片背景或脱离吸顶容器
-.skill-doc.is-versions .tab-wrapper {
-  flex: none;
-}
-
-.tab-body {
-  flex: 1;
-  min-height: 0;
-
-  // BkResizeLayout 的 aside 恒会渲染，历史版本页签没有右侧内容时会残留一条空栏和拖拽手柄，直接隐藏
-  :deep(> .bk-resize-layout-aside) {
-    display: none;
+  &.is-embedded,
+  &.is-versions {
+    height: auto;
+    min-height: var(--ag-content-view-height, #{$view-height-fallback});
   }
 
-  :deep(> .bk-resize-layout-main) {
-    position: relative;
+  .detail-main {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    min-width: 0;
     min-height: 0;
-    overflow: visible;
-  }
-}
+    padding: 24px;
 
-// 仅「Skill 内容」页签存在右侧「获取 Skill」栏，才展示 aside 与拖拽手柄
-.skill-detail-files .tab-body {
-  :deep(> .bk-resize-layout-aside) {
-    display: block;
-    overflow: hidden;
-    background: var(--ag-bg-surface);
-    border-left: 1px solid var(--ag-border-color-light);
-  }
-
-  // 隐藏 aside 自带的拖拽手柄，改画在中间内容区的最右侧内侧
-
-  :deep(> .bk-resize-layout-aside::after) {
-    display: none;
-  }
-
-  :deep(> .bk-resize-layout-main)::after {
-    position: absolute;
-    top: 50%;
-    right: 1px;
-    z-index: 4;
-    width: 2px;
-    height: 2px;
-    color: var(--ag-text-disabled);
-    content: '';
-    background: currentcolor;
-    box-shadow: 0 4px 0 0 currentcolor, 0 8px 0 0 currentcolor, 0 -4px 0 0 currentcolor, 0 -8px 0 0 currentcolor;
-    transform: translate3d(0, -50%, 0);
-  }
-}
-
-.card-tab-header {
-  display: flex;
-  flex-shrink: 0;
-  height: $tab-header-height;
-  background: var(--ag-bg-hover);
-  border-radius: var(--ag-radius-sm) var(--ag-radius-sm) 0 0;
-
-  .card-tab-button {
-    display: flex;
-    align-items: center;
-    height: $tab-header-height;
-    padding: 0 24px;
-    font-size: var(--ag-font-size-base);
-    color: var(--ag-text-secondary);
-    cursor: pointer;
-    border-radius: var(--ag-radius-md) 0 0;
-
-    &.active {
-      color: var(--ag-color-primary);
-      background: var(--ag-bg-surface);
+    > :deep(.skill-base-info) {
+      flex-shrink: 0;
     }
   }
-}
 
-.count-pill {
-  min-width: 0;
-  padding: 0 8px;
-  margin-left: 4px;
-  font-size: var(--ag-font-size-xs);
-  line-height: 18px;
-  color: var(--ag-text-secondary);
-  text-align: center;
-  background: var(--ag-bg-surface);
-  border: 1px solid var(--ag-border-color-light);
-  border-radius: 9px;
+  .tab-wrapper {
+    @include surface-card;
 
-  &.active {
-    color: var(--ag-color-primary-hover);
-    background: var(--ag-color-primary-light);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    min-height: $tab-min-height;
   }
-}
 
-.card-tab-content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--ag-bg-surface);
-  border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
-}
+  .tab-body {
+    flex: 1;
+    min-height: 0;
 
-.skill-doc.is-versions .card-tab-content {
-  overflow: visible;
-}
+    // BkResizeLayout 的 aside 恒会渲染，历史版本页签没有右侧内容时会残留一条空栏和拖拽手柄，直接隐藏
+    :deep(> .bk-resize-layout-aside) {
+      display: none;
+    }
 
-// 查看历史版本时的版本标识，避免把历史版本内容误认为线上版本
-.version-notice {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-  align-items: center;
-  padding: 6px 24px;
-  font-size: var(--ag-font-size-xs);
-  line-height: 20px;
-  background: var(--ag-color-primary-light);
+    :deep(> .bk-resize-layout-main) {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: visible;
+    }
+  }
 
-  .version-notice-text {
+  // 仅「Skill 内容」页签存在右侧「获取 Skill」栏，才展示 aside 与拖拽手柄
+  .skill-detail-files .tab-body {
+    :deep(> .bk-resize-layout-aside) {
+      display: block;
+      overflow: hidden;
+      background: var(--ag-bg-surface);
+      border-left: 1px solid var(--ag-border-color-light);
+    }
+
+    // 隐藏 aside 自带的拖拽手柄，改画在中间内容区的最右侧内侧
+
+    :deep(> .bk-resize-layout-aside::after) {
+      display: none;
+    }
+
+    :deep(> .bk-resize-layout-main)::after {
+      position: absolute;
+      top: 50%;
+      right: 1px;
+      z-index: 4;
+      width: 2px;
+      height: 2px;
+      color: var(--ag-text-disabled);
+      content: '';
+      background: currentcolor;
+      box-shadow: 0 4px 0 0 currentcolor, 0 8px 0 0 currentcolor, 0 -4px 0 0 currentcolor, 0 -8px 0 0 currentcolor;
+      transform: translate3d(0, -50%, 0);
+    }
+  }
+
+  .card-tab-header {
+    display: flex;
+    flex-shrink: 0;
+    height: $tab-header-height;
+    background: var(--ag-bg-hover);
+    border-radius: var(--ag-radius-sm) var(--ag-radius-sm) 0 0;
+
+    .card-tab-button {
+      display: flex;
+      align-items: center;
+      height: $tab-header-height;
+      padding: 0 24px;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-secondary);
+      cursor: pointer;
+      border-radius: var(--ag-radius-md) 0 0;
+
+      &.active {
+        color: var(--ag-color-primary);
+        background: var(--ag-bg-surface);
+      }
+    }
+  }
+
+  .count-pill {
+    min-width: 0;
+    padding: 0 8px;
+    margin-left: 4px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 18px;
     color: var(--ag-text-secondary);
+    text-align: center;
+    background: var(--ag-bg-surface);
+    border: 1px solid var(--ag-border-color-light);
+    border-radius: 9px;
+
+    &.active {
+      color: var(--ag-color-primary-hover);
+      background: var(--ag-color-primary-light);
+    }
+  }
+
+  .card-tab-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--ag-bg-surface);
+    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+  }
+
+  // 查看历史版本时的版本标识，避免把历史版本内容误认为线上版本
+  .version-notice {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 24px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 20px;
+    background: var(--ag-color-primary-light);
+
+    .version-notice-text {
+      color: var(--ag-text-secondary);
+    }
+  }
+
+  &.is-embedded {
+    min-height: 0;
+
+    .detail-main {
+      flex: none;
+      padding: 16px 24px 24px;
+    }
+
+    .tab-wrapper {
+      flex: none;
+      min-height: 0;
+    }
+  }
+
+  // 历史版本列表按内容撑开，避免长列表溢出卡片背景或脱离吸顶容器
+  &.is-versions {
+    .tab-wrapper {
+      flex: none;
+    }
+
+    .card-tab-content {
+      overflow: visible;
+    }
   }
 }
 </style>
