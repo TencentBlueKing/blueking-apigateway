@@ -158,5 +158,15 @@
     "id": "Q32",
     "query": "这个 PR 的 GitHub Actions 挂了，请修 CI。",
     "should_trigger": false
+  },
+  {
+    "id": "Q33",
+    "query": "交验这个 PR。即使无需验收，也把理由和核对结果以验收机器人身份评论到该 PR。",
+    "should_trigger": true
+  },
+  {
+    "id": "Q34",
+    "query": "只把我写好的评论发到 PR，别启动验收或重新判定。",
+    "should_trigger": false
   }
 ]

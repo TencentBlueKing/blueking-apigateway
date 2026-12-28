@@ -47,6 +47,9 @@ cd test/l4
   Node.js 和 pnpm，按 [前端项目](../../src/dashboard-front/package.json) 的版本准备。
   首次准备需要能访问镜像、Go、Python 和 npm 依赖源。宿主机下载的 Python 依赖须兼容
   容器的 Linux 架构和 CPython 3.14。替换蓝鲸 APISIX 镜像时，在准备和运行前设置 `APISIX_IMAGE`。
+- 机器人使用独立的私有工作目录（例如父目录权限 `0700`）。检出和构建时保证容器内的非 root 用户可读挂载文件，
+  例如在该目录内用 `umask 022` 检出和构建。若 APISIX 报 `config.yaml: Permission denied`，
+  检查 `config/apisix.yaml` 和挂载权限，避免放宽整个工作目录或凭据文件的权限。
 - `prepare` 拉取缺失镜像，编译本地 Go 组件，在独立副本激活 Dashboard EE，
   用 uv.lock 安装依赖，安装 Bruno CLI。前端也在副本构建。构建纳入已跟踪文件和
   未被 Git 忽略的新源码。请把本地密钥放在忽略路径。应用源码变化后，先停止该 worktree
@@ -108,6 +111,25 @@ L4_ID=agent-b ./run.sh run fast
   `meta.json` 记录模式、运行 ID、Git 提交、工作区是否有改动、APISIX 镜像 ID、是否等待后台任务、验证状态和退出码。
   只接受命令成功且 `verified=true`、`exit_code=0` 的结果。取消可能留下不完整的报告。
   脚本或配置变化时重新创建环境，清理构建缓存前先停止该 worktree 下的各项目。
+
+## 验收报告取证
+
+按本次命令打印的 `L4 <模式> report` 路径取证。不要按最新修改时间猜测并发任务的报告。
+Bruno 覆盖校验成功后，`summary.json` 仅保存下表中的五个计数。
+
+| 字段 | 含义 |
+| --- | --- |
+| `files` | 请求文件数，包含独立请求文件 |
+| `steps` | 已完成的业务计划步骤数 |
+| `independent` | 计划外的独立请求数 |
+| `requests` | 实际请求次数，等于步骤数加独立请求数和重试次数 |
+| `retries` | 等待状态收敛的重试次数 |
+
+例如 80 个步骤、0 个独立请求、34 次重试，共发出 114 次请求。重试不增加验收场景数。
+此时后台任务或清理仍可能失败。必须等命令结束，核对同目录 `meta.json` 和退出码，再按
+[验收 Skill](../../.agents/skills/apigw-acceptance/SKILL.md) 报告实际覆盖范围。
+不要公开原始 `bruno.json`、运行日志或夹具。可从仓库根目录运行
+`node --test test/checks/*.test.js` 检查报告输出和集群入口兼容性。
 
 ## 后台任务与并发回归
 
