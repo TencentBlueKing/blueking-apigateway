@@ -24,4 +24,4 @@ fi
 bru run "${requests[@]}" "${extra[@]}" --sandbox developer --disable-cookies --bail \
     --env-file "/l4/$suite.bru" --reporter-json /reports/bruno.json \
     --reporter-skip-all-headers --reporter-skip-body
-node /l4/verify-bruno.js /reports/bruno.json /reports/gateway.txt
+node /l4/verify-bruno.js /reports/bruno.json /reports/gateway.txt /reports/summary.json

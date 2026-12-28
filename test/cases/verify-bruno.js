@@ -27,7 +27,7 @@ const requestPaths = Array.from(names, name => {
   return paths.get(name);
 });
 
-const [reportFile, gatewayFile] = process.argv.slice(2);
+const [reportFile, gatewayFile, summaryFile] = process.argv.slice(2);
 if (reportFile === 'requests') {
   console.log(requestPaths.join('\n'));
   return;
@@ -74,4 +74,6 @@ if (!full) {
   if (!gateway) throw new Error('Could not identify the release test gateway');
   writeFileSync(gatewayFile, gateway + '\n');
 }
-console.log(JSON.stringify({ files: paths.size + independent, steps: index, independent, requests: results.length, retries }));
+const summary = JSON.stringify({ files: paths.size + independent, steps: index, independent, requests: results.length, retries });
+if (summaryFile) writeFileSync(summaryFile, summary + '\n', { flag: 'wx' });
+console.log(summary);
