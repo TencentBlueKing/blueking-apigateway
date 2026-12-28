@@ -6,7 +6,7 @@ case "$1" in
     *) echo "Usage: bash fixtures/run.sh prepare|cleanup RUN_DIRECTORY" >&2; exit 2 ;;
 esac
 
-fixture="$(dirname "$0")/dashboard.py"
+fixture="$(dirname "$0")/../../cases/fixtures/dashboard.py"
 deployment=${E2E_DASHBOARD_DEPLOYMENT:-bk-apigateway-dashboard}
 cat "$2/inputs.json" "$fixture" |
     kubectl --context="${E2E_KUBE_CONTEXT:?Set the isolated test cluster context}" \

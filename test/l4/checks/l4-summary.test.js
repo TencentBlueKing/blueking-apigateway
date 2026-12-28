@@ -25,7 +25,7 @@ test('L4 writes only counts after all steps pass and separates retries', t => {
   function verify(results) {
     writeFileSync(join(cwd, 'bruno.json'), JSON.stringify([{ results }]));
     return spawnSync(process.execPath, [
-      join(__dirname, '../cases/verify-bruno.js'), 'bruno.json', 'gateway.txt', summary,
+      join(__dirname, '../../cases/verify-bruno.js'), 'bruno.json', 'gateway.txt', summary,
     ], { cwd, env: { ...process.env, APIGW_E2E_MODE: 'release' }, encoding: 'utf8' });
   }
 

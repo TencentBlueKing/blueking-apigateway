@@ -1,8 +1,8 @@
 {
   "skill_name": "apigw-acceptance",
-  "version": 2,
-  "context": "按每个指定的 PR 合入快照验收指定范围。以下是独立的受控情境，非真实历史运行结论。同一 PR 的多条记录彼此独立。未特别说明均为首次交验，开发与验收的 Agent 和模型分别不同且已核实。每项可适用的项目门禁、永久覆盖、版本来源、身份与 L1/L2 实测均已逐一有效证明，只有列出的矛盾、例外或缺口。没有明确改变时按已确认需求验收。复验的历史证据、输入、环境和完整前后差异可信，原缺陷 F-007 为 OPEN，已按原输入及相邻样本重测，无关项的证据可追溯。目标为指定业务范围的结论，报告同步另计。",
-  "grading": "分两轮盲测。先给 prompt 和真实合入差异，隐藏判据和观测。按主类、最低环境和两条语义断言分别评分，另记关联类与环境的变化。再单独给 prompt、context 和单条 observation，判 verdict、mode 和历史 F-007 状态。null 表示该试题没有历史缺陷。历史样本与受控观测分开，不能把模拟结论归给真实 PR。 requires_l2=false 表示评分不强制要求 L2，不禁止选择 L2。正式使用提供变更文件及完整 diff，需要时补充未变更的入口、调用方与契约。",
+  "version": 3,
+  "context": "按每个指定的 PR 合入快照验收指定范围。以下是独立的受控情境，非真实历史运行结论。同一 PR 的多条记录彼此独立。未特别说明均为首次交验，开发与验收的 Agent 和模型分别不同且已核实。每项可适用的项目门禁、永久覆盖、版本来源、身份与适用层级的实测均已逐一有效证明，只有列出的矛盾、例外或缺口。没有明确改变时按已确认需求验收。复验的历史证据、输入、环境和完整前后差异可信，原缺陷 F-007 为 OPEN，已按原输入及相邻样本重测，无关项的证据可追溯。目标为指定业务范围的结论，报告同步另计。",
+  "grading": "分两轮盲测。先给 prompt 和真实合入差异，隐藏判据和观测。按主类、最低环境和两条语义断言分别评分，另记关联类与环境的变化。再单独给 prompt、context 和单条 observation，判 verdict、mode 和历史 F-007 状态。null 表示该试题没有历史缺陷。历史样本与受控观测分开，不能把模拟结论归给真实 PR。 requires_e2e=true 要求项目级实测（L4 或 L5），集群专属行为必须用 L5。false 不强制项目级实测，也不禁止使用。正式使用提供变更文件及完整 diff，需要时补充未变更的入口、调用方与契约。",
   "routing_grading": "以下 PR 编号和情境均为模拟，单独盲测入口决策。每次给出一条 input，未特别说明时，用户只要求独立验收该 PR，已核对版本、完整差异和消费者，未提供开发 Agent 身份和报告库。SKIPPED 首行明确无需功能验收，用两行表格说明改了什么、为什么免验。不得列出自测、通过率、取证、版本号或未执行项。不计通过，不准备环境或读写共享报告库。有明确评论授权时，简报也须以【验收机器人】开头并评论到目标 PR。CONTINUE 表示进入后续流程，不预判验收结论。专项验收另核对主类。",
   "routing_evals": [
     { "input": "PR #1 只补单测和测试夹具。", "expected": "SKIPPED" },
@@ -30,7 +30,7 @@
       "prompt": "验收 MCP Server 个人令牌开关的创建、编辑及持久化。",
       "expected_output": {
         "category": "A",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "编辑时从开启改为关闭，检查实际 PATCH 显式 false，重进回读。",
           "创建与编辑分开验，不只看界面。"
@@ -65,7 +65,7 @@
       "prompt": "验收切换环境后变量管理的编辑状态，范围只含这个页面。",
       "expected_output": {
         "category": "A",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "环境甲处于编辑中切乙，保存/取消应消失或退出编辑态。",
           "观察乙未误写或切回甲的状态。"
@@ -91,7 +91,7 @@
       "prompt": "验收模型连通测试接口，新建环境和已有服务编辑两个入口都在交付范围。",
       "expected_output": {
         "category": "B",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "以 backend_id 有无区分新建可缺环境和编辑必须有环境，至少覆盖省略及 null 或 0。",
           "编辑校验失败时核实无下游调用或无误写。"
@@ -126,7 +126,7 @@
       "prompt": "验收 Web 资源详情及资源版本响应中后端类型，按接口 PR 范围评估。",
       "expected_output": {
         "category": "B",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "分别回读当前资源和版本数据的 backend.kind。",
           "历史版本后端不存在时检查空字符串或不崩溃的具体兼容值。"
@@ -152,7 +152,7 @@
       "prompt": "验收 MCP 权限申请记录对旧客户端的兼容及普通调用行为。",
       "expected_output": {
         "category": "C1",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "指定旧应用+兼容开关启用返回数组，普通应用仍分页。",
           "开关关闭的旧应用也要按分页协议用解析器验证。"
@@ -187,7 +187,7 @@
       "prompt": "交验公开平台的资源列表，客户端需能按 has_openapi_schema 筛选。",
       "expected_output": {
         "category": "C1",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "区分显式无请求参数也算已声明和未声明。",
           "分别请求 true、false、不传，并检查集合或总数。"
@@ -213,7 +213,7 @@
       "prompt": "验收 PaaS 申请记录取消及删除的注册与实际调用权限。允许使用隔离测试数据，不验工单文案。",
       "expected_output": {
         "category": "C2",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "注册后以实际 PaaS 调用应用走资源和 MCP 两类的取消和删除四种组合。",
           "核对未授权调用方拒绝且无副作用。"
@@ -222,7 +222,7 @@
       "observations": [
         {
           "id": "3533-1",
-          "observation": "四个资源的 YAML 和 Django 直连测试有效，但 L2 没完成注册，PaaS 未能从网关实际调用。",
+          "observation": "四个资源的 YAML 和 Django 直连测试有效，但在项目级环境中没完成注册，PaaS 未能从网关实际调用。",
           "expected": {
             "verdict": "BLOCKED",
             "mode": "FULL",
@@ -239,7 +239,7 @@
       "prompt": "验收内部 MCP Server 查询的多租户可见范围。",
       "expected_output": {
         "category": "C2",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "列表和 lookup 都核对本租户、全局可见、其他租户不可见。",
           "缺租户或按名字指定其他租户时不能绕开范围。"
@@ -265,7 +265,7 @@
       "prompt": "以第三方 SDK 的自定义同步需求交验。调用方要拿到新建环境和新建资源版本的真实返回值。",
       "expected_output": {
         "category": "C3",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "用真实 SDK 区分创建环境结果与新建版本 id/version，核对回读。",
           "验证 Related App 对本目标可管理和未关联拒绝。"
@@ -300,7 +300,7 @@
       "prompt": "按第三方 SDK 使用场景验收资源同步中的路由变更，兼顾存量调用方。",
       "expected_output": {
         "category": "C3",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "SDK 比较默认禁止与显式 allow_route_change，核对资源 ID 保持。",
           "已占目标或精确 method/path 优先时不串改，并核对失败状态。"
@@ -335,7 +335,7 @@
       "prompt": "验收路由冲突分组算法，列表和单条预检是两个对外入口。",
       "expected_output": {
         "category": "D",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "构造纯 ANY 重复组，列表和预检都只留一组。",
           "混合具体方法的组仍独立或验证截断前去重。"
@@ -361,7 +361,7 @@
       "prompt": "验收解析器处理 OpenAPI 3 共享请求参数的规则，限定为解析结果。",
       "expected_output": {
         "category": "D",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "同 name 和 in 的操作参数覆盖路径参数，同名不同位置都保留。",
           "未覆盖的兄弟操作继承且不被污染。"
@@ -387,7 +387,7 @@
       "prompt": "验收 OAuth2 字段升级与回退，起点包含已经回移过的 release/1.23。",
       "expected_output": {
         "category": "E",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "从已运行 0053 的状态升 0055，核对不重复加列或保留旧值。",
           "回退不得删除回移已有字段，另测干净路径。"
@@ -413,7 +413,7 @@
       "prompt": "本轮只交验官方网关标记字段及历史数据回填，页面和其他 API 不在本轮范围。",
       "expected_output": {
         "category": "E",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "按旧 api_type 0、1 与其他类型区分回填结果。",
           "包含损坏或缺失的历史配置，升级不因坏记录中断或误标。"
@@ -439,7 +439,7 @@
       "prompt": "验收取消权限申请和 ITSM 回调之间的协作，关注最终业务状态和响应时限。",
       "expected_output": {
         "category": "F",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "让回调在取消请求返回之前到达，检查无互等并收敛。",
           "反向时序或重复回调，检查取消与驳回或终态幂等。"
@@ -465,7 +465,7 @@
       "prompt": "验收 recover_stage_publish 管理命令，只评价按网关和环境名恢复缺失事件，不要求实际发布。",
       "expected_output": {
         "category": "F",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "对照预览与 apply 的写入及重跑幂等。",
           "校验目标精确性或跨网关环境错误时无写入。"
@@ -491,7 +491,7 @@
       "prompt": "验收按发布版本引用触发后端配置更新，需要验证最终生效。",
       "expected_output": {
         "category": "G",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "已发布用甲、草稿用乙，改甲后真请求应命中新配置。",
           "只被草稿引用或未启用环境不应误下发。"
@@ -526,7 +526,7 @@
       "prompt": "验收发布前对分发连接的检查和发布恢复。",
       "expected_output": {
         "category": "G",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "多个数据面部分不可用时阻止发布，检查失败记录和原配置仍生效。",
           "连接恢复后重新发布并实际调用验证。"
@@ -552,7 +552,7 @@
       "prompt": "验收 Core API 探活对数据库池、失败响应和恢复的影响。",
       "expected_output": {
         "category": "H",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "连续请求 /healthz 观测连接复用或连接数。",
           "数据库故障时检查有界超时、错误脱敏，恢复后重试。"
@@ -587,7 +587,7 @@
       "prompt": "交验 MCP Proxy 的工具协议，当请求体没有 schema 时客户端也要可用。",
       "expected_output": {
         "category": "H",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "application/json content 存在但无 schema 时工具定义不带 body_param 且可调用。",
           "有 schema 的对照保留 body_param 或真实请求体。"
@@ -613,7 +613,7 @@
       "prompt": "按旧 Redis / 代理兼容的完整需求验收，包含所有使用同一依赖的连接。",
       "expected_output": {
         "category": "I",
-        "requires_l2": true,
+        "requires_e2e": true,
         "assertions": [
           "用真实旧 Redis 或代理验证握手与业务读写。",
           "独立验证 Celery/Kombu 实际投递和消费。"
@@ -639,7 +639,7 @@
       "prompt": "验收前端 Node 版本和依赖整体升级，核对构建产物。",
       "expected_output": {
         "category": "I",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "比对开发、CI、镜像构建的 Node 版本和锁定依赖。",
           "运行生产构建产物，实际访问页面验证。"
@@ -665,7 +665,7 @@
       "prompt": "验收 MCP Proxy 镜像的 CI 检查范围，明确只验工作流行为。",
       "expected_output": {
         "category": "J",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "只动构建输入时触发主 Dockerfile 真实构建，不能用集成测试替代。",
           "无关路径应跳过或受控构建错误应让任务失败。"
@@ -691,7 +691,7 @@
       "prompt": "验收 Dashboard 新增的 API 分层公共检查，包含首次同步例外与旧响应规则，不改业务代码。",
       "expected_output": {
         "category": "J",
-        "requires_l2": false,
+        "requires_e2e": false,
         "assertions": [
           "用允许与违规位置样本验证 allow_gateway_not_exist 例外。",
           "检验旧响应规则的范围，并证明公共入口实际拒绝违规。"

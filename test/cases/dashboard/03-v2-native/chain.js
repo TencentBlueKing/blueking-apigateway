@@ -38,7 +38,7 @@ function checkEnvironment(bru) {
 function initialize(bru) {
   clearState(bru);
   const directory = bru.getProcessEnv('APIGW_E2E_FIXTURE_DIR');
-  if (!directory) throw new Error('Start the full E2E collection with ./run.sh <env>');
+  if (!directory) throw new Error('Start the full E2E collection with test/l5/run.sh <env>');
   const app = environment(bru, 'test_bk_app_code');
   const maintainer = environment(bru, 'v2_maintainer', 'admin');
   if (app === environment(bru, 'bk_app_code')) throw new Error('Configure a separate ordinary test application');
@@ -53,7 +53,7 @@ function prepareClusterFixtures(directory, app, maintainer) {
   const runId = randomBytes(10).toString('hex');
   writeFileSync(join(directory, 'inputs.json'), JSON.stringify({ runId, app, maintainer }) + '\n',
     { mode: 0o600, flag: 'wx' });
-  const setup = spawnSync('bash', ['fixtures/run.sh', 'prepare', directory],
+  const setup = spawnSync('bash', ['../l5/fixtures/run.sh', 'prepare', directory],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
   const output = setup.stdout?.split('\n').find(line => line.startsWith('APIGW_E2E_FIXTURES='));
   if (setup.status !== 0 || !output) {

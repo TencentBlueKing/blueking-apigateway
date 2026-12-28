@@ -5,25 +5,18 @@ if [[ -z ${E2E_KUBE_CONTEXT:-} ]] || ! command -v kubectl >/dev/null; then
     exit 1
 fi
 
-# create data file
-if [ ! -f data_1K.dat ]
-then
-    dd if=/dev/zero of=data_1K.dat  bs=1024  count=1
-fi
-
-if [ ! -f data_41M.dat ]
-then
-    dd if=/dev/zero of=data_41M.dat  bs=42991616  count=1
-fi
-
 ENV_ARGS=(--env "${1:-local}")
 if [[ ${1:-} == *.bru ]]; then
-    ENV_ARGS=(--env-file "$1")
+    file=$1
+    if [[ $file != /* ]]; then file=$PWD/$file; fi
+    ENV_ARGS=(--env-file "$file")
 fi
 if (( $# )); then
     shift
 fi
 
+runner=$(cd -P "$(dirname "$0")" && pwd) || exit 1
+fixture="$runner/fixtures/run.sh"
 APIGW_E2E_FIXTURE_DIR=$(mktemp -d) || exit 1
 export APIGW_E2E_FIXTURE_DIR
 # A parent shell must never turn the cluster collection into the release subset.
@@ -33,8 +26,8 @@ cleanup() {
     local result=$?
     rm -f "$APIGW_E2E_FIXTURE_DIR/report.json"
     if [[ -f "$APIGW_E2E_FIXTURE_DIR/inputs.json" ]] &&
-        ! bash fixtures/run.sh cleanup "$APIGW_E2E_FIXTURE_DIR"; then
-        echo "Fixture cleanup failed. Retry with: bash fixtures/run.sh cleanup $APIGW_E2E_FIXTURE_DIR" >&2
+        ! bash "$fixture" cleanup "$APIGW_E2E_FIXTURE_DIR"; then
+        printf 'Fixture cleanup failed. Retry with: bash %q cleanup %q\n' "$fixture" "$APIGW_E2E_FIXTURE_DIR" >&2
         exit 1
     fi
     rm -f "$APIGW_E2E_FIXTURE_DIR/inputs.json"
@@ -65,12 +58,27 @@ for i in "${!args[@]}"; do
         echo "--reporter-json requires a file path." >&2
         exit 1
     fi
+    if [[ $report != /* ]]; then report=$PWD/$report; fi
+    if [[ ${args[i]} == --reporter-json ]]; then
+        args[i+1]=$report
+    else
+        args[i]="--reporter-json=$report"
+    fi
     report_args=()
 done
 
-# Pass an absolute path to keep a file named "requests" distinct from the list command.
-if [[ $report != /* ]]; then
-    report=$PWD/$report
+# Bruno resolves the collection from its working directory. Keep user paths relative to the caller.
+cd "$runner/../cases" || exit 1
+# create data file
+if [ ! -f data_1K.dat ]
+then
+    dd if=/dev/zero of=data_1K.dat  bs=1024  count=1
 fi
-bru run . -r --sandbox developer --disable-cookies --bail "${ENV_ARGS[@]}" "${report_args[@]}" "$@" &&
+
+if [ ! -f data_41M.dat ]
+then
+    dd if=/dev/zero of=data_41M.dat  bs=42991616  count=1
+fi
+
+bru run . -r --sandbox developer --disable-cookies --bail "${ENV_ARGS[@]}" "${report_args[@]}" "${args[@]}" &&
     node verify-bruno.js "$report"

@@ -2,7 +2,7 @@
 
 set -e
 
-CURRENT_DIR=$(pwd)
+CURRENT_DIR=$(cd -P "$(dirname "$0")/../sync" && pwd)
 
 if [[ -z $1 ]]; then
     echo "please set the arg of domain"
@@ -13,7 +13,7 @@ fi
 
 # sync httpbin
 docker run --rm \
-    -v $CURRENT_DIR/httpbin/:/data/ \
+    -v "$CURRENT_DIR/httpbin/:/data/" \
     -e BK_APIGW_NAME=httpbin \
     -e BK_API_URL_TMPL="http://bkapi.${DOMAIN}/api/{api_name}" \
     -e BK_APP_CODE=bk_apigateway \
@@ -25,7 +25,7 @@ docker run --rm \
 
 # sync smoke
 docker run --rm \
-    -v $CURRENT_DIR/smoke/:/data/ \
+    -v "$CURRENT_DIR/smoke/:/data/" \
     -e BK_APIGW_NAME=smoke \
     -e BK_API_URL_TMPL="http://bkapi.${DOMAIN}/api/{api_name}" \
     -e BK_APP_CODE=bk_apigateway \
@@ -35,7 +35,7 @@ docker run --rm \
 
 # sync smoke stage2
 docker run \
-    -v $CURRENT_DIR/smoke/:/data/ \
+    -v "$CURRENT_DIR/smoke/:/data/" \
     -e BK_APIGW_NAME=smoke \
     -e BK_API_URL_TMPL="http://bkapi.${DOMAIN}/api/{api_name}" \
     -e BK_APP_CODE=bk_apigateway \
@@ -48,7 +48,7 @@ docker run \
 # Use the same v2 importer for the configurable plugin fixture.
 for name in oauth2-app oauth2-app-off plugin-e2e; do
     docker run --rm \
-        -v $CURRENT_DIR/$name/:/data/ \
+        -v "$CURRENT_DIR/$name/:/data/" \
         -e BK_APIGW_NAME=$name \
         -e BK_API_URL_TMPL="http://bkapi.${DOMAIN}/api/{api_name}" \
         -e BK_APP_CODE=bk_apigateway \
