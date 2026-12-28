@@ -25,6 +25,7 @@ from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 
 from apigateway.common.env import Env
+from apigateway.conf.esb import is_esb_enabled
 
 KMS_ENVELOPE_PATH = Path("/etc/secrets/bk-apigateway-kms")
 
@@ -63,7 +64,7 @@ def _credential_bindings(env: Env) -> dict[str, tuple[str, ...]]:
         "BK_ETCD_PASSWORD": ("etcd", "default", "password"),
         "ENCRYPT_KEY": ("encryption", "encryptKey"),
     }
-    if not env.bool("ENABLE_MULTI_TENANT_MODE", False):
+    if is_esb_enabled(env):
         bindings.update(
             {
                 "BK_ESB_DATABASE_USER": ("mysql", "esb", "username"),
