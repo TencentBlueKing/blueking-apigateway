@@ -64,7 +64,7 @@ const ipTypeTextMap: Record<string, string> = {
 const tableCols = ref<IColumn[]>([
   {
     label: t('类型'),
-    align: 'right',
+    align: 'left',
     field: 'type',
     width: firstColWidth,
     index: 0,

@@ -54,7 +54,7 @@ const { t } = useI18n();
 const tableCols = ref<IColumn[]>([
   {
     label: t('键'),
-    align: 'right',
+    align: 'left',
     field: 'key',
     width: firstColWidth,
     index: 0,

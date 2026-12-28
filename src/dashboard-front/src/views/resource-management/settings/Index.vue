@@ -27,39 +27,31 @@
       :is-detail="!isCollapsed"
       :show-new-tips="!!tableData.length"
     />
-    <div
-      ref="resizeLayoutParentRef"
-      class="resize-layout-wrapper"
-    >
-      <BkResizeLayout
-        placement="right"
-        :border="false"
-        collapsible
+    <div class="resize-layout-wrapper">
+      <ResourceSplitLayout
         :is-collapsed="isCollapsed"
-        :min="resizeLayoutConfig.min"
-        :max="resizeLayoutConfig.max"
-        :initial-divide="resizeLayoutConfig.max"
-        class="resource-setting-layout"
+        :initial-left-width="420"
+        :min-left-width="420"
+        :min-right-width="360"
         @collapse-change="handleCollapseChange"
       >
-        <template #main>
-          <div class="p-24px flex flex-col h-full">
+        <template #left>
+          <div class="p-24px flex flex-col h-full min-w-0">
             <div
-              class="flex justify-between mb-16px"
+              class="flex justify-between mb-16px min-w-0"
               :class="{'flex-col gap-y-16px': !isCollapsed}"
             >
-              <div class="flex-grow-1 flex items-center">
+              <div class="flex-grow-1 flex items-center min-w-0">
                 <BkButton
                   v-show="!showBatch && !isAIGateway"
                   class="w-142px mr-8px"
-                  :class="{ 'create-btn-wide': !isCollapsed }"
                   theme="primary"
                   @click="handleCreateResource"
                 >
                   {{ t('新建') }}
                 </BkButton>
                 <AgDropdown
-                  v-show="isAIGateway"
+                  v-show="!showBatch && isAIGateway"
                   theme="primary"
                   placement="bottom-start"
                   :text="t('新建')"
@@ -81,7 +73,7 @@
                   </div>
                 </AgDropdown>
                 <BkButton
-                  v-show="!showBatch"
+                  v-show="!showBatch && isCollapsed"
                   theme="primary"
                   outline
                   @click="handleShowBatch"
@@ -173,29 +165,71 @@
                   class="h-14px color-#C4C6CC"
                   type="solid"
                 />
-                <AgDropdown
+                <BkDropdown
                   v-show="!isCollapsed"
-                  :text="t('更多')"
-                  class="ml-8px"
+                  ref="moreDropdownRef"
+                  trigger="click"
+                  placement="bottom-start"
+                  class="flex-none"
+                  @show="isMoreDropdownOpen = true"
+                  @hide="isMoreDropdownOpen = false"
                 >
-                  <div class="nest-dropdown">
-                    <AgDropdown
-                      :dropdown-list="importDropData"
-                      is-text
-                      :text="t('导入')"
-                      placement="right-start"
-                      @on-change="handleImport"
+                  <BkButton>
+                    {{ t('更多') }}
+                    <AgIcon
+                      name="down-small"
+                      class="more-dropdown-icon"
+                      :class="{ 'is-open': isMoreDropdownOpen }"
                     />
-                    <AgDropdown
-                      :dropdown-list="exportDropData"
-                      :is-disabled="!tableData.length"
-                      is-text
-                      :text="t('导出')"
-                      placement="right-start"
-                      @on-change="handleExport"
-                    />
-                  </div>
-                </AgDropdown>
+                  </BkButton>
+                  <template #content>
+                    <BkDropdownMenu v-if="isMoreDropdownOpen">
+                      <div class="nest-dropdown">
+                        <BkDropdownItem @click="handleMoreAction(handleShowBatch)">
+                          {{ t('批量操作') }}
+                        </BkDropdownItem>
+                        <BkDropdownItem @click="handleMoreAction(handleShowDiff)">
+                          {{ t('与历史版本对比') }}
+                        </BkDropdownItem>
+                        <BkDropdownItem
+                          v-bk-tooltips="{
+                            content: versionConfigs.needNewVersion
+                              ? t('资源有更新，可生成新版本')
+                              : t('资源无更新，无需生成版本'),
+                            placement: 'right',
+                          }"
+                          :class="{ 'dropdown-item-disabled': !versionConfigs.needNewVersion }"
+                          @click="handleMoreCreateVersion"
+                        >
+                          <span class="inline-flex items-center gap-6px">
+                            {{ t('生成版本') }}
+                            <span
+                              v-if="versionConfigs.needNewVersion"
+                              class="w-6px h-6px rounded-full bg-#ea3636 flex-none"
+                            />
+                          </span>
+                        </BkDropdownItem>
+                        <AgDropdown
+                          :dropdown-list="importDropData"
+                          is-text
+                          :text="t('导入')"
+                          placement="right-start"
+                          class="nest-dropdown-sub mr-0!"
+                          @on-change="handleMoreImport"
+                        />
+                        <AgDropdown
+                          :dropdown-list="exportDropData"
+                          :is-disabled="!tableData.length"
+                          is-text
+                          :text="t('导出')"
+                          placement="right-start"
+                          class="nest-dropdown-sub mr-0!"
+                          @on-change="handleMoreExport"
+                        />
+                      </div>
+                    </BkDropdownMenu>
+                  </template>
+                </BkDropdown>
                 <section
                   v-show="isCollapsed"
                   class="flex items-center"
@@ -247,12 +281,13 @@
               :version-message="versionConfigs.versionMessage"
               @create-version="handleCreateResourceVersion"
             />
-            <div class="flex-1">
+            <div class="flex-1 min-w-0">
               <AgTable
                 ref="tableRef"
                 v-model:table-data="tableData"
                 cache-identifier="ResourceSetting"
                 show-settings
+                :resizable="isCollapsed"
                 :immediate="false"
                 :api-method="getTableData"
                 :columns="columns"
@@ -270,7 +305,7 @@
             </div>
           </div>
         </template>
-        <template #aside>
+        <template #right>
           <aside
             v-if="!isCollapsed"
             id="resource-setting-aside"
@@ -292,7 +327,7 @@
                   :opacity="1"
                   class="h-full"
                 >
-                  <div class="h-full">
+                  <div class="h-full min-w-0">
                     <!-- deleted-success 删除成功需要请求一次列表数据 更新详情 -->
                     <component
                       :is="item.component"
@@ -316,7 +351,7 @@
             </BkTab>
           </aside>
         </template>
-      </BkResizeLayout>
+      </ResourceSplitLayout>
     </div>
     <!-- 资源删除确认 -->
     <DeleteResourceConfirmDialog
@@ -522,6 +557,7 @@ import ResourceDetail from '@/views/resource-management/settings/components/Reso
 import DeleteResourceConfirmDialog from '@/views/resource-management/settings/components/DeleteResourceConfirmDialog.vue';
 import SelectCheckBox from '@/views/resource-management/settings/components/SelectCheckBox.vue';
 import ResourceDocViewer from '@/views/resource-management/settings/components/ResourceDocViewer.vue';
+import ResourceSplitLayout from '@/views/resource-management/settings/components/ResourceSplitLayout.vue';
 import TopBar from '@/views/resource-management/components/TopBar.vue';
 import ExportResourceDialog from '@/views/resource-management/components/ExportResourceDialog.vue';
 import ResourceDocSlider from '@/views/resource-management/components/ResourceDocSlider.vue';
@@ -714,11 +750,8 @@ const diffSliderConf = reactive({
 const diffSourceId = ref();
 const diffTargetId = ref();
 const showBatch = ref(false);
-const resizeLayoutParentRef = useTemplateRef('resizeLayoutParentRef');
-const resizeLayoutConfig = ref({
-  min: 1000,
-  max: 1286,
-});
+const isMoreDropdownOpen = shallowRef(false);
+const moreDropdownRef = useTemplateRef<{ popoverRef?: { hide?: () => void } }>('moreDropdownRef');
 
 interface IResourceDetailPanel {
   name: string
@@ -782,6 +815,8 @@ const columns = computed<ITableColumn<IResourceRow>[]>(() => [
   {
     colKey: 'name',
     title: t('资源名称'),
+    // 分栏窄态显式指定 150px，避免 TDesign 在横向溢出时回退到 100px 默认列宽
+    width: isCollapsed.value ? undefined : 150,
     minWidth: 150,
     fixed: 'left',
     cell: (_h, { row }) => (
@@ -1738,19 +1773,38 @@ const handleSelectionChange = ({ selections, selectionsRowKeys }: ITableSelectio
   selectedRowKeys.value = selectionsRowKeys as number[];
 };
 
+const closeMoreDropdown = () => {
+  moreDropdownRef.value?.popoverRef?.hide?.();
+  isMoreDropdownOpen.value = false;
+};
+
+const handleMoreAction = (action: () => unknown) => {
+  closeMoreDropdown();
+  action();
+};
+
+const handleMoreCreateVersion = () => {
+  if (!versionConfigs.needNewVersion) {
+    return;
+  }
+  handleMoreAction(handleCreateResourceVersion);
+};
+
+const handleMoreImport = (v: IDropList) => {
+  closeMoreDropdown();
+  handleImport(v);
+};
+
+const handleMoreExport = (v: IDropList) => {
+  closeMoreDropdown();
+  handleExport(v);
+};
+
 const handleCollapseChange = (collapsed: boolean) => {
   isCollapsed.value = collapsed;
 };
 
 onMounted(() => {
-  // 计算 resize layout 右区宽度
-  const resizeParentWidth = resizeLayoutParentRef.value?.getBoundingClientRect()?.width;
-  if (resizeParentWidth) {
-    // 368 = 320(资源名称列+操作列宽度) + 48(左右padding)
-    resizeLayoutConfig.value.max = resizeParentWidth - 368;
-    resizeLayoutConfig.value.min = resizeLayoutConfig.value.max - 268;
-  }
-
   init();
   if (route.meta.pageStatus) {
     recoverPageStatus();
@@ -1786,10 +1840,6 @@ onMounted(() => {
 
 .resize-layout-wrapper {
   height: 100%;
-
-  .bk-resize-layout {
-    height: 100%;
-  }
 }
 
 :deep(.auth-config-col) {
@@ -1814,37 +1864,70 @@ onMounted(() => {
   padding: 2px 0;
 }
 
+.more-dropdown-icon {
+  font-size: var(--ag-font-size-xl) !important;
+  transition: transform .5s !important;
+
+  &.is-open {
+    transform: rotate(180deg) !important;
+  }
+}
+
 .nest-dropdown {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
+  min-width: 120px;
+
+  .dropdown-item-disabled {
+    color: var(--ag-text-disabled);
+    cursor: not-allowed;
+  }
 }
 
-.create-btn-wide {
-  padding: 5px 58px;
+.nest-dropdown-sub {
+  width: 100%;
+
+  :deep(.dropdown-text) {
+    justify-content: space-between;
+    width: 100%;
+    padding: 0 12px;
+    font-size: var(--ag-font-size-xs);
+    line-height: 32px;
+    color: var(--ag-text-regular);
+
+    &:hover {
+      background-color: var(--ag-bg-hover);
+    }
+  }
 }
 
 .resource-tab-panel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   height: 100%;
 
   :deep(.bk-tab-header) {
     flex-shrink: 0;
+    overflow-x: auto;
   }
 
   :deep(.bk-tab-header-item) {
+    flex-shrink: 0;
     padding: 0 24px !important;
   }
 
   :deep(.bk-tab-content) {
     flex: 1;
+    min-width: 0;
     min-height: 0;
     padding: 0;
     background: var(--ag-bg-surface);
   }
 
   :deep(.bk-tab-panel) {
+    min-width: 0;
     height: 100%;
   }
 }
@@ -1873,15 +1956,10 @@ onMounted(() => {
   }
 }
 
-.resource-setting-layout {
-  :deep(.bk-resize-layout-aside-content) {
-    height: 100%;
-    background-color: var(--ag-bg-surface);
-  }
-}
-
 #resource-setting-aside {
+  min-width: 0;
   height: 100%;
+  overflow: hidden;
 }
 
 .resource-detail {
