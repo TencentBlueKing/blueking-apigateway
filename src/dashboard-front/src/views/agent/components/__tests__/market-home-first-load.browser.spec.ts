@@ -121,7 +121,7 @@ describe('AgentMarketHome 首屏列表请求', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it('banner 高度变化后同步更新分类面板最大高度', async () => {
+  it('banner 高度变化后左右分栏高度同步收敛，不依赖估算的最大高度', async () => {
     const bannerHeight = ref(120);
     const fetcher = vi.fn(async () => ({
       results: [],
@@ -133,8 +133,9 @@ describe('AgentMarketHome 首屏列表请求', () => {
         return () => h('div', {
           class: 'default-header-view',
           style: {
-            height: '816px',
-            overflow: 'auto',
+            'height': '816px',
+            'overflow': 'auto',
+            '--ag-content-view-height': '816px',
           },
         }, h(AgentMarketHome, {
           fetcher,
@@ -161,17 +162,21 @@ describe('AgentMarketHome 首屏列表请求', () => {
       },
     });
 
-    const categorize = () => document.querySelector<HTMLElement>('.agent-market-categorize');
-    // 156 = 顶部预留 132 + main 上内边距 24；浏览器会把 calc() 归一化为「-Npx + 100vh」
+    const categorize = () => document.querySelector<HTMLElement>('.agent-market-categorize')!;
+    const rightScroll = () => document.querySelector<HTMLElement>('.right-scroll')!;
     await vi.waitFor(() => {
-      expect(categorize()?.style.maxHeight).toBe(`calc(-${156 + 120}px + 100vh)`);
+      expect(rightScroll()).not.toBeNull();
     });
+    const firstRightHeight = rightScroll().clientHeight;
+    expect(categorize().style.maxHeight).toBe('');
+    expect(firstRightHeight).toBeGreaterThan(0);
 
     bannerHeight.value = 240;
     await nextTick();
     await vi.waitFor(() => {
-      expect(categorize()?.style.maxHeight).toBe(`calc(-${156 + 240}px + 100vh)`);
+      expect(rightScroll().clientHeight).toBe(firstRightHeight - 120);
     });
+    expect(categorize().clientHeight).toBeLessThanOrEqual(firstRightHeight - 120);
   });
 
   it('关闭 banner 后只重载一次第一页', async () => {

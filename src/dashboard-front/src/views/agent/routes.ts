@@ -28,6 +28,7 @@ const routes: RouteRecordRaw[] = [
       title: 'MCP',
       matchRoute: 'McpMarket',
       topMenu: 'Agent',
+      splitScroll: true,
     },
   },
   {
@@ -53,6 +54,7 @@ const routes: RouteRecordRaw[] = [
       featureFlags: ['ENABLE_SKILL'],
       // Skill 关闭但开了 BK-CLI 时进入 BK-CLI，两者都关闭时 BK-CLI 会继续降级到 MCP 市场
       featureFlagFallback: 'AgentCli',
+      splitScroll: true,
     },
   },
   {

@@ -88,7 +88,7 @@
             class="flex h-18px min-w-18px shrink-0 items-center justify-center
               rounded-[var(--ag-radius-lg)] px-5px text-10px"
             :class="option.value === selectedStage
-              ? 'color-[var(--ag-color-primary)] bg-[var(--ag-bg-surface)]'
+              ? 'color-[var(--ag-text-inverse)] bg-[var(--ag-color-primary-border)]'
               : 'color-[var(--ag-text-secondary)] bg-[var(--ag-bg-hover)]'"
           >
             {{ option.count }}
