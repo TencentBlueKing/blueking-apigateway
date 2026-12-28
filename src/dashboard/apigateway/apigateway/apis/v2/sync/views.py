@@ -22,7 +22,6 @@ from typing import TYPE_CHECKING, cast
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -57,7 +56,7 @@ from apigateway.common.pagination import require_page
 from apigateway.components.bkauth import get_app_tenant_info
 from apigateway.core.constants import PublishSourceEnum, ReleaseHistoryStatusEnum, ReleaseStatusEnum, StageStatusEnum
 from apigateway.core.models import JWT, Gateway, Release, ReleaseHistory, Resource, ResourceVersion, Stage
-from apigateway.service.release import DEFAULT_WAIT_RELEASE_TIMEOUT
+from apigateway.service.release import DEFAULT_WAIT_RELEASE_TIMEOUT, lock_publish_gateway
 from apigateway.utils.django import get_model_dict, get_object_or_None
 from apigateway.utils.responses import FailJsonResponse, OKJsonResponse
 
@@ -194,6 +193,9 @@ class GatewayStageSyncViewSet(generics.CreateAPIView):
 
     @transaction.atomic
     def post(self, request, *args, **kwargs):
+        # Stage updates may also insert backend configuration with a gateway FK.
+        if lock_publish_gateway(request.gateway.pk) is None:
+            raise error_codes.NOT_FOUND.format(_("网关不存在。"), replace=True)
         instance = get_object_or_None(Stage, gateway=request.gateway, name=request.data.get("name", ""))
         data_before = get_model_dict(instance) if instance else {}
         slz = StageSyncInputSLZ(
@@ -735,13 +737,24 @@ class GatewayMcpServerSyncViewSet(generics.CreateAPIView):
             )
         ):
             # APISIX can report success before the callback switches Release and activates the stage.
-            # Only defer a recent version publish that started after the stage was last changed.
-            is_releasing = ReleaseHistory.objects.filter(
-                id=stage_status_info["publish_id"],
-                source=PublishSourceEnum.VERSION_PUBLISH.value,
-                created_time__gte=timezone.now() - timedelta(seconds=DEFAULT_WAIT_RELEASE_TIMEOUT),
-                stage__updated_time__lte=F("created_time"),
-            ).exists()
+            publish = (
+                ReleaseHistory.objects.filter(
+                    id=stage_status_info["publish_id"],
+                    source=PublishSourceEnum.VERSION_PUBLISH.value,
+                )
+                .only("created_time")
+                .first()
+            )
+            if publish:
+                is_releasing = (
+                    publish.created_time is not None
+                    and publish.created_time >= timezone.now() - timedelta(seconds=DEFAULT_WAIT_RELEASE_TIMEOUT)
+                    and (stage.updated_time is None or stage.updated_time <= publish.created_time)
+                )
+                if not is_releasing:
+                    raise error_codes.FAILED_PRECONDITION.format(
+                        _("环境发布数据尚未就绪，请确认发布状态后重试。"), replace=True
+                    )
 
         if is_releasing:
             validate_resource_version_id = stage_status_info["resource_version_id"]

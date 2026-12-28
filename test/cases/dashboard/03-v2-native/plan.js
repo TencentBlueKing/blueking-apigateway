@@ -921,4 +921,6 @@ get('/open/.well-known/oauth-protected-resource', 'Reject invalid OAuth resource
 cleanup('oauth');
 
 require('./integrations.js').late({ add, get, configure, create, stage, sync, version, publish, drop, cleanup, dataplane, gateway, g });
-module.exports = { steps, releaseSteps };
+const clusterSteps = steps.filter(step => step.fullMode !== 'compose');
+const composeSteps = steps.filter(step => step.fullMode !== 'cluster');
+module.exports = { steps: clusterSteps, composeSteps, releaseSteps };

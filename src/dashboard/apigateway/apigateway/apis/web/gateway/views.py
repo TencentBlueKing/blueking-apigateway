@@ -68,6 +68,7 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Gateway, Release, Stage
 from apigateway.service.contexts import GatewayAuthContext
+from apigateway.service.release import lock_gateway_for_delete
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.local import local
 from apigateway.utils.responses import OKJsonResponse
@@ -394,35 +395,31 @@ class GatewayRetrieveUpdateDestroyApi(RequestGatewayObjectMixin, generics.Retrie
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         data_before = get_model_dict(instance)
-        instance_id = instance.id
+        with lock_gateway_for_delete(instance) as locked_gateway:
+            instance_id = locked_gateway.id
+            # trigger gateway delete publish, delete all stages of the gateway, is sync=True because we need to delete the stages first, otherwise the data in database been deleted and the async task will failed
+            stage_ids = Stage.objects.filter(gateway_id=instance_id).values_list("id", flat=True)
+            for stage_id in stage_ids:
+                trigger_gateway_publish(
+                    PublishSourceEnum.GATEWAY_DELETE,
+                    request.user.username,
+                    instance_id,
+                    stage_id,
+                    is_sync=True,
+                    user_credentials=None,
+                )
 
-        # 网关为“停用”状态，才可以删除
-        if instance.is_active:
-            raise error_codes.FAILED_PRECONDITION.format(_("请先停用网关，然后再删除。"), replace=True)
+            GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
 
-        # trigger gateway delete publish, delete all stages of the gateway, is sync=True because we need to delete the stages first, otherwise the data in database been deleted and the async task will failed
-        stage_ids = Stage.objects.filter(gateway_id=instance_id).values_list("id", flat=True)
-        for stage_id in stage_ids:
-            trigger_gateway_publish(
-                PublishSourceEnum.GATEWAY_DELETE,
-                request.user.username,
-                instance_id,
-                stage_id,
-                is_sync=True,
-                user_credentials=None,
+            Auditor.record_gateway_op_success(
+                op_type=OpTypeEnum.DELETE,
+                username=request.user.username,
+                gateway_id=instance_id,
+                instance_id=instance_id,
+                instance_name=instance.name,
+                data_before=data_before,
+                data_after={},
             )
-
-        GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
-
-        Auditor.record_gateway_op_success(
-            op_type=OpTypeEnum.DELETE,
-            username=request.user.username,
-            gateway_id=instance_id,
-            instance_id=instance_id,
-            instance_name=instance.name,
-            data_before=data_before,
-            data_after={},
-        )
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
@@ -443,33 +440,40 @@ class GatewayUpdateStatusApi(RequestGatewayObjectMixin, generics.UpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
-        data_before = get_model_dict(instance)
+        # Commit the disabled status and all its publish histories together.
+        with transaction.atomic():
+            instance = generics.get_object_or_404(Gateway.objects.select_for_update(), pk=instance.pk)
+            data_before = get_model_dict(instance)
 
-        slz = self.get_serializer(instance=instance, data=request.data)
-        slz.is_valid(raise_exception=True)
+            slz = self.get_serializer(instance=instance, data=request.data)
+            slz.is_valid(raise_exception=True)
 
-        is_need_publish = slz.validated_data["status"] != instance.status
+            is_need_publish = slz.validated_data["status"] != instance.status
 
-        slz.save(updated_by=request.user.username)
+            slz.save(updated_by=request.user.username)
 
-        new_gateway_status = slz.validated_data["status"]
+            new_gateway_status = slz.validated_data["status"]
 
-        # 网关停用时，将网关下所有 MCPServer 设置为停用
-        if new_gateway_status == GatewayStatusEnum.INACTIVE.value:
-            MCPServerHandler.disable_servers(
-                gateway_id=instance.id,
-                username=request.user.username,
-                comment=_("网关停用，同步停用其 MCP Server"),
-            )
+            # 网关停用时，将网关下所有 MCPServer 设置为停用
+            if new_gateway_status == GatewayStatusEnum.INACTIVE.value:
+                MCPServerHandler.disable_servers(
+                    gateway_id=instance.id,
+                    username=request.user.username,
+                    comment=_("网关停用，同步停用其 MCP Server"),
+                )
 
-        # 触发网关发布
+            if is_need_publish:
+                # 停用会修改各环境状态，启用时需要发布所有环境。
+                source = PublishSourceEnum.GATEWAY_ENABLE if instance.is_active else PublishSourceEnum.GATEWAY_DISABLE
+                release_list = list(Release.objects.filter(gateway_id=instance.id).select_related("stage"))
+                credentials = get_user_credentials_from_request(request)
+                if not instance.is_active:
+                    trigger_gateway_publish(source, request.user.username, instance.id, user_credentials=credentials)
+
         if is_need_publish:
-            # 由于没有办法知道停用状态 (网关停用会变更环境的发布状态) 之前的各环境发布状态，则启用会发布所有环境
-            source = PublishSourceEnum.GATEWAY_ENABLE if instance.is_active else PublishSourceEnum.GATEWAY_DISABLE
-            release_list = list(Release.objects.filter(gateway_id=instance.id).select_related("stage"))
-            trigger_gateway_publish(
-                source, request.user.username, instance.id, user_credentials=get_user_credentials_from_request(request)
-            )
+            # Enabling prepares OAuth2 permissions under a separate lock.
+            if instance.is_active:
+                trigger_gateway_publish(source, request.user.username, instance.id, user_credentials=credentials)
 
             stage_audit_comment = "发布环境" if source == PublishSourceEnum.GATEWAY_ENABLE else "下架环境"
             for release in release_list:

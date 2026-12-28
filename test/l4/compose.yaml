@@ -109,6 +109,8 @@ services:
 
   celery:
     <<: *dashboard
+    environment:
+      LOG_LEVEL: INFO
     command: [python, -m, celery, -A, apigateway.apigateway, worker, -l, INFO, -c, "2", --without-gossip, --without-mingle, --without-heartbeat]
 
   runner:

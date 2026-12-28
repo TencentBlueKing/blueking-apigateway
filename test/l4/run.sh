@@ -158,8 +158,8 @@ runners() {
 }
 
 write_result() {
-    printf '{"mode":"%s","run_id":"%s","commit":"%s","dirty":%s,"apisix_image_id":"%s","verified":%s,"exit_code":%s}\n' \
-        "$mode" "$run_id" "$revision" "$dirty" "$image_id" "$verified" "$1" > "$report/meta.json.tmp"
+    printf '{"mode":"%s","run_id":"%s","commit":"%s","dirty":%s,"apisix_image_id":"%s","wait_tasks":%s,"verified":%s,"exit_code":%s}\n' \
+        "$mode" "$run_id" "$revision" "$dirty" "$image_id" "$wait_tasks" "$verified" "$1" > "$report/meta.json.tmp"
     mv "$report/meta.json.tmp" "$report/meta.json"
 }
 
@@ -179,6 +179,11 @@ finish_check() {
 
 check() (
     umask 077
+    case ${L4_WAIT_TASKS:-0} in
+        0) wait_tasks=false ;;
+        1) wait_tasks=true ;;
+        *) echo 'L4_WAIT_TASKS must be 0 or 1.' >&2; exit 2 ;;
+    esac
     active=$(runners)
     if [[ -n $active || -f $pending ]]; then
         echo "Project $COMPOSE_PROJECT_NAME has an active or interrupted runner. Use ./run.sh down first." >&2
@@ -211,7 +216,10 @@ check() (
         --user "$(id -u):$(id -g)" runner
     if [[ $mode == release || $mode == acceptance ]]; then
         "${compose[@]}" exec -T dashboard python -u /l4/bootstrap.py "$(cat "$report/gateway.txt")"
+    else
+        fixture verify-itsm
     fi
+    bash checks/background.sh "$COMPOSE_PROJECT_NAME"
     verified=true
 )
 

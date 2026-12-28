@@ -15,6 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from .locking import lock_gateway_for_delete, lock_publish_gateway
 from .validation import PublishValidator, ReleaseValidationError, StageVarsValuesValidator
 from .wait import DEFAULT_WAIT_RELEASE_TIMEOUT, wait_release_done, wait_release_ready
 
@@ -27,6 +28,8 @@ __all__ = [
     "ReleaseValidationError",
     "StageVarsValuesValidator",
     # functions
+    "lock_publish_gateway",
+    "lock_gateway_for_delete",
     "wait_release_done",
     "wait_release_ready",
     # others

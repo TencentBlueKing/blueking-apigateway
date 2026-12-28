@@ -3,7 +3,7 @@ const { spawnSync } = require('node:child_process');
 const { randomBytes } = require('node:crypto');
 const { readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
-const { steps, releaseSteps } = require('./plan.js');
+const { steps, composeSteps, releaseSteps } = require('./plan.js');
 
 function releaseOnly(bru) {
   return bru.getProcessEnv('APIGW_E2E_MODE') === 'release';
@@ -67,7 +67,8 @@ function read(bru) {
   if (!values) throw new Error('Run the full Bruno collection to initialize API v2 fixtures');
   const env = (key, fallback) => values.esbEnv[key] ?? environment(bru, key, fallback);
   const index = Number(bru.getVar('v2_step') || 0);
-  const plan = releaseOnly(bru) ? releaseSteps : steps;
+  const mode = bru.getProcessEnv('APIGW_E2E_MODE');
+  const plan = mode === 'release' ? releaseSteps : mode === 'compose' ? composeSteps : steps;
   const step = plan[index];
   if (!step) throw new Error('Unknown API v2 flow step ' + index);
   return { env, values, step, index, plan };

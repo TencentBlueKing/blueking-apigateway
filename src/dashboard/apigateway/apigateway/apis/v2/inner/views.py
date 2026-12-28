@@ -81,6 +81,7 @@ from apigateway.service.oauth2_client_scope import (
     get_oauth2_resource_scope_gateways,
     get_oauth2_resource_scope_map,
 )
+from apigateway.service.release import lock_gateway_for_delete
 from apigateway.utils.responses import OKJsonResponse
 
 from . import serializers
@@ -443,34 +444,29 @@ class GatewayRetrieveDestroyApi(generics.RetrieveDestroyAPIView):
         )
         return OKJsonResponse(data=slz.data)
 
-    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
 
         # 校验网关名称前缀
         _validate_gateway_name_prefix(instance.name)
 
-        instance_id = instance.id
+        with lock_gateway_for_delete(instance) as locked_gateway:
+            instance_id = locked_gateway.id
+            # 触发网关删除发布，只对已发布的 stage 进行下架
+            # is_sync=True 因为需要先删除环境再删除数据库数据，否则异步任务会失败
+            released_stage_ids = Release.objects.filter(gateway_id=instance_id).values_list("stage_id", flat=True)
+            for stage_id in released_stage_ids:
+                trigger_gateway_publish(
+                    PublishSourceEnum.GATEWAY_DELETE,
+                    request.user.username,
+                    instance_id,
+                    stage_id,
+                    is_sync=True,
+                    user_credentials=None,
+                )
 
-        # 网关为"停用"状态，才可以删除
-        if instance.is_active:
-            raise error_codes.FAILED_PRECONDITION.format(_("请先停用网关，然后再删除。"), replace=True)
-
-        # 触发网关删除发布，只对已发布的 stage 进行下架
-        # is_sync=True 因为需要先删除环境再删除数据库数据，否则异步任务会失败
-        released_stage_ids = Release.objects.filter(gateway_id=instance_id).values_list("stage_id", flat=True)
-        for stage_id in released_stage_ids:
-            trigger_gateway_publish(
-                PublishSourceEnum.GATEWAY_DELETE,
-                request.user.username,
-                instance_id,
-                stage_id,
-                is_sync=True,
-                user_credentials=None,
-            )
-
-        # 删除网关及相关数据
-        GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
+            # 删除网关及相关数据
+            GatewayHandler.delete_gateway(instance_id, operated_by=request.user.username)
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)
 
@@ -1360,31 +1356,40 @@ class GatewayUpdateStatusApi(generics.UpdateAPIView):
 
     def update(self, request, *args, **kwargs):
         instance = self.get_object()
+        # Commit the disabled status and all its publish histories together.
+        with transaction.atomic():
+            instance = generics.get_object_or_404(Gateway.objects.select_for_update(), pk=instance.pk)
 
-        # 校验网关名称前缀
-        _validate_gateway_name_prefix(instance.name)
+            # 校验网关名称前缀
+            _validate_gateway_name_prefix(instance.name)
 
-        slz = self.get_serializer(data=request.data)
-        slz.is_valid(raise_exception=True)
+            slz = self.get_serializer(data=request.data)
+            slz.is_valid(raise_exception=True)
 
-        new_status = slz.validated_data["status"]
-        is_need_publish = new_status != instance.status
+            new_status = slz.validated_data["status"]
+            is_need_publish = new_status != instance.status
 
-        # 更新网关状态
-        instance.status = new_status
-        instance.save(update_fields=["status", "updated_time"])
+            # 更新网关状态
+            instance.status = new_status
+            instance.save(update_fields=["status", "updated_time"])
 
-        # 网关停用时，将网关下所有 MCPServer 设置为停用
-        if new_status == GatewayStatusEnum.INACTIVE.value:
-            MCPServerHandler.disable_servers(
-                gateway_id=instance.id,
-                username=request.user.username or settings.GATEWAY_DEFAULT_CREATOR,
-                comment=_("网关停用，同步停用其 MCP Server"),
+            # 网关停用时，将网关下所有 MCPServer 设置为停用
+            if new_status == GatewayStatusEnum.INACTIVE.value:
+                MCPServerHandler.disable_servers(
+                    gateway_id=instance.id,
+                    username=request.user.username or settings.GATEWAY_DEFAULT_CREATOR,
+                    comment=_("网关停用，同步停用其 MCP Server"),
+                )
+
+                if is_need_publish:
+                    trigger_gateway_publish(
+                        PublishSourceEnum.GATEWAY_DISABLE, request.user.username, instance.id, user_credentials=None
+                    )
+
+        # Enabling prepares OAuth2 permissions under a separate lock.
+        if is_need_publish and instance.is_active:
+            trigger_gateway_publish(
+                PublishSourceEnum.GATEWAY_ENABLE, request.user.username, instance.id, user_credentials=None
             )
-
-        # 触发网关发布
-        if is_need_publish:
-            source = PublishSourceEnum.GATEWAY_ENABLE if instance.is_active else PublishSourceEnum.GATEWAY_DISABLE
-            trigger_gateway_publish(source, request.user.username, instance.id, user_credentials=None)
 
         return OKJsonResponse(status=status.HTTP_204_NO_CONTENT)

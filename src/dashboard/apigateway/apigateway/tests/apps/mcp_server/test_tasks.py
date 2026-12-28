@@ -21,6 +21,7 @@ from uuid import uuid4
 import pytest
 from celery.schedules import crontab
 from ddf import G
+from django.db import OperationalError
 
 from apigateway.apps.mcp_server.constants import (
     FEATURED_MCP_CATEGORY_NAME,
@@ -39,7 +40,6 @@ from apigateway.conf.celery_conf import CELERY_BEAT_SCHEDULE
 from apigateway.core.constants import (
     PublishEventNameTypeEnum,
     PublishEventStatusEnum,
-    ReleaseHistoryStatusEnum,
 )
 from apigateway.core.models import Gateway, PublishEvent, Release, ReleaseHistory, ResourceVersion, Stage
 
@@ -284,111 +284,77 @@ class TestStageMcpServerPermissionSync:
 
 class TestSyncMcpServerAfterRelease:
     @pytest.fixture()
-    def release_history(self, fake_gateway, fake_stage, fake_resource_version):
+    def release_history(self, fake_release):
         return G(
             ReleaseHistory,
+            gateway=fake_release.gateway,
+            stage=fake_release.stage,
+            resource_version=fake_release.resource_version,
+        )
+
+    def test_publish_failure_does_not_save(self, fake_gateway, fake_stage, release_history):
+        G(
+            PublishEvent,
             gateway=fake_gateway,
             stage=fake_stage,
-            resource_version=fake_resource_version,
+            publish=release_history,
+            name=PublishEventNameTypeEnum.LOAD_CONFIGURATION.value,
+            status=PublishEventStatusEnum.FAILURE.value,
         )
 
-    def test_success(self, fake_gateway, fake_stage, release_history):
-        """发布成功后写入 MCP Server"""
-        mcp_data = [{"name": "s1", "description": "d", "resource_names": ["r1"], "tool_names": ["r1"]}]
-        mcp_server = G(
-            MCPServer,
+        with patch("apigateway.service.release.wait.time.sleep"):
+            result = sync_mcp_server_after_release.apply(
+                kwargs={
+                    "gateway_id": fake_gateway.id,
+                    "gateway_name": fake_gateway.name,
+                    "stage_id": fake_stage.id,
+                    "stage_name": fake_stage.name,
+                    "release_history_id": release_history.id,
+                    "mcp_servers_data": [{"name": "s1"}],
+                },
+                throw=False,
+            )
+
+        assert result.successful()
+        assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
+
+    def test_write_failure_marks_task_failed_and_rolls_back(self, fake_gateway, fake_stage, release_history):
+        G(
+            PublishEvent,
             gateway=fake_gateway,
             stage=fake_stage,
-            name=f"{fake_gateway.name}-{fake_stage.name}-s1",
-            status=0,
+            publish=release_history,
+            name=PublishEventNameTypeEnum.LOAD_CONFIGURATION.value,
+            status=PublishEventStatusEnum.SUCCESS.value,
         )
+        servers = MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage)
+
+        def fail_audit(**_kwargs):
+            assert servers.count() == 1
+            raise OperationalError("audit write failed")
 
         with (
+            patch("apigateway.service.release.wait.time.sleep"),
             patch(
-                "apigateway.apps.mcp_server.tasks.wait_release_ready",
-                return_value=ReleaseHistoryStatusEnum.SUCCESS.value,
-            ) as wait_ready,
-            patch(
-                "apigateway.apps.mcp_server.tasks.MCPServerHandler.save_mcp_servers",
-                return_value=[{"name": "s1", "action": "updated", "id": mcp_server.id}],
-            ) as mock_save,
-        ):
-            sync_mcp_server_after_release(
-                gateway_id=fake_gateway.id,
-                gateway_name=fake_gateway.name,
-                stage_id=fake_stage.id,
-                stage_name=fake_stage.name,
-                release_history_id=release_history.id,
-                mcp_servers_data=mcp_data,
-                username="open-api-user",
-            )
-
-        wait_ready.assert_called_once_with(release_history.id)
-        mock_save.assert_called_once_with(
-            gateway_id=fake_gateway.id,
-            gateway_name=fake_gateway.name,
-            stage_id=fake_stage.id,
-            stage_name=fake_stage.name,
-            mcp_servers_data=mcp_data,
-            username="open-api-user",
-            comment=None,
-        )
-
-    def test_release_not_ready_skips_save(self, fake_gateway, fake_stage, release_history):
-        """发布失败或发布数据未就绪时跳过写入"""
-        mcp_data = [{"name": "s1"}]
-
-        with (
-            patch(
-                "apigateway.apps.mcp_server.tasks.wait_release_ready",
-                return_value=ReleaseHistoryStatusEnum.FAILURE.value,
+                "apigateway.biz.mcp_server.mcp_server.record_mcp_server_sync_audits",
+                side_effect=fail_audit,
             ),
-            patch(
-                "apigateway.apps.mcp_server.tasks.MCPServerHandler.save_mcp_servers",
-            ) as mock_save,
         ):
-            sync_mcp_server_after_release(
-                gateway_id=fake_gateway.id,
-                gateway_name=fake_gateway.name,
-                stage_id=fake_stage.id,
-                stage_name=fake_stage.name,
-                release_history_id=release_history.id,
-                mcp_servers_data=mcp_data,
+            result = sync_mcp_server_after_release.apply(
+                kwargs={
+                    "gateway_id": fake_gateway.id,
+                    "gateway_name": fake_gateway.name,
+                    "stage_id": fake_stage.id,
+                    "stage_name": fake_stage.name,
+                    "release_history_id": release_history.id,
+                    "mcp_servers_data": [{"name": "s1", "status": MCPServerStatusEnum.ACTIVE.value}],
+                },
+                throw=False,
             )
 
-        mock_save.assert_not_called()
-
-    def test_save_exception_logged(self, fake_gateway, fake_stage, release_history, caplog):
-        """写入异常时不抛出，记录日志"""
-        mcp_data = [{"name": "s1"}]
-
-        with (
-            patch(
-                "apigateway.apps.mcp_server.tasks.wait_release_ready",
-                return_value=ReleaseHistoryStatusEnum.SUCCESS.value,
-            ),
-            patch(
-                "apigateway.apps.mcp_server.tasks.MCPServerHandler.save_mcp_servers",
-                side_effect=Exception("db error"),
-            ) as mock_save,
-        ):
-            sync_mcp_server_after_release(
-                gateway_id=fake_gateway.id,
-                gateway_name=fake_gateway.name,
-                stage_id=fake_stage.id,
-                stage_name=fake_stage.name,
-                release_history_id=release_history.id,
-                mcp_servers_data=mcp_data,
-            )
-
-        mock_save.assert_called_once()
-        record = next(record for record in caplog.records if "failed to save mcp servers" in record.message)
-        assert record.levelname == "ERROR"
-        assert f"gateway={fake_gateway.name}({fake_gateway.id})" in record.message
-        assert f"stage={fake_stage.name}({fake_stage.id})" in record.message
-        assert f"release_history_id={release_history.id}" in record.message
-        assert record.exc_info is not None
-        assert str(record.exc_info[1]) == "db error"
+        assert result.failed()
+        assert isinstance(result.result, OperationalError)
+        assert not servers.exists()
 
 
 class TestRefreshOfficialMcpServerCategory:

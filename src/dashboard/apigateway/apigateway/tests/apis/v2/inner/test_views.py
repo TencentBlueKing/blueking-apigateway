@@ -51,7 +51,7 @@ from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, PublishSourceEnum, StageStatusEnum
-from apigateway.core.models import Gateway, Release, Stage
+from apigateway.core.models import Gateway, Release, ReleaseHistory, Stage
 from apigateway.tests.utils.testing import get_response_json, load_required_json
 
 
@@ -1914,6 +1914,25 @@ class TestGatewayUpdateStatusApi:
         assert response.status_code == 400
         assert "bp-" in result["error"]["message"]
 
+    def test_disable_rolls_back_when_history_creation_fails(
+        self, request_to_view, request_factory, fake_gateway, mocker
+    ):
+        fake_gateway.name = "bp-test-gateway"
+        fake_gateway.status = GatewayStatusEnum.ACTIVE.value
+        fake_gateway.save()
+        mocker.patch("apigateway.apis.v2.inner.views.trigger_gateway_publish", side_effect=RuntimeError("history"))
+        request = request_factory.put("", data={"status": 0}, content_type="application/json")
+        request.gateway = fake_gateway
+        request.app = mock.MagicMock(app_code="test")
+        response = request_to_view(
+            request,
+            view_name="openapi.v2.inner.gateway.update_status",
+            path_params={"gateway_name": fake_gateway.name},
+        )
+        assert response.status_code == 500
+        fake_gateway.refresh_from_db()
+        assert fake_gateway.is_active
+
     def test_disable_gateway_success(self, request_to_view, request_factory, fake_gateway, mocker):
         """测试停用 bp- 开头的网关成功"""
         fake_gateway.name = "bp-test-gateway"
@@ -2048,6 +2067,51 @@ class TestGatewayDestroyApi:
 
         assert response.status_code == 400
         assert "停用" in result["error"]["message"]
+
+    @pytest.mark.parametrize("new_history_at_lock", [False, True])
+    def test_delete_preserves_pending_disable_history(
+        self, request_to_view, request_factory, fake_gateway, fake_release, mocker, new_history_at_lock
+    ):
+        fake_gateway.name = "bp-wait"
+        fake_gateway.status = GatewayStatusEnum.INACTIVE.value
+        fake_gateway.save()
+
+        def add_disable():
+            ReleaseHistory.objects.create(
+                gateway=fake_gateway,
+                stage=fake_release.stage,
+                resource_version=fake_release.resource_version,
+                source=PublishSourceEnum.GATEWAY_DISABLE.value,
+            )
+
+        if new_history_at_lock:
+            # Only the first (unlocked) read misses the new disable.
+            query = ReleaseHistory.objects.filter
+
+            def concurrent_disable(**filters):
+                if not query(gateway=fake_gateway).exists():
+                    add_disable()
+                    return ReleaseHistory.objects.none()
+                return query(**filters)
+
+            mocker.patch.object(ReleaseHistory.objects, "filter", side_effect=concurrent_disable)
+        else:
+            add_disable()
+        publish = mocker.patch("apigateway.apis.v2.inner.views.trigger_gateway_publish")
+        delete = mocker.patch("apigateway.apis.v2.inner.views.GatewayHandler.delete_gateway")
+        clock = mocker.patch("apigateway.service.release.wait.time")
+        clock.monotonic.side_effect = [0, 1000]
+        request = request_factory.delete("")
+        request.gateway = fake_gateway
+        request.app = mock.MagicMock(app_code="test")
+        response = request_to_view(
+            request, view_name="openapi.v2.inner.gateway.retrieve", path_params={"gateway_name": fake_gateway.name}
+        )
+        assert response.status_code == 400
+        assert get_response_json(response)["error"]["code"] == "FAILED_PRECONDITION"
+        assert ReleaseHistory.objects.filter(gateway=fake_gateway).exists()
+        publish.assert_not_called()
+        delete.assert_not_called()
 
     def test_destroy_gateway_success(self, request_to_view, request_factory, fake_gateway, mocker):
         """测试删除 bp- 开头的停用网关成功"""

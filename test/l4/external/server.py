@@ -1,4 +1,4 @@
-"""Local PyPI archive storage and the BK Log DSL subset used by Dashboard."""
+"""Local PyPI, ITSM approval lookup, and BK Log services used by Dashboard."""
 
 import base64
 import json
@@ -55,15 +55,15 @@ def search(path, body):
 
 
 class Handler(BaseHTTPRequestHandler):
-    # This project-private server runs serially. No credentials or package data
-    # are persisted outside the container.
+    # This project-private server runs serially. Package and ticket fixtures
+    # are kept in memory.
     packages = {}
 
     def log_message(self, *_args):
         pass
 
-    def reply(self, content, mime="application/json"):
-        self.send_response(200)
+    def reply(self, content, mime="application/json", status=200):
+        self.send_response(status)
         self.send_header("Content-Type", mime)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
@@ -101,12 +101,71 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(json.dumps({"code": 0, "data": results}).encode())
             elif self.path == "/upload/":
                 self.upload(data)
+            elif self.path == "/itsm/fixtures/":
+                self.replace_itsm_fixtures(json.loads(data))
+            elif self.path == "/itsm/api/v1/approval_tasks/":
+                self.approval_tasks(json.loads(data)["ticket_id"])
             else:
                 self.send_error(404)
         except (KeyError, TypeError, ValueError):
-            self.send_error(400, "Invalid query or upload")
+            self.send_error(400, "Invalid query, upload, or ITSM request")
         except OSError:
             self.send_error(503, "APISIX log unavailable")
+
+    def replace_itsm_fixtures(self, data):
+        run_id, operator, tickets = (
+            data[key] for key in ("run_id", "operator", "tickets")
+        )
+        if (
+            not re.fullmatch(r"[0-9a-f]{20}", run_id)
+            or not isinstance(operator, str)
+            or not operator.strip()
+            or not isinstance(tickets, dict)
+        ):
+            raise ValueError("Invalid ITSM fixture")
+        if any(
+            not re.fullmatch(r"e2e-[A-Za-z0-9_-]{24}", ticket_id)
+            or outcome not in ("approve", "reject")
+            for ticket_id, outcome in tickets.items()
+        ):
+            raise ValueError("Invalid ITSM approval task")
+        if any(
+            other_run != run_id and tickets.keys() & other_tickets.keys()
+            for other_run, other_tickets in self.server.itsm_fixtures.items()
+        ):
+            raise ValueError("ITSM ticket already belongs to another run")
+
+        if tickets:
+            self.server.itsm_fixtures[run_id] = {
+                ticket_id: {
+                    "status": outcome,
+                    "operator": operator,
+                    "operator_type": "user",
+                }
+                for ticket_id, outcome in tickets.items()
+            }
+        else:
+            self.server.itsm_fixtures.pop(run_id, None)
+        self.reply(b"{}")
+
+    def approval_tasks(self, ticket_id):
+        if not isinstance(ticket_id, str) or not ticket_id:
+            raise ValueError("Invalid ITSM ticket ID")
+        for tickets in self.server.itsm_fixtures.values():
+            if ticket_id in tickets:
+                self.reply(
+                    json.dumps(
+                        {
+                            "result": True,
+                            "code": 0,
+                            "data": {"items": [tickets[ticket_id]]},
+                        }
+                    ).encode()
+                )
+                return
+        self.reply(
+            b'{"result":false,"code":404,"message":"Unknown ITSM ticket"}', status=404
+        )
 
     def upload(self, data):
         auth = base64.b64encode(b"dashboard:l4-only-repository").decode()
@@ -129,5 +188,12 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(b"{}")
 
 
+def create_server(address):
+    server = HTTPServer(address, Handler)
+    server.itsm_fixtures = {}
+    return server
+
+
 if __name__ == "__main__":
-    HTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
+    with create_server(("0.0.0.0", 8080)) as server:
+        server.serve_forever()

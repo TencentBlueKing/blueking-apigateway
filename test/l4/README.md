@@ -34,7 +34,7 @@ cd test/l4
 | 组件构建、空库快照和 fast 加速文件的生成 | [prepare/](prepare) |
 | 各服务的运行配置和各模式的 Compose 配置 | [config/](config)、[overlays/](overlays) |
 | 启动时的空库恢复、网关注册、发布和加载校验 | [init/](init) |
-| 本地模拟的身份平台、包仓库和日志查询 | [external/](external) |
+| 本地模拟的身份平台、ITSM 审批查询、包仓库和日志查询 | [external/](external) |
 | Bruno 环境、夹具准备和请求执行 | [bruno/](bruno) |
 | 异常退出、同 ID 重试和资源清理自检 | [checks/](checks) |
 
@@ -102,11 +102,31 @@ L4_ID=agent-b ./run.sh run fast
   在退出时只对自己创建的项目执行 `L4_ID=<本次ID> ./run.sh down`，遇到 busy 可稍后有限次重试。
   运行 `python3 checks/test-isolation.py` 验证启动中断、运行中断、强杀后重试和回收流程。
   原命令 `python3 test-isolation.py` 仍可用。
+- 运行 `python3 -m unittest discover -s external` 可单独检查 ITSM 工单登记、审批查询和回收。
 - `down` 移除本项目的 runner、服务、网络、卷和临时夹具。构建缓存和每次验证的
   `.build/reports/<项目名>/<模式>-<运行ID>/` 保留。`bruno.json` 省略请求头和正文，
-  `meta.json` 记录模式、运行 ID、Git 提交、工作区是否有改动、APISIX 镜像 ID、验证状态和退出码。
+  `meta.json` 记录模式、运行 ID、Git 提交、工作区是否有改动、APISIX 镜像 ID、是否等待后台任务、验证状态和退出码。
   只接受命令成功且 `verified=true`、`exit_code=0` 的结果。取消可能留下不完整的报告。
   脚本或配置变化时重新创建环境，清理构建缓存前先停止该 worktree 下的各项目。
+
+## 后台任务与并发回归
+
+每次验证都会检查从启动到用例结束的 Celery、Operator 和 Core API 日志、服务重启次数
+及 MySQL 死锁计数。即使重试成功，发生过死锁也会失败。日常运行可能在延迟任务执行前结束。
+验收时可让同一条命令等待后台任务执行完毕。
+
+```bash
+L4_WAIT_TASKS=1 ./run.sh run fast
+L4_WAIT_TASKS=1 ./run.sh run full
+L4_WAIT_TASKS=1 ./checks/test-publish.sh
+```
+
+设置 `L4_WAIT_TASKS=1` 后，[后台检查](checks/background.sh) 在检查日志前轮询单个
+Celery worker 的执行、预取、定时任务及 Redis 队列和未确认消息。连续两次都为空后，
+逐个核对已接收的任务 ID 是否完成。保留发布后 120 秒的
+MCP 权限清理延迟。worker 无响应或等待超过 190 秒仍有任务都会失败。
+[并发回归](checks/publish.py) 单独启动一次性 release 环境，使用真实 MySQL 多连接交错执行
+历史插入、发布回调、过期回调和回滚，检查环境编辑的锁顺序与资源投影，再并发执行下架和 HTTP 删除。
 
 ## 验证边界
 
@@ -118,7 +138,7 @@ APISIX 的 `__apigw_version` 后才启动用例。发布子集还核对 prod 和
 
 [报告校验](../cases/verify-bruno.js) 在 Bruno 退出后核对独立请求、[业务计划](../cases/dashboard/03-v2-native/plan.js)
 的步骤、方法、断言和异步重试。当前全量有 260 个请求文件，包括 APISIX 142 个、
-Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计划，另有 152 个独立请求。
+Dashboard 117 个和前端 1 个。其中 108 个文件组成 512 步本地业务计划，另有 152 个独立请求。
 重试单独统计，漏跑、跳过或断言失败会返回非零状态。MCP 同步每步只提交一次，
 发布中允许返回 `pending`，再通过查询确认可见性。Python SDK 用带相邻字母和数字的原始网关名
 校验下载地址、压缩包内容和客户端的网关名。
@@ -128,8 +148,11 @@ Dashboard 117 个和前端 1 个。其中 108 个文件组成 510 步业务计�
   在本项目的 Dashboard 容器执行。ESB 使用直接权限管理模式。
 - [本地平台](external/identity.py) 提供固定测试应用、登录、用户和授权令牌数据。
   [外部服务](external/server.py) 接收真实 Twine 上传并提供下载，按用例需要的查询条件
-  检索真实 APISIX 文件日志。告警和审批由用例发起回调。没有部署完整的鉴权平台、
-  ITSM、监控、日志检索集群或公共包仓库。
+  检索真实 APISIX 文件日志。告警用例先发起请求并查询对应日志，再按该请求 ID 发起回调。
+  本地告警规则仅过滤测试告警网关中来自普通测试应用的记录。现有 `FAKE_SEND_NOTICE` 配置禁止实际发送。
+  审批由用例发起回调，后台审批查询只接受本轮登记的 ITSM 工单。测试检查获批资源和 MCP 申请均回填实际审批人，以及拒绝记录保留 ITSM
+  处理标记。测试结束后回收工单夹具。没有部署完整的鉴权平台、ITSM、监控、日志检索集群
+  或公共包仓库。
 - 仅 `fast` [生成临时文件](prepare/fast.py)并[挂载加速配置](overlays/fast.yaml)。APISIX 路由树重建间隔由 5–15 秒改为
   1 秒，权限缓存由 90 秒改为 2 秒。Core API 两个权限缓存由 60–70 秒改为 1–2 秒。
   Operator 版本探测从 60 次改为 8 次，每次间隔仍为 500 毫秒。

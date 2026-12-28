@@ -51,9 +51,26 @@ report_args=(--reporter-json "$report" --reporter-skip-all-headers --reporter-sk
 args=("$@")
 for i in "${!args[@]}"; do
     case "${args[i]}" in
-        --reporter-json) report=${args[i+1]}; report_args=() ;;
-        --reporter-json=*) report=${args[i]#*=}; report_args=() ;;
+        --) break ;;
+        --reporter-json)
+            report=${args[i+1]:-}
+            if [[ $report == -* ]]; then
+                report=
+            fi
+            ;;
+        --reporter-json=*) report=${args[i]#*=} ;;
+        *) continue ;;
     esac
+    if [[ -z $report ]]; then
+        echo "--reporter-json requires a file path." >&2
+        exit 1
+    fi
+    report_args=()
 done
+
+# Pass an absolute path to keep a file named "requests" distinct from the list command.
+if [[ $report != /* ]]; then
+    report=$PWD/$report
+fi
 bru run . -r --sandbox developer --disable-cookies --bail "${ENV_ARGS[@]}" "${report_args[@]}" "$@" &&
     node verify-bruno.js "$report"

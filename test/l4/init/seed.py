@@ -191,7 +191,37 @@ def log_search_files(directory):
     return definition_file, resources_file
 
 
+def configure_alarm_filter():
+    from django.conf import settings
+
+    from apigateway.apps.monitor.constants import AlarmTypeEnum
+    from apigateway.apps.monitor.models import AlarmFilterConfig
+    from apigateway.schema.instances import MonitorAlarmFilter
+    from apigateway.schema.models import Schema
+
+    if not settings.FAKE_SEND_NOTICE:
+        raise RuntimeError(
+            "Local L4 requires FAKE_SEND_NOTICE to prevent real notifications"
+        )
+
+    meta = MonitorAlarmFilter()
+    AlarmFilterConfig.objects.update_or_create(
+        alarm_type=AlarmTypeEnum.APP_REQUEST.value,
+        comment="L4 application alarm fixture",
+        defaults={
+            "schema": Schema.objects.get_by_natural_key(
+                meta.name, meta.type, meta.version
+            ),
+            "config": [
+                {"field": "api_name", "method": "startswith", "value": "bp-e2e-alarm-"},
+                {"field": "app_code", "method": "eq", "value": "l4app"},
+            ],
+        },
+    )
+
+
 def publish_all(options, definition):
+    configure_alarm_filter()
     with tempfile.TemporaryDirectory(prefix="l4-sync-") as work:
         directory = Path(work)
         fixtures = []

@@ -270,11 +270,25 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
     v.alarmStarted = Math.floor(Date.now() / 1000);
     v.alarmIds = [0, 1, 2].map(index => 'e2e-alarm-' + v.suffix + index);
   });
+  dataplane('alarm', 'prod', 'echo', 'observe', 200, 'test', undefined, (_data, v, _env, res) => {
+    const requestId = res.getHeader('x-bkapi-request-id');
+    if (typeof requestId !== 'string' || !requestId) throw new Error('APISIX alarm source request ID is missing');
+    v.alarmRequestId = requestId;
+  }).fullMode = 'compose';
+  get(logPath, 'Find the alarm source request in real APISIX logs', (v, env) => ({
+    path: { app_code: env('test_bk_app_code') },
+    query: { gateway_name: g(v, 'alarm'), resource_name: 'echo', request_id: v.alarmRequestId,
+      status: 200, time_start: v.alarmStarted - 60, time_end: Math.floor(Date.now() / 1000) },
+  }), { name: "Alarm source log matches the captured request", context: { g } },
+  (data, v) => { v.alarmLog = data.results[0]; },
+  r => r.status !== 200 || r.data?.data?.count === 1).fullMode = 'compose';
+
   const monitor = '/inner/monitor/alarm-types/{alarm_type}/callback/';
   const event = (v, env, index) => ({ type: 'ANOMALY_NOTICE', strategy: { id: 29 },
-    event: { id: v.alarmIds[index], begin_time: v.alarmStarted, create_time: v.alarmStarted,
+    event: { id: v.alarmIds[index], begin_time: v.alarmLog?.timestamp ?? v.alarmStarted, create_time: v.alarmLog?.timestamp ?? v.alarmStarted,
       dimensions: { api_id: v.gateways.alarm, resource_id: v.alarmResource, stage: 'prod',
-        app_code: env('test_bk_app_code'), code_name: 'E2E_NO_NOTIFICATION' } },
+        app_code: env('test_bk_app_code'),
+        ...(v.alarmLog ? { request_id: v.alarmLog.request_id } : { code_name: 'E2E_NO_NOTIFICATION' }) } },
   });
   add('POST', monitor, 'Monitoring callback queues an isolated application alarm', (v, env) => ({
     path: { alarm_type: 'app_request' }, query: { token: env('v2_monitor_token') }, body: event(v, env, 0), caller: 'anonymous',
@@ -283,7 +297,10 @@ function late({ add, get, configure, create, stage, sync, version, publish, clea
     gateway_name: g(v, 'alarm'), time_start: v.alarmStarted - 60, time_end: Math.ceil(Date.now() / 1000), limit: 100,
   });
   const alarmInput = (v, env) => ({ path: { app_code: env('test_bk_app_code') }, query: alarmQuery(v) });
-  get(alarmPath, 'Celery marks the unmatched synthetic alarm as skipped', alarmInput, { name: "Celery marks the unmatched synthetic alarm as skipped", context: { g } }, undefined, (r, v) => r.status === 200 && r.data?.data?.results?.some(row => row.alarm_id === v.alarmIds[0] && row.status === 'skipped'));
+  const checkSkipped = { name: "Celery marks the unmatched synthetic alarm as skipped", context: { g } };
+  const skipped = (r, v) => r.status === 200 && r.data?.data?.results?.some(row => row.alarm_id === v.alarmIds[0] && row.status === 'skipped');
+  get(alarmPath, 'Celery marks the unmatched synthetic alarm as skipped', alarmInput, checkSkipped, undefined, skipped).fullMode = 'cluster';
+  get(alarmPath, 'Celery filters the alarm backed by a real source request', alarmInput, checkSkipped, undefined, skipped).fullMode = 'compose';
   get(alarmPath, 'Alarm status and resource filters find the same record', (v, env) => ({
     ...alarmInput(v, env), query: { ...alarmQuery(v), status: 'skipped', resource_name: 'echo' },
   }), { name: "Alarm status and resource filters find the same record" });

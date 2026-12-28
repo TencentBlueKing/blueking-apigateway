@@ -131,12 +131,14 @@ def test_rolling_update_success_reconciles_gateway(mocker):
 
 
 def test_revoke_success_reconciles_after_stage_becomes_inactive(mocker):
-    gateway = Mock(id=1)
+    gateway = Mock(id=1, pk=1)
     stage = Mock()
     release = Mock(id=2, gateway=gateway, stage=stage)
-    history = Mock(pk=4)
+    history = Mock(pk=4, gateway_id=1)
     data_plane = Mock(id=3, name="plane-1")
-    mocker.patch("apigateway.controller.tasks.syncing.Release.objects.get", return_value=release)
+    mocker.patch("apigateway.controller.tasks.syncing.lock_publish_gateway", return_value=gateway)
+    locked = mocker.patch("apigateway.controller.tasks.syncing.Release.objects.select_for_update")
+    locked.return_value.get.return_value = release
     mocker.patch(
         "apigateway.controller.tasks.syncing.ReleaseHistory.objects.get",
         return_value=history,
@@ -156,7 +158,7 @@ def test_revoke_success_reconciles_after_stage_becomes_inactive(mocker):
     result = revoke_release(release_id=2, publish_id=4, data_plane_id=3)
 
     assert result is True
-    stage.save.assert_called_once()
+    stage.save.assert_called_once_with(update_fields=["status", "updated_time"])
     reconcile.assert_called_once_with(gateway)
 
 
@@ -198,3 +200,9 @@ def test_waits_for_previous_release_when_its_interval_is_unknown(
     wait_another_release_done(current, default_data_plane.id)
 
     assert wait.call_args.args == (previous.id,)
+
+
+def test_delayed_revoke_after_delete_never_calls_distributor(mocker, default_data_plane):
+    distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor")
+    assert revoke_release(release_id=999999, publish_id=999999, data_plane_id=default_data_plane.pk) is False
+    distributor.assert_not_called()
