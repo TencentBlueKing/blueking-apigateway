@@ -138,9 +138,12 @@ describe('ServerTools 1440 视口小屏幕布局', () => {
     const leftAside = screen.container.querySelector<HTMLElement>(
       '.bk-resize-layout-left > .bk-resize-layout-aside',
     )!;
+    const leftAsideWrap = screen.container.querySelector<HTMLElement>('.left-aside-wrap')!;
     expect(getComputedStyle(wrapper).backgroundColor).toBe('rgb(255, 255, 255)');
-    expect(getComputedStyle(leftAside).borderRightWidth).toBe('1px');
-    expect(getComputedStyle(leftAside).borderRightColor).toBe('rgb(234, 235, 240)');
+    expect(getComputedStyle(leftAside).borderRightWidth).toBe('0px');
+    expect(getComputedStyle(leftAsideWrap, '::after').top).toBe('16px');
+    expect(getComputedStyle(leftAsideWrap, '::after').bottom).toBe('16px');
+    expect(getComputedStyle(leftAsideWrap, '::after').backgroundColor).toBe('rgb(234, 235, 240)');
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar').height).toBe('4px');
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar-thumb').width).toBe('5px');
     const toolItem = screen.container.querySelector<HTMLElement>('.tool-item')!;

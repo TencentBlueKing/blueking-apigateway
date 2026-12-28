@@ -522,6 +522,7 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
     flex-direction: column;
     min-height: 0;
     padding: 24px;
+    background-color: var(--ag-bg-page);
 
     .base-info {
       box-sizing: border-box;
@@ -623,6 +624,16 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
     .mcp-tab {
       height: 100%;
       min-height: 0;
+
+      // 页签栏与上下内容之间各保留 16px 间距，避免分割线贴合内容
+      :deep(.bk-tab-header) {
+        margin-bottom: 16px;
+        border-radius: var(--ag-radius-sm);
+
+        .bk-tab-header--active {
+          border-radius: var(--ag-radius-sm);
+        }
+      }
 
       :deep(.bk-tab-content) {
         min-height: 0;

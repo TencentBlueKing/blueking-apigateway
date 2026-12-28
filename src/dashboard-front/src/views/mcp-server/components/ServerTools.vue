@@ -677,6 +677,7 @@ onMounted(() => {
   }
 
   .left-aside-wrap {
+    position: relative;
     display: flex;
     flex: 1;
     flex-direction: column;
@@ -686,6 +687,18 @@ onMounted(() => {
     overflow: hidden;
     background-color: var(--ag-bg-surface);
     border-radius: var(--ag-radius-sm);
+
+    // 竖向分割线上下各预留 16px，避免贴紧页签栏与容器底部
+    &::after {
+      position: absolute;
+      top: 16px;
+      right: 0;
+      bottom: 16px;
+      width: 1px;
+      pointer-events: none;
+      content: '';
+      background-color: var(--ag-border-color-light);
+    }
 
     &.hidden {
       display: none;
@@ -863,7 +876,7 @@ onMounted(() => {
   }
 
   :deep(.bk-resize-layout-left > .bk-resize-layout-aside) {
-    border-right: 1px solid var(--ag-border-color-light);
+    border-right: none;
   }
 
   // 去掉右侧伸缩栏的拉伸线
@@ -873,9 +886,18 @@ onMounted(() => {
     transition: none !important;
   }
 
-  // 隐藏的折叠按钮
+  // 折叠按钮不绘制灰底，避免与分割线/滚动条形成双竖条
 
   :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
+    color: var(--ag-text-muted);
+    background-color: transparent;
+    border-radius: 0;
+
+    &:hover {
+      color: var(--ag-color-primary);
+      background-color: transparent;
+    }
+
     // 避免折叠按钮溢出制造横向滚动条
 
     svg {

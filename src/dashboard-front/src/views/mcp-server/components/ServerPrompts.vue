@@ -288,4 +288,22 @@ const handlePromptMouseleave = (row: IMCPServerPrompt) => {
   flex: 1;
   min-height: 0;
 }
+
+// 折叠按钮不绘制灰底，避免与分割线/滚动条形成双竖条
+
+:deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
+  color: var(--ag-text-muted);
+  background-color: transparent;
+  border-radius: 0;
+
+  &:hover {
+    color: var(--ag-color-primary);
+    background-color: transparent;
+  }
+
+  svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+}
 </style>
