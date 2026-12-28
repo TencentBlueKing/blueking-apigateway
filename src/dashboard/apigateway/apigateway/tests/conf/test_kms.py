@@ -180,13 +180,32 @@ def test_missing_or_invalid_credential_never_falls_back(monkeypatch, envelope, c
         kms.get_env()
 
 
-def test_multi_tenant_does_not_require_esb(envelope, credentials, monkeypatch):
+@pytest.mark.parametrize(("multi_tenant", "enable_esb"), [("false", "false"), ("true", "true")])
+def test_disabled_esb_needs_no_credentials(envelope, credentials, monkeypatch, multi_tenant, enable_esb):
+    monkeypatch.setenv("EDITION", "ee")
+    monkeypatch.setenv("ENABLE_MULTI_TENANT_MODE", multi_tenant)
+    monkeypatch.setenv("ENABLE_ESB", enable_esb)
     del credentials["mysql"]["esb"]
     envelope(credentials)
-    with pytest.raises(ImproperlyConfigured, match=r"mysql.esb"):
+
+    settings = runpy.run_path(default.__file__)
+    assert "bkcore" not in settings["DATABASES"]
+    assert settings["DATABASES"]["default"]["USER"] == "db-user"
+
+
+@pytest.mark.parametrize(("edition", "enable_esb"), [("ee", "true"), ("ee", None), ("te", "false")])
+@pytest.mark.parametrize("missing", ["username", "password"])
+def test_enabled_esb_requires_credentials(envelope, credentials, monkeypatch, edition, enable_esb, missing):
+    monkeypatch.setenv("EDITION", edition)
+    if enable_esb is None:
+        monkeypatch.delenv("ENABLE_ESB", raising=False)
+    else:
+        monkeypatch.setenv("ENABLE_ESB", enable_esb)
+    del credentials["mysql"]["esb"][missing]
+    envelope(credentials)
+
+    with pytest.raises(ImproperlyConfigured, match=rf"mysql\.esb\.{missing}"):
         kms.get_env()
-    monkeypatch.setenv("ENABLE_MULTI_TENANT_MODE", "true")
-    assert kms.get_env().str("BK_APIGW_DATABASE_USER") == "db-user"
 
 
 @pytest.mark.parametrize(
