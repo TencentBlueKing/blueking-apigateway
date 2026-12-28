@@ -3,10 +3,18 @@ name: dashboard-front ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
+    paths: &ci-paths
+      - .github/workflows/dashboard-front.yml
+      - src/dashboard-front/**
+      - '!src/dashboard-front/**/AGENTS.md'
+      - '!src/dashboard-front/README.md'
+      - '!src/dashboard-front/docs/**/*.md'
+      - '!src/dashboard-front/.agents/**'
+      - '!src/dashboard-front/src/components/base/ag-table/README.md'
+      - '!src/dashboard-front/src/components/plugin/plugin-manage/README.md'
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
+    paths: *ci-paths
 
 jobs:
   build:

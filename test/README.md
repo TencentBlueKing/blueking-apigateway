@@ -20,10 +20,17 @@ test/l4/run.sh run fast
   共享 Dashboard [数据准备逻辑](cases/fixtures/dashboard.py)，由各自的入口调用。
 - [sync/](sync/) 存放测试网关定义及资源。L4 通过 [seed.py](l4/init/seed.py) 加载，
   L5 使用 [sync.sh](l5/sync.sh) 导入。环境专属脚本和检查分别放在 `l4/`、`l5/`。
-- [checks/](checks/) 检查两种模式共用的逻辑。无需启动环境即可运行所有 Node.js 自检：
+- [checks/](checks/) 检查两种模式共用的逻辑。
+
+## 运行脚本自检
+
+[GitHub Actions](../.github/workflows/e2e-checks.yml) 在测试目录（README 和 AGENTS 说明除外）
+或工作流本身变更时运行以下检查。自检使用 Node.js 24 和 ShellCheck，无需启动 Compose 或访问集群。
+业务回归仍按上表选择 L4 或 L5。
 
 ```bash
 node --test test/checks/*.test.js test/l4/checks/*.test.js test/l5/checks/*.test.js
+git ls-files -z -- 'test/*.sh' test/l4/external/twine | xargs -0 shellcheck
 ```
 
 ## 规范

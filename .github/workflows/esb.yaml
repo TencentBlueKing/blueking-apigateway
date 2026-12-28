@@ -3,10 +3,15 @@ name: esb ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/esb/**']
+    paths: &ci-paths
+      - .github/workflows/esb.yaml
+      - src/esb/**
+      - '!src/esb/**/AGENTS.md'
+      - '!src/esb/README.md'
+      - '!src/esb/esb/doc/readme.md'
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/esb/**']
+    paths: *ci-paths
 
 jobs:
   build:
