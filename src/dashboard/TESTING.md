@@ -43,6 +43,9 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
   仍需对应环境验证。现有 Bruno 和 BDD 要求不变。
 - `lint-check` 检查文件位置、跨层导入和显式违规调用。pytest 收集时检查数据库 Fixture 依赖、
   迁移及验收标记。L1 禁止 Django 测试类和放开数据库访问的 fixture。
+  [共享规则](apigateway/apigateway/tests/layer_fixtures.py)供 lint 和 pytest 收集检查使用。
+  [L1 目录的 fixture](apigateway/apigateway/tests/unit/conftest.py) 拦截动态获取数据库和
+  `live_server` 的请求，即使同一 worker 已在其他层启动服务或建库。
   L3 的测试函数执行期间必须有请求抵达当前 `live_server`。评审时仍需检查间接 Mock 和场景归属。
 - [匿名访问矩阵](apigateway/apigateway/tests/integration/apis/test_anonymous_access.py) 覆盖 DRF 枚举器发现的
   Dashboard 路由，包含账户信息接口。普通 Django 视图不在范围内。区分 v1、Web/v2 的错误结构。公开接口和独立 token 回调须单列行为断言。
@@ -110,6 +113,7 @@ L1 默认 4 个 worker，L3 默认单进程。L2、全量和快跑默认 `TEST_W
 迁移标记优先。各组均启用真实迁移，独立建库。入口核对完整用例 ID 和各组并集，漏跑、重复或任一组失败都会返回非零。
 各组实时输出进度。每个完成收集的 worker 独立写清单，允许崩溃后替补。
 各组结束时将实际收到 teardown 报告的用例与该组清单核对，跳过和 setup 失败也计入。
+如有差异，分别输出缺失和多出的执行次数，每类最多列出 5 个不同的用例 ID。
 各组临时缓存分开写，完成后合并失败记录供 `test-lf` 使用。清单缺失或校验失败时保留旧记录和本次已知失败。
 
 `TEST_WORKERS=0` 可单进程调试。少于 6 个 worker 或通过命令行、`PYTEST_ADDOPTS` 传入筛选、报告等参数时，

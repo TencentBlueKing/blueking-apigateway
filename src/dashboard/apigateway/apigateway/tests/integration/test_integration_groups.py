@@ -120,6 +120,7 @@ def test_worker_crash_before_scheduling_cannot_clear_unrun_failure(pytester, gro
     assert (result.ret, cache.get("cache/lastfailed", {})) == (pytest.ExitCode.USAGE_ERROR, {previous: True})
     result.stdout.fnmatch_lines(["*crashed and worker restarting disabled*"])
     result.stderr.fnmatch_lines(["*L2 group ordinary:*1 missing*"])
+    assert previous in result.stderr.str()
 
 
 def test_groups_count_setup_errors_and_skips_as_completed(pytester, group_pytest):
@@ -254,6 +255,22 @@ def test_classify_by_declared_database_dependencies(pytester):
         "test_class": "multi",
         "test_backfill": "migration",
     }
+
+
+def test_completion_error_shows_bounded_samples_with_duplicate_counts(tmp_path):
+    manifest = tmp_path / "ordinary"
+    missing = [f"test_api.py::test_missing[{i}]" for i in range(6)]
+    duplicate = "test_api.py::test_repeated"
+    manifest.with_suffix(".completed").write_text(json.dumps([duplicate] * 3))
+
+    with pytest.raises(pytest.UsageError) as error:
+        integration_groups._check_completion(manifest, [duplicate, *missing])
+
+    message = str(error.value)
+    assert "6 missing, 2 unexpected" in message
+    assert "missing: " + ", ".join(missing[:5]) in message
+    assert missing[-1] not in message
+    assert f"unexpected: {duplicate}" in message
 
 
 def test_verify_all_parameter_ids_are_assigned_once():

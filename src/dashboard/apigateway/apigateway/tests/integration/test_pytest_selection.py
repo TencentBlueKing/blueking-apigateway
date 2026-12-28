@@ -73,6 +73,8 @@ def test_migration_selection_includes_unmarked_migration_files(pytester, express
             "Django TestCase",
         ),
         ("unit", "def test_bad(django_db_blocker): pass", "database tests"),
+        ("unit", "def test_bad(django_db_setup): pass", "database tests"),
+        ("unit", "def test_bad(live_server): pass", "database tests"),
         ("unit", "def test_bad(unblock): pass", "database tests"),
         ("acceptance", "@pytest.mark.acceptance('case')\ndef test_bad(rf, live_server): pass", "client tests"),
         (
@@ -120,20 +122,27 @@ def test_rejects_misplaced_tests_at_collection(pytester, monkeypatch, layer, sou
         """
     )
     directory = pytester.mkdir(layer)
+    if layer == "unit":
+        shutil.copyfile(Path(project_tests.__file__).parent / "unit/conftest.py", directory / "conftest.py")
     (directory / "test_layer.py").write_text(f"import pytest\n{source}\n", encoding="utf-8")
     result = pytester.runpytest_inprocess("--collect-only", "--ds=apigateway.settings", "-q", "-p", "no:pretty")
     assert result.ret == pytest.ExitCode.USAGE_ERROR
     assert message in result.stderr.str()
 
 
-def test_dynamic_db_fixture_is_blocked_even_when_integration_tests_created_tables(pytester, monkeypatch):
+@pytest.mark.parametrize("warm", [False, True], ids=["unit-only", "after-integration"])
+def test_unit_rejects_dynamic_db_fixtures_even_when_cached(pytester, monkeypatch, warm):
     tests = Path(project_tests.__file__).parent
     monkeypatch.setenv("PYTHONPATH", str(tests.parents[1]), prepend=os.pathsep)
     monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     shutil.copyfile(tests / "conftest.py", pytester.path / "conftest.py")
     pytester.makeini("[pytest]\nmarkers = no_meta_schema: skip schema creation")
-    (pytester.mkdir("integration") / "test_db.py").write_text("def test_create_tables(db): pass")
-    (pytester.mkdir("unit") / "test_dynamic.py").write_text(
+    (pytester.mkdir("integration") / "test_db.py").write_text(
+        "def test_create_tables(db, live_server): assert live_server.url"
+    )
+    unit = pytester.mkdir("unit")
+    shutil.copyfile(tests / "unit/conftest.py", unit / "conftest.py")
+    (unit / "test_dynamic.py").write_text(
         """
 import pytest
 from apigateway.core.models import Gateway
@@ -145,10 +154,26 @@ def gateway_count(request):
 
 def test_dynamic(gateway_count):
     assert gateway_count >= 0
+
+@pytest.fixture
+def nested_request(request):
+    return request.getfixturevalue
+
+@pytest.mark.parametrize("name", ["live_server", "django_db_setup", "django_db_blocker"])
+def test_session_fixture(request, nested_request, name):
+    for get_fixture in (request.getfixturevalue, nested_request):
+        with pytest.raises(pytest.fail.Exception, match="database tests belong under tests/integration/"):
+            get_fixture(name)
+
+def test_allowed_fixture(request):
+    assert request.getfixturevalue("settings")
+    with pytest.raises(RuntimeError, match="Database access not allowed"):
+        Gateway.objects.count()
 """
     )
+    paths = ["integration", "unit"] if warm else ["unit"]
     result = pytester.runpytest_subprocess(
-        "integration", "unit", "--ds=apigateway.settings", "--nomigrations", "-p", "no:pretty", timeout=45
+        *paths, "--ds=apigateway.settings", "--nomigrations", "-p", "no:pretty", timeout=45
     )
-    result.assert_outcomes(passed=1, errors=1)
+    result.assert_outcomes(passed=5 if warm else 4, errors=1)
     assert "database tests belong under tests/integration/" in result.stdout.str()

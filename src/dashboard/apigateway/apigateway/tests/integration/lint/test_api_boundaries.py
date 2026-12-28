@@ -24,6 +24,9 @@ def dashboard(tmp_path):
     for filename in ("check.sh", "check_gateway_not_exist.py", "check_test_layers.py"):
         path = Path("lint") / filename
         shutil.copyfile(DASHBOARD_ROOT / path, dashboard / path)
+    rules = Path(PACKAGE) / "tests/layer_fixtures.py"
+    (dashboard / rules.parent).mkdir(parents=True)
+    shutil.copyfile(DASHBOARD_ROOT / rules, dashboard / rules)
     return dashboard
 
 

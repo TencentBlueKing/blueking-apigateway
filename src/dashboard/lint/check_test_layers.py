@@ -1,6 +1,7 @@
 """Check Dashboard test placement and explicit layer boundaries."""
 
 import ast
+import runpy
 import sys
 from importlib.util import resolve_name
 from pathlib import Path
@@ -8,15 +9,12 @@ from pathlib import Path
 PACKAGE = Path("apigateway/apigateway")
 LAYERS = {"unit", "integration", "acceptance"}
 VIEW_HELPERS = {"request_view", "request_to_view", "request_factory"}
-CLIENT_FIXTURES = {"client", "async_client", "admin_client"}
-UNIT_FIXTURES = {
-    "django_db_blocker",
-    "django_db_setup",
-    "db",
-    "transactional_db",
-    "django_db_reset_sequences",
-    "django_db_serialized_rollback",
-    "live_server",
+# Load only the pure policy module, without importing Django or changing sys.path.
+_RULES = runpy.run_path(str(Path(__file__).resolve().parents[1] / PACKAGE / "tests/layer_fixtures.py"))
+CLIENT_FIXTURES = _RULES["CLIENT_FIXTURES"]
+BLOCKED_FIXTURES = {
+    "unit": VIEW_HELPERS | _RULES["UNIT_DB_FIXTURES"],
+    "acceptance": VIEW_HELPERS | _RULES["ACCEPTANCE_FACTORIES"],
 }
 REQUEST_FACTORIES = {"RequestFactory", "AsyncRequestFactory", "APIRequestFactory"}
 DJANGO_TEST_HELPERS = {
@@ -158,13 +156,13 @@ def acceptance_call_issue(node: ast.Call, aliases: dict[str, str]) -> str | None
 
 
 def node_issue(node: ast.arg | ast.Name | ast.Attribute | ast.Call, layer: str, aliases: dict[str, str]) -> str | None:
-    blocked = VIEW_HELPERS | (UNIT_FIXTURES if layer == "unit" else {"rf", "async_rf"})
+    blocked = BLOCKED_FIXTURES[layer]
     fixture = node.arg if isinstance(node, ast.arg) else None
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "getfixturevalue":
         arg = first_argument(node, "argname")
         if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
             fixture = arg.value
-            blocked |= CLIENT_FIXTURES
+            blocked = blocked | CLIENT_FIXTURES
     if fixture in blocked:
         return f"{layer} tests cannot take the {fixture} fixture."
     if isinstance(node, ast.Name) and node.id in VIEW_HELPERS:

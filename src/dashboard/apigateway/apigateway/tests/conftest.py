@@ -49,6 +49,7 @@ from apigateway.core.models import (
 )
 from apigateway.schema.data.meta_schema import init_meta_schemas
 from apigateway.service.contexts import GatewayAuthContext
+from apigateway.tests.layer_fixtures import ACCEPTANCE_FACTORIES, CLIENT_FIXTURES, UNIT_DB_FIXTURES
 
 FAKE_USERNAME = "admin"
 
@@ -64,14 +65,6 @@ def live_server(request):
 
 
 _TEST_ROOT = Path(__file__).parent
-_UNIT_DB_FIXTURES = {
-    "db",
-    "transactional_db",
-    "django_db_setup",
-    "django_db_reset_sequences",
-    "django_db_serialized_rollback",
-    "live_server",
-}
 
 
 def _check_acceptance(item, marker, scenarios):
@@ -91,28 +84,11 @@ def _check_acceptance(item, marker, scenarios):
 
 
 def _check_unit(item):
-    # pytest-django itself requests django_db_blocker for its autouse unittest hook.
-    if (
-        item.get_closest_marker("django_db")
-        or _UNIT_DB_FIXTURES.intersection(item.fixturenames)
-        or "django_db_blocker" in item._fixtureinfo.initialnames
-        or any(
-            "django_db_blocker" in definitions[-1].argnames
-            for name, definitions in item._fixtureinfo.name2fixturedefs.items()
-            if definitions and name != "_django_setup_unittest"
-        )
-    ):
+    if item.get_closest_marker("django_db") or UNIT_DB_FIXTURES.intersection(item.fixturenames):
         raise pytest.UsageError(f"{item.nodeid}: database tests belong under tests/integration/")
     # Skip both the implicit django_db marker and seed rows. pytest-django blocks unmarked SQL.
     if not item.get_closest_marker("no_meta_schema"):
         item.add_marker(pytest.mark.no_meta_schema)
-
-
-@pytest.hookimpl(tryfirst=True)
-def pytest_fixture_setup(fixturedef, request):
-    # Dynamically requested fixtures are absent from item.fixturenames at collection.
-    if fixturedef.argname in _UNIT_DB_FIXTURES and request.node.path.is_relative_to(_TEST_ROOT / "unit"):
-        pytest.fail(f"{request.node.nodeid}: database tests belong under tests/integration/")
 
 
 def _check_layer(item, scenarios):
@@ -126,9 +102,9 @@ def _check_layer(item, scenarios):
     if layer != "integration":
         if isinstance(item.cls, type) and issubclass(item.cls, SimpleTestCase):
             raise pytest.UsageError(f"{item.nodeid}: Django TestCase belongs under tests/integration/")
-        clients = {"client", "async_client", "admin_client"}
+        clients = CLIENT_FIXTURES
         if layer == "acceptance":
-            clients.update({"rf", "async_rf"})
+            clients |= ACCEPTANCE_FACTORIES
         if clients.intersection(item.fixturenames):
             raise pytest.UsageError(f"{item.nodeid}: Django client tests belong under tests/integration/")
     if layer == "acceptance":

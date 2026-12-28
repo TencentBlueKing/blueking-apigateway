@@ -16,6 +16,8 @@ CHECK_FILE = runpy.run_path(str(GUARD))["check_file"]
         ("unit/test_x.py", "from django.test import *", "cannot import"),
         ("unit/test_x.py", "import rest_framework.test as t\nt.APIClient()", "rest_framework.test.APIClient"),
         ("unit/test_x.py", "def test_bad(django_db_blocker): pass", "django_db_blocker fixture"),
+        ("unit/test_x.py", "def test_bad(django_db_setup): pass", "django_db_setup fixture"),
+        ("unit/test_x.py", "def test_bad(live_server): pass", "live_server fixture"),
         ("unit/test_x.py", "def test_bad(client): pass", "client fixture"),
         ("unit/conftest.py", 'def foo(request): request.getfixturevalue("db")', "db fixture"),
         ("unit/test_x.py", 'request.getfixturevalue(argname="django_db_blocker")', "django_db_blocker fixture"),
@@ -144,6 +146,8 @@ def test_guard_rejects_explicit_layer_violations(tmp_path, path, source, message
             "acceptance/helpers.py",
             "def read(client): pass",
         ),
+        ("unit/test_example.py", "def test_factory(rf): pass"),
+        ("acceptance/test_example.py", "def test_scenario(live_server): pass"),
         ("utils/testing.py", "from rest_framework.test import APIRequestFactory"),
         (
             "unit/test_example.py",

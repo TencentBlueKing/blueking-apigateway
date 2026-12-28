@@ -11,6 +11,7 @@ import subprocess
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
@@ -155,10 +156,15 @@ def _check_completion(manifest, selected):
     reported = Counter(node_ids)
     expected = Counter(selected)
     if reported != expected:
-        raise pytest.UsageError(
+        missing, unexpected = expected - reported, reported - expected
+        message = (
             f"L2 group {manifest.name}: completed test IDs differ from selection "
-            f"({(expected - reported).total()} missing, {(reported - expected).total()} unexpected)"
+            f"({missing.total()} missing, {unexpected.total()} unexpected)"
         )
+        for label, diff in (("missing", missing), ("unexpected", unexpected)):
+            if diff:
+                message += f"\n{label}: " + ", ".join(islice(diff, 5))
+        raise pytest.UsageError(message)
 
 
 def _print_group_output(message):
