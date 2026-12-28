@@ -41,3 +41,4 @@ services:
       L4_PERMISSION_TIMEOUT_MS: "170000"
     volumes:
       - ./bruno/full.bru:/l4/full.bru:ro
+      - ./bruno/native-disable-history.bru:/l4/native-disable-history.bru:ro
