@@ -69,12 +69,14 @@
               theme="primary"
               size="small"
             />
-            <p
-              v-bk-overflow-tips
+            <BkOverflowTitle
+              :key="allowApplyHint"
+              type="tips"
+              resizeable
               class="public-hint"
             >
               {{ allowApplyHint }}
-            </p>
+            </BkOverflowTitle>
           </div>
         </div>
       </div>
@@ -193,14 +195,12 @@ defineExpose({ formData });
   }
 
   .public-hint {
+    flex: 1;
     min-width: 0;
     margin: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-size: var(--ag-font-size-xs);
     line-height: 18px;
     color: var(--ag-text-muted);
-    white-space: nowrap;
   }
 }
 </style>

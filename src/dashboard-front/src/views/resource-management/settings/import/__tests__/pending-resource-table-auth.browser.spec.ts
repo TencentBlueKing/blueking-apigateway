@@ -127,9 +127,6 @@ const mountPendingTable = async (options: IMountPendingTableOptions = {}) => {
         BkPopConfirm: PopConfirm,
         BkSwitcher: Switcher,
       },
-      directives: {
-        'bk-overflow-tips': {},
-      },
     },
   });
 
