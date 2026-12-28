@@ -37,7 +37,7 @@
           <div
             v-bk-tooltips="{
               content: skill.name,
-              placement: 'top-start',
+              placement: 'right-start',
               disabled: !isRootNameOverflow,
             }"
             class="tree-row"
@@ -64,7 +64,7 @@
               v-if="row.type === 'dir'"
               v-bk-tooltips="{
                 content: `${skill.name}/${row.path}`,
-                placement: 'top-start',
+                placement: 'right-start',
               }"
               class="tree-row"
               :style="{ paddingLeft: `${8 + row.depth * 16}px` }"
@@ -81,7 +81,7 @@
               v-else
               v-bk-tooltips="{
                 content: `${skill.name}/${row.path}`,
-                placement: 'top-start',
+                placement: 'right-start',
               }"
               class="tree-row"
               :class="{ active: row.path === selectedPath }"
@@ -462,9 +462,6 @@ watch(rootNameRef, (el, _prev, onCleanup) => {
     overflow: auto;
 
     @include custom-scrollbar;
-
-    // Skill 包内文件按正文口径展示，字号与上方路径栏一致，不再比路径栏更大；
-    // 各级标题保留字号差（18 / 14 / 13 / 12），否则一级与二级标题看起来一样大
 
     :deep(.ag-markdown-view) {
       font-size: var(--ag-font-size-xs) !important;

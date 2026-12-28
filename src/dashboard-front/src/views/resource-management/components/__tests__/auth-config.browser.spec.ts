@@ -44,6 +44,7 @@ interface IMountAuthConfigOptions {
     AUTH_PERSONAL_TOKEN?: string
     GUIDE?: string
   }
+  containerWidth?: string
 }
 
 const AUTH_EXTRA_COMPONENTS = {
@@ -51,10 +52,6 @@ const AUTH_EXTRA_COMPONENTS = {
   BkCheckbox: Checkbox,
   BkCheckboxGroup: Checkbox.Group,
   BkSwitcher: Switcher,
-};
-
-const AUTH_EXTRA_DIRECTIVES = {
-  'bk-overflow-tips': {},
 };
 
 // 真实浏览器中 position: fixed 元素 offsetParent 为 null，统一用样式与几何尺寸判定可见性
@@ -115,6 +112,7 @@ const mountAuthConfig = async (options: IMountAuthConfigOptions = {}) => {
     detail = {},
     gatewayId = 42,
     docLinks = {},
+    containerWidth,
   } = options;
 
   const router = await createTestRouter(gatewayId);
@@ -138,11 +136,15 @@ const mountAuthConfig = async (options: IMountAuthConfigOptions = {}) => {
       envStore.env.DOC_LINKS.AUTH_PERSONAL_TOKEN = docLinks.AUTH_PERSONAL_TOKEN ?? '';
       envStore.env.DOC_LINKS.GUIDE = docLinks.GUIDE ?? '';
 
-      return () => h(AuthConfig, {
+      const renderAuthConfig = () => h(AuthConfig, {
         ref: authConfigRef,
         detail: detailState.value,
         editingExisting: editingExistingState.value,
       });
+
+      return () => (containerWidth
+        ? h('div', { style: { width: containerWidth } }, [renderAuthConfig()])
+        : renderAuthConfig());
     },
   });
 
@@ -150,7 +152,6 @@ const mountAuthConfig = async (options: IMountAuthConfigOptions = {}) => {
     global: {
       plugins: [router],
       components: AUTH_EXTRA_COMPONENTS,
-      directives: AUTH_EXTRA_DIRECTIVES,
     },
   });
 
@@ -930,12 +931,49 @@ describe('ResourceManagement / AuthConfig 浏览器组件测试', () => {
         global: {
           plugins: [router],
           components: AUTH_EXTRA_COMPONENTS,
-          directives: AUTH_EXTRA_DIRECTIVES,
         },
       });
 
       expect(screen.container.querySelector('.resource-auth-selector')?.classList.contains('is-compact')).toBe(true);
       expect(screen.container.querySelector('.auth-config')?.classList.contains('is-compact')).toBe(true);
+    });
+  });
+
+  describe('溢出提示与零 Vue 告警回归', () => {
+    it('不注入自定义指令 stub 时，挂载 AuthConfig 与 ResourceAuthSelector 不产生未解析指令告警，且窄容器下可弹出溢出提示', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      const { screen } = await mountAuthConfig({
+        isV2: true,
+        containerWidth: '360px',
+        detail: {
+          is_public: true,
+          allow_apply_permission: true,
+          auth_config: {
+            ...DEFAULT_AUTH_CONFIG,
+            auth_verified_required: true,
+            app_verified_required: true,
+          },
+        },
+      });
+
+      await nextTick();
+      const vueWarnings = warnSpy.mock.calls
+        .map(args => args.map(String).join(' '))
+        .filter(msg => msg.includes('[Vue warn]'));
+      expect(vueWarnings).toEqual([]);
+
+      // 窄容器下 AuthConfig 提示文本应经 BkOverflowTitle 发生单行截断并允许 hover 展示气泡
+      const hintText = screen.container.querySelector<HTMLElement>('.public-hint .text-ov');
+      expect(hintText).not.toBeNull();
+      expect(hintText!.offsetWidth).toBeLessThan(hintText!.scrollWidth);
+
+      await vi.waitFor(() => {
+        hintText!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+        const visiblePopovers = [...document.querySelectorAll<HTMLElement>('.bk-popover.bk-pop2-content')]
+          .filter(el => isElementVisible(el) && el.textContent?.includes('蓝鲸应用可在开发者中心申请本资源权限'));
+        expect(visiblePopovers.length).toBeGreaterThan(0);
+      }, { timeout: 2500 });
     });
   });
 });

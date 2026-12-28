@@ -24,7 +24,7 @@ publication, tests and API documentation.
   `--force` handling, which deletes and rebuilds projections.
 
 Cover affected model and manager constraints, kinds, configuration, encryption
-and masking in [core tests](../tests/core/). Contract changes also need the
+and masking in [core tests (unit)](../tests/unit/core/) and [core tests (integration)](../tests/integration/core/). Contract changes also need the
 affected API, service and controller tests. For migrations run
 `uv run make test-migrations` and check affected ordinary behavior as described
 in [TESTING.md](../../../TESTING.md). Fast tests exclude migrations.
