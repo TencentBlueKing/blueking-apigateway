@@ -32,3 +32,13 @@ Keep all four sections in order, even for small changes. Check the original
 request or issue, the full diff against the target branch and the verification
 evidence. Flag any gaps or discrepancies. Never infer intent from commit
 messages alone or claim results you have not verified.
+
+In `需求`, explain in your own words what you think the user wants to achieve,
+what gets in their way, and what outcome would solve the problem. If the
+request is ambiguous, explain which interpretation you chose and why. Flag
+unconfirmed assumptions that shaped the implementation so reviewers can spot
+misunderstandings. Avoid copying the request or summarizing the diff here.
+
+The suggested lengths are flexible. In `改动说明`, `改动边界`, and `验证`,
+prefer short bullet lists. Lead with the most important point in each
+section and keep each bullet to one idea.
