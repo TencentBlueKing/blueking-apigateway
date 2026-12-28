@@ -52,6 +52,7 @@ from apigateway.apps.rbac.models import GatewayMember
 from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, PublishSourceEnum, StageStatusEnum
 from apigateway.core.models import Gateway, Release, ReleaseHistory, Stage
+from apigateway.service.event import PublishEventReporter
 from apigateway.tests.utils.testing import get_response_json, load_required_json
 
 
@@ -1971,6 +1972,40 @@ class TestGatewayUpdateStatusApi:
             op_object_id=mcp_server.id,
         )
         assert mcp_server_audit_log.comment == "网关停用，同步停用其 MCP Server"
+
+    def test_enable_waits_for_programmable_disable(self, request_view, fake_gateway, fake_release, mocker):
+        fake_gateway.name = "bp-disable-in-progress"
+        fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+        fake_gateway.status = GatewayStatusEnum.INACTIVE.value
+        fake_gateway.save()
+        history = ReleaseHistory.objects.create(
+            gateway=fake_gateway,
+            stage=fake_release.stage,
+            resource_version=fake_release.resource_version,
+            source=PublishSourceEnum.GATEWAY_DISABLE.value,
+        )
+        publish = mocker.patch("apigateway.apis.v2.inner.views.trigger_gateway_publish")
+
+        def enable():
+            return request_view(
+                method="PUT",
+                view_name="openapi.v2.inner.gateway.update_status",
+                path_params={"gateway_name": fake_gateway.name},
+                gateway=fake_gateway,
+                app=mock.MagicMock(app_code="test"),
+                data={"status": GatewayStatusEnum.ACTIVE.value},
+            )
+
+        response = enable()
+        assert response.status_code == 400
+        assert response.json()["error"]["code"] == "FAILED_PRECONDITION"
+        fake_gateway.refresh_from_db()
+        assert not fake_gateway.is_active
+        publish.assert_not_called()
+
+        PublishEventReporter.report_config_validate_failure(history, "offline failed")
+        assert enable().status_code == 204
+        publish.assert_called_once()
 
     def test_enable_gateway_success(self, request_to_view, request_factory, fake_gateway, mocker):
         """测试启用 bp- 开头的网关成功"""

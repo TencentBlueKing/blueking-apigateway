@@ -19,6 +19,7 @@
 from unittest.mock import Mock
 
 import pytest
+from django.db import IntegrityError, transaction
 from django_dynamic_fixture import G
 
 from apigateway.controller.constants import DELETE_PUBLISH_ID
@@ -28,8 +29,9 @@ from apigateway.controller.tasks.syncing import (
     rolling_update_release,
     wait_another_release_done,
 )
-from apigateway.core.constants import PublishSourceEnum
-from apigateway.core.models import ReleaseHistory
+from apigateway.core.constants import PublishSourceEnum, StageStatusEnum
+from apigateway.core.models import PublishEvent, ReleaseHistory, Stage
+from apigateway.service.event import PublishEventReporter
 
 
 class TestDistributeGlobalResources:
@@ -96,70 +98,68 @@ class TestDistributeGlobalResources:
         distributor_cls.assert_not_called()
 
 
-def test_rolling_update_success_reconciles_gateway(mocker):
-    gateway = Mock(id=1)
-    stage = Mock()
-    release = Mock(id=2, gateway=gateway, stage=stage)
-    history = Mock(created_by="admin", source=PublishSourceEnum.GATEWAY_ENABLE.value)
-    data_plane = Mock(id=3, name="plane-1")
-    mocker.patch("apigateway.controller.tasks.syncing.Release.objects.get", return_value=release)
-    mocker.patch(
-        "apigateway.controller.tasks.syncing.ReleaseHistory.objects.get",
-        return_value=history,
+@pytest.mark.django_db(transaction=True)
+def test_rolling_update_success_reconciles_gateway(mocker, fake_release, default_data_plane):
+    history = ReleaseHistory.objects.create(
+        gateway=fake_release.gateway,
+        stage=fake_release.stage,
+        resource_version=fake_release.resource_version,
+        source=PublishSourceEnum.GATEWAY_ENABLE.value,
+        data_plane=default_data_plane,
+        created_by="admin",
     )
-    mocker.patch(
-        "apigateway.controller.tasks.syncing.DataPlane.objects.get",
-        return_value=data_plane,
-    )
-    mocker.patch("apigateway.controller.tasks.syncing.wait_another_release_done")
+    Stage.objects.filter(pk=history.stage_id).update(status=StageStatusEnum.INACTIVE.value)
     distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor").return_value
     distributor.distribute.return_value = (True, "")
-    mocker.patch("apigateway.controller.tasks.syncing.PublishEventReporter")
     reconcile = mocker.patch(
         "apigateway.controller.tasks.syncing.OAuth2BuiltinPermissionReconciler"
     ).return_value.reconcile_gateway
+    observed = []
+    save_stage = Stage.save
 
-    result = rolling_update_release(
-        gateway_id=1,
-        publish_id=4,
-        release_id=2,
-        data_plane_id=3,
+    def observe_activation(stage, *args, **kwargs):
+        save_stage(stage, *args, **kwargs)
+        # A delayed revoke must see the new success event as soon as activation is committed.
+        transaction.on_commit(
+            lambda: observed.append(
+                PublishEvent.objects.filter(
+                    publish=history, name="distribute_configuration", status="success"
+                ).exists()
+            )
+        )
+
+    mocker.patch.object(Stage, "save", observe_activation)
+    assert rolling_update_release(history.gateway_id, history.pk, fake_release.pk, default_data_plane.pk)
+    fake_release.stage.refresh_from_db()
+    assert fake_release.stage.is_active
+    assert observed == [True]
+    reconcile.assert_called_once_with(fake_release.gateway)
+
+
+def test_revoke_success_reconciles_after_stage_becomes_inactive(mocker, fake_release, default_data_plane):
+    history = ReleaseHistory.objects.create(
+        gateway=fake_release.gateway,
+        stage=fake_release.stage,
+        resource_version=fake_release.resource_version,
+        source=PublishSourceEnum.GATEWAY_DISABLE.value,
+        data_plane=default_data_plane,
     )
-
-    assert result is True
-    reconcile.assert_called_once_with(gateway)
-
-
-def test_revoke_success_reconciles_after_stage_becomes_inactive(mocker):
-    gateway = Mock(id=1, pk=1)
-    stage = Mock()
-    release = Mock(id=2, gateway=gateway, stage=stage)
-    history = Mock(pk=4, gateway_id=1)
-    data_plane = Mock(id=3, name="plane-1")
-    mocker.patch("apigateway.controller.tasks.syncing.lock_publish_gateway", return_value=gateway)
-    locked = mocker.patch("apigateway.controller.tasks.syncing.Release.objects.select_for_update")
-    locked.return_value.get.return_value = release
-    mocker.patch(
-        "apigateway.controller.tasks.syncing.ReleaseHistory.objects.get",
-        return_value=history,
-    )
-    mocker.patch(
-        "apigateway.controller.tasks.syncing.DataPlane.objects.get",
-        return_value=data_plane,
-    )
-    mocker.patch("apigateway.controller.tasks.syncing.wait_another_release_done")
     distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor").return_value
     distributor.revoke.return_value = (True, "")
-    mocker.patch("apigateway.controller.tasks.syncing.PublishEventReporter")
     reconcile = mocker.patch(
         "apigateway.controller.tasks.syncing.OAuth2BuiltinPermissionReconciler"
     ).return_value.reconcile_gateway
 
-    result = revoke_release(release_id=2, publish_id=4, data_plane_id=3)
+    statuses = []
 
-    assert result is True
-    stage.save.assert_called_once_with(update_fields=["status", "updated_time"])
-    reconcile.assert_called_once_with(gateway)
+    def check_deactivated(gateway):
+        fake_release.stage.refresh_from_db()
+        statuses.append(fake_release.stage.is_active)
+
+    reconcile.side_effect = check_deactivated
+    assert revoke_release(fake_release.pk, history.pk, default_data_plane.pk)
+    reconcile.assert_called_once_with(fake_release.gateway)
+    assert statuses == [False]
 
 
 def test_delete_revoke_does_not_reconcile_before_release_is_deleted(mocker):
@@ -206,3 +206,95 @@ def test_delayed_revoke_after_delete_never_calls_distributor(mocker, default_dat
     distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor")
     assert revoke_release(release_id=999999, publish_id=999999, data_plane_id=default_data_plane.pk) is False
     distributor.assert_not_called()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("outcome", ["success", "failure", "stage_save_error"])
+def test_revoke_preserves_distribution_result(mocker, fake_release, default_data_plane, outcome):
+    history = ReleaseHistory.objects.create(
+        gateway=fake_release.gateway,
+        stage=fake_release.stage,
+        resource_version=fake_release.resource_version,
+        source=PublishSourceEnum.GATEWAY_DISABLE.value,
+        data_plane=default_data_plane,
+    )
+    PublishEventReporter.report_create_publish_task_doing(history)
+    distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor").return_value
+    distributor.revoke.return_value = (outcome != "failure", "etcd rejected revoke")
+    reconcile = mocker.patch("apigateway.controller.tasks.syncing.OAuth2BuiltinPermissionReconciler")
+    if outcome == "stage_save_error":
+        committed = []
+
+        def distribute(*args, **kwargs):
+            transaction.on_commit(lambda: committed.append(True))
+            return True, ""
+
+        distributor.revoke.side_effect = distribute
+
+        def abort_transaction(*args, **kwargs):
+            # Even a full rollback of the stage transaction must leave the distribution result intact.
+            assert transaction.get_connection().in_atomic_block
+            assert committed == [True]
+            raise IntegrityError("stage update failed")
+
+        mocker.patch.object(Stage, "save", side_effect=abort_transaction)
+        with pytest.raises(IntegrityError, match="stage update failed"):
+            revoke_release(fake_release.pk, history.pk, default_data_plane.pk)
+    else:
+        assert revoke_release(fake_release.pk, history.pk, default_data_plane.pk) is (outcome == "success")
+
+    distributor.revoke.assert_called_once()
+    fake_release.stage.refresh_from_db()
+    assert fake_release.stage.is_active is (outcome != "success")
+    assert reconcile.called is (outcome == "success")
+    events = PublishEvent.objects.filter(publish=history).order_by("pk").values_list("name", "status")
+    assert list(events) == [
+        ("generate_release_task", "doing"),
+        ("generate_release_task", "success"),
+        ("distribute_configuration", "doing"),
+        ("distribute_configuration", "failure" if outcome == "failure" else "success"),
+    ]
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("source", [PublishSourceEnum.GATEWAY_ENABLE, PublishSourceEnum.VERSION_PUBLISH])
+def test_new_activation_before_revoke_stage_update_wins(mocker, fake_release, default_data_plane, source):
+    history = ReleaseHistory.objects.create(
+        gateway=fake_release.gateway,
+        stage=fake_release.stage,
+        resource_version=fake_release.resource_version,
+        source=PublishSourceEnum.GATEWAY_DISABLE.value,
+        data_plane=default_data_plane,
+    )
+
+    def activate():
+        newer = ReleaseHistory.objects.create(
+            gateway=history.gateway,
+            stage=history.stage,
+            resource_version=history.resource_version,
+            source=source.value,
+            data_plane=default_data_plane,
+        )
+        if source == PublishSourceEnum.GATEWAY_ENABLE:
+            PublishEventReporter.report_distribute_config_success(newer)
+        else:
+            PublishEvent.objects.create(
+                gateway=history.gateway,
+                stage=history.stage,
+                publish=newer,
+                name="load_configuration",
+                status="success",
+                step=5,
+            )
+        Stage.objects.filter(pk=history.stage_id).update(status=StageStatusEnum.ACTIVE.value)
+
+    def distribute(*args, **kwargs):
+        transaction.on_commit(activate)
+        return True, ""
+
+    distributor = mocker.patch("apigateway.controller.tasks.syncing.GatewayResourceDistributor").return_value
+    distributor.revoke.side_effect = distribute
+    mocker.patch("apigateway.controller.tasks.syncing.OAuth2BuiltinPermissionReconciler")
+    assert revoke_release(fake_release.pk, history.pk, default_data_plane.pk)
+    fake_release.stage.refresh_from_db()
+    assert fake_release.stage.is_active

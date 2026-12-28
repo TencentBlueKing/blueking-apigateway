@@ -15,6 +15,7 @@
 # We undertake not to change the open source license (MIT license) applicable
 # to the current version of the project delivered to anyone in the future.
 #
+from types import SimpleNamespace
 from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
@@ -37,6 +38,8 @@ from apigateway.apps.mcp_server.tasks import (
 from apigateway.core.constants import (
     PublishEventNameTypeEnum,
     PublishEventStatusEnum,
+    PublishSourceEnum,
+    StageStatusEnum,
 )
 from apigateway.core.models import Gateway, PublishEvent, Release, ReleaseHistory, ResourceVersion, Stage
 
@@ -297,6 +300,49 @@ class TestSyncMcpServerAfterRelease:
             )
 
         assert result.successful()
+        assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
+
+    @pytest.mark.parametrize("source", [PublishSourceEnum.STAGE_DISABLE, PublishSourceEnum.GATEWAY_DISABLE])
+    def test_disable_history_completes_without_waiting_or_writing(
+        self, fake_gateway, fake_stage, release_history, source
+    ):
+        # A task queued before the upgrade can still target the completed disable history.
+        release_history.source = source.value
+        release_history.save(update_fields=["source"])
+        fake_stage.status = StageStatusEnum.INACTIVE.value
+        fake_stage.save(update_fields=["status"])
+        G(
+            PublishEvent,
+            gateway=fake_gateway,
+            stage=fake_stage,
+            publish=release_history,
+            name=PublishEventNameTypeEnum.LOAD_CONFIGURATION.value,
+            status=PublishEventStatusEnum.SUCCESS.value,
+        )
+        elapsed = 0.0
+
+        def advance_time(seconds):
+            nonlocal elapsed
+            elapsed += seconds
+
+        with patch(
+            "apigateway.service.release.wait.time",
+            SimpleNamespace(monotonic=lambda: elapsed, sleep=advance_time),
+        ):
+            result = sync_mcp_server_after_release.apply(
+                kwargs={
+                    "gateway_id": fake_gateway.id,
+                    "gateway_name": fake_gateway.name,
+                    "stage_id": fake_stage.id,
+                    "stage_name": fake_stage.name,
+                    "release_history_id": release_history.id,
+                    "mcp_servers_data": [{"name": "s1", "status": MCPServerStatusEnum.ACTIVE.value}],
+                },
+                throw=False,
+            )
+
+        assert result.successful(), result.result
+        assert elapsed == 0
         assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
 
     def test_write_failure_marks_task_failed_and_rolls_back(self, fake_gateway, fake_stage, release_history):

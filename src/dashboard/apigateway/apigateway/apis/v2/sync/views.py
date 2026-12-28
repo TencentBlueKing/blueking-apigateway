@@ -722,13 +722,24 @@ class GatewayMcpServerSyncViewSet(generics.CreateAPIView):
         # 检查当前环境是否正在发布
         stage_release_status = ReleaseHandler.batch_get_stage_release_status([stage.id])
         stage_status_info = stage_release_status.get(stage.id, {})
-        is_releasing = stage_status_info.get("status") in (
+        publish_status = stage_status_info.get("status")
+        is_releasing = publish_status in (
             ReleaseHistoryStatusEnum.DOING.value,
             ReleaseStatusEnum.PENDING.value,
         )
+        if (
+            is_releasing
+            or (publish_status == ReleaseHistoryStatusEnum.SUCCESS.value and not request.gateway.is_active)
+        ) and ReleaseHistory.objects.filter(
+            pk=stage_status_info["publish_id"],
+            source__in=(PublishSourceEnum.STAGE_DISABLE.value, PublishSourceEnum.GATEWAY_DISABLE.value),
+        ).exists():
+            raise error_codes.FAILED_PRECONDITION.format(
+                _("网关或环境正在下架或已停用，请重新发布后再同步 MCP Server。"), replace=True
+            )
 
         if (
-            stage_status_info.get("status") == ReleaseHistoryStatusEnum.SUCCESS.value
+            publish_status == ReleaseHistoryStatusEnum.SUCCESS.value
             and resource_version_id
             and request.gateway.is_active
             and (

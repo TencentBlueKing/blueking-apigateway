@@ -20,6 +20,7 @@ import uuid
 
 from celery import shared_task
 from django.db import transaction
+from django.db.models import Q
 
 from apigateway.apps.data_plane.models import DataPlane
 from apigateway.common.constants import RELEASE_GATEWAY_INTERVAL_SECOND
@@ -28,10 +29,12 @@ from apigateway.controller.distributor.etcd import GatewayResourceDistributor, G
 from apigateway.controller.oauth2_builtin import OAuth2BuiltinPermissionReconciler
 from apigateway.controller.release_logger import ReleaseProcedureLogger
 from apigateway.core.constants import (
+    PublishEventEnum,
+    PublishEventStatusEnum,
     PublishSourceEnum,
     StageStatusEnum,
 )
-from apigateway.core.models import Release, ReleaseHistory
+from apigateway.core.models import PublishEvent, Release, ReleaseHistory, Stage
 from apigateway.service.event import PublishEventReporter
 from apigateway.service.release import lock_publish_gateway, wait_release_done
 from apigateway.utils.time import now_datetime
@@ -136,18 +139,19 @@ def rolling_update_release(gateway_id: int, publish_id: int, release_id: int, da
         release.updated_by = release_history.created_by if release_history else "admin"
         release.save()
 
-        # FIXME: in the future
-        # if CLI_SYNC, would not change the stage status; and gateway status inactive would not come here
-        # has a pre check _pre_publish_check_is_gateway_ready_for_releasing
-        # only gateway enable would come here
-        # 如果是网关启用，需要更新环境状态
-        # NOTE: 网关启用，只要有一套 dp 发布成功，stage status 就是成功 => 目前是可接受到，只有灰度期间会存在一个网关绑定两个数据面
+        # An enable on any data plane activates the stage. A delayed revoke
+        # must observe the activation and its success event together.
         if release_history and release_history.source == PublishSourceEnum.GATEWAY_ENABLE.value:
-            stage = release.stage
-            stage.status = StageStatusEnum.ACTIVE.value
-            stage.save()
-
-        PublishEventReporter.report_distribute_config_success(release_history)
+            with transaction.atomic():
+                if lock_publish_gateway(gateway_id) is None:
+                    logger.info("Gateway deleted before activation, publish_id=%d", publish_id)
+                    return False
+                stage = release.stage
+                stage.status = StageStatusEnum.ACTIVE.value
+                stage.save(update_fields=["status", "updated_time"])
+                PublishEventReporter.report_distribute_config_success(release_history)
+        else:
+            PublishEventReporter.report_distribute_config_success(release_history)
         procedure_logger.info("distribute succeeded")
         try:
             OAuth2BuiltinPermissionReconciler().reconcile_gateway(release.gateway)
@@ -231,14 +235,10 @@ def revoke_release(release_id: int, publish_id: int, data_plane_id: int):
             PublishEventReporter.report_distribute_config_success(release_history)
             procedure_logger.info("revoke succeeded")
 
-            # NOTE: 如果一个网关绑定多个数据面，这里下架的时候，for loop 下架每个数据面，但是一个成功就会将环境置为 inactive
-            # 目前是可以接受到的，只有灰度期间会存在一个网关绑定两个数据面
-            # 修改对应环境状态
-            stage = release.stage
-            stage.status = StageStatusEnum.INACTIVE.value
-            stage.save(update_fields=["status", "updated_time"])
-
     if is_success:
+        # Commit the distribution result first. An error or deadlock saving
+        # the stage must fail this task without erasing or repeating the etcd write.
+        _deactivate_stage_after_revoke(release_history)
         try:
             OAuth2BuiltinPermissionReconciler().reconcile_gateway(release.gateway)
         except Exception:
@@ -249,6 +249,30 @@ def revoke_release(release_id: int, publish_id: int, data_plane_id: int):
             )
 
     return is_success
+
+
+@transaction.atomic
+def _deactivate_stage_after_revoke(history: ReleaseHistory) -> None:
+    """One successful data plane suffices, unless a newer activation won the commit gap."""
+    if lock_publish_gateway(history.gateway_id) is None:
+        return
+    stage = Stage.objects.select_for_update().filter(gateway_id=history.gateway_id, pk=history.stage_id).first()
+    if stage is None:
+        return
+    if PublishEvent.objects.filter(
+        Q(publish__source=PublishSourceEnum.VERSION_PUBLISH.value, name=PublishEventEnum.LOAD_CONFIGURATION.value)
+        | Q(
+            publish__source=PublishSourceEnum.GATEWAY_ENABLE.value,
+            name=PublishEventEnum.DISTRIBUTE_CONFIGURATION.value,
+        ),
+        stage_id=history.stage_id,
+        publish_id__gt=history.pk,
+        status=PublishEventStatusEnum.SUCCESS.value,
+    ).exists():
+        logger.info("Skip superseded revoke, publish_id=%d", history.pk)
+        return
+    stage.status = StageStatusEnum.INACTIVE.value
+    stage.save(update_fields=["status", "updated_time"])
 
 
 def wait_another_release_done(release_history: ReleaseHistory, data_plane_id: int):

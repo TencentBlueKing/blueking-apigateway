@@ -836,8 +836,17 @@ get('/backend/gateways/{gateway_id}/', 'Dashboard shows disabled status', v => (
 }), { name: "Dashboard shows disabled status" });
 webMcpStatus(0);
 dataplane('admin', 'prod', 'echo', 'admin', 404);
+add('POST', s + 'stages/{stage_name}/mcp-servers/', 'Reject MCP sync while the gateway is disabled', v => ({
+  path: { ...gateway(v, 'admin'), stage_name: 'prod' },
+  body: { mcp_servers: [{ name: 'during-disable', description: 'Disabled gateway fixture', status: 1,
+    resource_names: ['echo'], is_public: true }] },
+  status: 400, error: 'FAILED_PRECONDITION',
+}));
 status('admin', 1);
 dataplane('admin', 'prod', 'echo', 'admin');
+get('/inner/mcp-servers/-/lookup/', 'Rejected MCP sync remains absent after the gateway is enabled', v => ({
+  query: { names: serverName(v, 'admin', 'during-disable', 'prod') },
+}), { name: "Missing MCP lookup returns no result" });
 cleanup('admin');
 get(i, 'Deleted gateway is no longer readable', v => ({ path: gateway(v, 'admin'), status: 404 }));
 get('/inner/gateways/-/lookup/', 'Deleted gateway is absent from lookup', v => ({

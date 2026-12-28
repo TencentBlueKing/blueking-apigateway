@@ -50,6 +50,7 @@ from apigateway.biz.gateway import GatewayHandler
 from apigateway.core.constants import (
     BackendKindEnum,
     GatewayKindEnum,
+    GatewayStatusEnum,
     GatewayTypeEnum,
     PublishEventEnum,
     PublishEventNameTypeEnum,
@@ -1564,6 +1565,79 @@ class TestSyncApi:
         else:
             assert resp.json()["error"]["code"] == "FAILED_PRECONDITION"
             defer.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("source", "event"),
+        [
+            (PublishSourceEnum.STAGE_DISABLE, None),
+            (PublishSourceEnum.STAGE_DISABLE, PublishEventEnum.DISTRIBUTE_CONFIGURATION),
+            (PublishSourceEnum.GATEWAY_DISABLE, None),
+            (PublishSourceEnum.GATEWAY_DISABLE, PublishEventEnum.DISTRIBUTE_CONFIGURATION),
+            # The final report can be visible before the control plane marks the stage inactive.
+            (PublishSourceEnum.GATEWAY_DISABLE, PublishEventEnum.LOAD_CONFIGURATION),
+        ],
+    )
+    def test_mcp_server_sync_rejects_disable_history(
+        self,
+        request_view,
+        mocker,
+        fake_gateway,
+        fake_stage,
+        fake_resource,
+        fake_resource_schema_with_body,
+        fake_release_v2,
+        disable_app_permission,
+        source,
+        event,
+    ):
+        fake_gateway.name = "test"
+        if source == PublishSourceEnum.GATEWAY_DISABLE:
+            fake_gateway.status = GatewayStatusEnum.INACTIVE.value
+        fake_gateway.save()
+        fake_stage.name = "test"
+        if source == PublishSourceEnum.STAGE_DISABLE or event == PublishEventEnum.DISTRIBUTE_CONFIGURATION:
+            fake_stage.status = StageStatusEnum.INACTIVE.value
+        fake_stage.save()
+        make_resource_schema_version(fake_release_v2.resource_version)
+        history = ReleaseHistory.objects.create(
+            gateway=fake_gateway,
+            stage=fake_stage,
+            resource_version=fake_release_v2.resource_version,
+            source=source.value,
+        )
+        if event:
+            name = event.value
+            PublishEvent.objects.create(
+                gateway=fake_gateway,
+                stage=fake_stage,
+                publish=history,
+                name=name,
+                step=PublishEventNameTypeEnum.get_event_step(name),
+                status=PublishEventStatusEnum.SUCCESS.value,
+            )
+
+        defer = mocker.patch("apigateway.apis.v2.sync.views.sync_mcp_server_after_release.delay")
+        resp = request_view(
+            method="POST",
+            view_name="openapi.v2.sync.gateway.stages.mcp_servers.sync",
+            path_params={"gateway_name": fake_gateway.name, "stage_name": fake_stage.name},
+            gateway=fake_gateway,
+            data={
+                "mcp_servers": [
+                    {
+                        "name": "server1",
+                        "resource_names": [fake_resource.name],
+                        "description": "MCP server",
+                        "status": 1,
+                    }
+                ],
+            },
+        )
+
+        assert resp.status_code == 400, resp.json()
+        assert resp.json()["error"]["code"] == "FAILED_PRECONDITION"
+        defer.assert_not_called()
+        assert not MCPServer.objects.filter(gateway=fake_gateway, stage=fake_stage).exists()
 
     @pytest.mark.parametrize("outcome", ["ready", "timeout", "superseded", "same_version", "disabled"])
     def test_mcp_server_sync_runs_only_for_the_requested_release(

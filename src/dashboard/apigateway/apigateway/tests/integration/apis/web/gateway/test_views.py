@@ -18,10 +18,12 @@
 from unittest.mock import ANY, patch
 
 import pytest
+from django.db import connection
 from django_dynamic_fixture import G
 
 from apigateway.apps.audit.constants import OpObjectTypeEnum
 from apigateway.apps.audit.models import AuditEventLog
+from apigateway.apps.data_plane.constants import DataPlaneStatusEnum
 from apigateway.apps.data_plane.models import DataPlane, GatewayDataPlaneBinding
 from apigateway.apps.gateway.models import GatewayAppBinding
 from apigateway.apps.mcp_server.constants import MCPServerStatusEnum
@@ -29,8 +31,17 @@ from apigateway.apps.mcp_server.models import MCPServer
 from apigateway.apps.rbac.constants import GatewayRoleEnum
 from apigateway.apps.rbac.models import GatewayMember
 from apigateway.biz.gateway import GatewayHandler
-from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, StageStatusEnum
-from apigateway.core.models import JWT, Gateway, GatewayRelatedApp, Release, ResourceVersion, Stage
+from apigateway.core.constants import GatewayKindEnum, GatewayStatusEnum, PublishSourceEnum, StageStatusEnum
+from apigateway.core.models import (
+    JWT,
+    Gateway,
+    GatewayRelatedApp,
+    PublishEvent,
+    Release,
+    ReleaseHistory,
+    ResourceVersion,
+    Stage,
+)
 from apigateway.service.gateway_jwt import GatewayJWTHandler
 from apigateway.tests.utils.testing import create_user
 
@@ -626,6 +637,61 @@ class TestGatewayRetrieveUpdateDestroyApi:
 
 
 class TestGatewayUpdateStatusApi:
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("fail_at", [None, 1, 2])
+    def test_programmable_disable_commits_before_paas_offline(
+        self, mocker, request_view, fake_gateway, fake_release, fail_at
+    ):
+        fake_gateway.kind = GatewayKindEnum.PROGRAMMABLE.value
+        fake_gateway.save()
+        stage = G(Stage, gateway=fake_gateway, name="prod", status=StageStatusEnum.ACTIVE.value)
+        G(Release, gateway=fake_gateway, stage=stage, resource_version=fake_release.resource_version)
+        plane = G(DataPlane, name="online", status=DataPlaneStatusEnum.ACTIVE.value)
+        GatewayDataPlaneBinding.objects.bind_gateway_to_data_plane(fake_gateway, plane)
+        histories = ReleaseHistory.objects.filter(gateway=fake_gateway, source=PublishSourceEnum.GATEWAY_DISABLE.value)
+        observations = []
+        enable_attempts = []
+
+        def offline(url, *args, **kwargs):
+            observations.append((connection.in_atomic_block, histories.count()))
+            if len(observations) == 1:
+                # A concurrent enable must not overtake the next stage's offline request.
+                enable_attempts.append(
+                    request_view(
+                        method="PUT",
+                        view_name="gateways.update_status",
+                        path_params={"gateway_id": fake_gateway.id},
+                        data={"status": GatewayStatusEnum.ACTIVE.value},
+                    )
+                )
+            if len(observations) == fail_at:
+                return False, {"error": "PaaS offline failed"}
+            return True, {"offline_operation_id": "accepted"}
+
+        mocker.patch("apigateway.components.bkpaas.http_post", side_effect=offline)
+        dispatch = mocker.patch("apigateway.controller.publisher.publish.revoke_release.apply_async")
+        resp = request_view(
+            method="PUT",
+            view_name="gateways.update_status",
+            path_params={"gateway_id": fake_gateway.id},
+            data={"status": GatewayStatusEnum.INACTIVE.value},
+        )
+
+        assert enable_attempts[0].status_code == 400
+        assert enable_attempts[0].json()["error"]["code"] == "FAILED_PRECONDITION"
+        assert resp.status_code == (500 if fail_at else 204)
+        if fail_at:
+            assert resp.json()["error"]["code"] == "REMOTE_REQUEST_ERROR"
+        fake_gateway.refresh_from_db()
+        assert not fake_gateway.is_active
+        assert observations == [(False, 2)] * (fail_at or 2)
+        assert histories.count() == 2
+        dispatched = [call.kwargs["kwargs"]["publish_id"] for call in dispatch.call_args_list]
+        assert len(dispatched) == (fail_at - 1 if fail_at else 2)
+        events = PublishEvent.objects.get_release_history_id_to_latest_publish_event_map([h.pk for h in histories])
+        for history in histories:
+            assert history.get_status(events[history.pk]) == ("doing" if history.pk in dispatched else "failure")
+
     def test_update(self, request_view, faker, fake_gateway):
         data = {
             "status": faker.random_element(GatewayStatusEnum.get_values()),

@@ -81,7 +81,7 @@ from apigateway.service.oauth2_client_scope import (
     get_oauth2_resource_scope_gateways,
     get_oauth2_resource_scope_map,
 )
-from apigateway.service.release import lock_gateway_for_delete
+from apigateway.service.release import check_gateway_can_enable, lock_gateway_for_delete
 from apigateway.utils.responses import OKJsonResponse
 
 from . import serializers
@@ -1368,6 +1368,8 @@ class GatewayUpdateStatusApi(generics.UpdateAPIView):
 
             new_status = slz.validated_data["status"]
             is_need_publish = new_status != instance.status
+            if is_need_publish and not instance.is_active:
+                check_gateway_can_enable(instance)
 
             # 更新网关状态
             instance.status = new_status

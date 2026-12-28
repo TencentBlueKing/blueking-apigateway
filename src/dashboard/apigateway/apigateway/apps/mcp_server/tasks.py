@@ -390,6 +390,13 @@ def sync_mcp_server_after_release(
     comment: Optional[str] = None,
 ) -> None:
     """Wait for the requested release and save only if it is still current."""
+    disable_sources = (PublishSourceEnum.STAGE_DISABLE.value, PublishSourceEnum.GATEWAY_DISABLE.value)
+    if ReleaseHistory.objects.filter(
+        id=release_history_id, gateway_id=gateway_id, stage_id=stage_id, source__in=disable_sources
+    ).exists():
+        logger.info("skip MCP sync for disable publish, release_history_id=%d", release_history_id)
+        return
+
     logger.info(
         "sync_mcp_server_after_release: waiting for release, gateway_id=%d, stage_id=%d, release_history_id=%d",
         gateway_id,
@@ -438,10 +445,7 @@ def sync_mcp_server_after_release(
                 )
                 | Q(
                     name=PublishEventEnum.DISTRIBUTE_CONFIGURATION.value,
-                    publish__source__in=[
-                        PublishSourceEnum.STAGE_DISABLE.value,
-                        PublishSourceEnum.GATEWAY_DISABLE.value,
-                    ],
+                    publish__source__in=disable_sources,
                 )
             )
             .exists()

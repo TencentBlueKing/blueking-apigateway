@@ -48,6 +48,12 @@ def lock_publish_gateway(gateway_id: int) -> Gateway | None:
     return Gateway.objects.select_for_update().filter(pk=gateway_id).first()
 
 
+def check_gateway_can_enable(gateway: Gateway) -> None:
+    """Called under the gateway lock. PaaS offline may still be running after the disable commit."""
+    if gateway.is_programmable and not wait_gateway_disable(gateway.pk, timeout=0):
+        raise error_codes.FAILED_PRECONDITION.format(_("网关下架中，请稍后重试。"), replace=True)
+
+
 @contextmanager
 def lock_gateway_for_delete(instance: Gateway) -> Generator[Gateway]:
     """Wait for Core API reports before taking the FK parent lock for deletion."""

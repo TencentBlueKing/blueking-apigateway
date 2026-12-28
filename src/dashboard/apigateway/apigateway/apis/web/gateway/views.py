@@ -68,7 +68,7 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Gateway, Release, Stage
 from apigateway.service.contexts import GatewayAuthContext
-from apigateway.service.release import lock_gateway_for_delete
+from apigateway.service.release import check_gateway_can_enable, lock_gateway_for_delete
 from apigateway.utils.django import get_model_dict
 from apigateway.utils.local import local
 from apigateway.utils.responses import OKJsonResponse
@@ -449,6 +449,8 @@ class GatewayUpdateStatusApi(RequestGatewayObjectMixin, generics.UpdateAPIView):
             slz.is_valid(raise_exception=True)
 
             is_need_publish = slz.validated_data["status"] != instance.status
+            if is_need_publish and not instance.is_active:
+                check_gateway_can_enable(instance)
 
             slz.save(updated_by=request.user.username)
 
