@@ -92,7 +92,7 @@ test.describe('功能: 平台工具 - 平台工具集', () => {
     await gotoPlatformTool(page, '/platform-tools/bk-cli');
 
     const tabs = [
-      [/功能概览/, /Agent 原生设计|覆盖面广|跨网关编排/],
+      [/功能概览/, /Agent 原生设计|跨网关编排|Skill/],
       [/快速开始/, /bk-cli context init|bk-cli auth login|bk-cli api/],
       [/进阶用法/, /bk-cli context create|bk-cli apigateway|list_gateways/],
     ];
