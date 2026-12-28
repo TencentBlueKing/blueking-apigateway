@@ -404,473 +404,15 @@
           </div>
 
           <!-- 只读态 -->
-          <div
+          <StageCheckDetail
             v-else
-            class="sideslider-content check-mode"
-          >
-            <div class="title">
-              {{ t('基本信息') }}
-            </div>
-            <BkContainer
-              class="ag-kv-box"
-              :col="14"
-            >
-              <BkRow>
-                <BkCol :span="2">
-                  <label class="ag-key">{{ t('环境名称') }}: </label>
-                </BkCol>
-                <BkCol :span="12">
-                  <div class="ag-value">
-                    {{ curStageData.name }}
-                  </div>
-                </BkCol>
-              </BkRow>
-
-              <BkRow>
-                <BkCol
-                  :span="2"
-                  class="mt-8px"
-                >
-                  <label class="ag-key">{{ t('访问地址') }}:</label>
-                </BkCol>
-                <BkCol :span="12">
-                  <div class="ag-value address">
-                    <span>{{ stageAddress || '--' }}</span>
-                    <AgCopyButton :source="stageAddress" />
-                  </div>
-                </BkCol>
-              </BkRow>
-            </BkContainer>
-
-            <template
-              v-for="backend in curStageData.backends"
-              :key="backend.name"
-            >
-              <div
-                class="title truncate w-full"
-                :class="{ highlighted: backend.name === selectedBackendName }"
-              >
-                <span>{{ `${t('后端服务')}:` }}</span>
-                <span class="ml-8px">{{ backend.name }}</span>
-              </div>
-              <BkContainer
-                class="ag-kv-box"
-                :class="{ highlighted: backend.name === selectedBackendName }"
-                :col="14"
-              >
-                <template v-if="backend.config.hosts?.length > 1">
-                  <BkRow>
-                    <BkCol :span="2">
-                      <label class="ag-key">{{ t('负载均衡类型') }}:</label>
-                    </BkCol>
-                    <BkCol :span="8">
-                      <div class="ag-value">
-                        {{ getLoadBalanceText(backend.config.loadbalance) }}
-                      </div>
-                    </BkCol>
-                  </BkRow>
-                  <BkRow>
-                    <BkCol :span="2">
-                      <label class="ag-key">{{ t('哈希位置') }}:</label>
-                    </BkCol>
-                    <BkCol :span="8">
-                      <div class="ag-value">
-                        {{ backend.config.hash_on || '--' }}
-                      </div>
-                    </BkCol>
-                  </BkRow>
-                  <BkRow>
-                    <BkCol :span="2">
-                      <label class="ag-key">Key:</label>
-                    </BkCol>
-                    <BkCol :span="8">
-                      <div class="ag-value">
-                        {{ backend.config.key || '--' }}
-                      </div>
-                    </BkCol>
-                  </BkRow>
-                </template>
-                <template
-                  v-for="host in backend.config.hosts"
-                  :key="host.host"
-                >
-                  <BkRow>
-                    <BkCol :span="2">
-                      <label class="ag-key">{{ t('后端服务地址') }}:</label>
-                    </BkCol>
-                    <BkCol :span="12">
-                      <div class="ag-value">
-                        {{ `${host.scheme}://${host.host}` }}
-                      </div>
-                    </BkCol>
-                  </BkRow>
-                  <BkRow v-if="backend.config.loadbalance === 'weighted-roundrobin'">
-                    <BkCol :span="2">
-                      <label class="ag-key">{{ t('权重') }}:</label>
-                    </BkCol>
-                    <BkCol :span="12">
-                      <div class="ag-value">
-                        {{ host.weight }}
-                      </div>
-                    </BkCol>
-                  </BkRow>
-                </template>
-                <BkRow>
-                  <BkCol :span="2">
-                    <label class="ag-key">{{ t('超时时间') }}:</label>
-                  </BkCol>
-                  <BkCol :span="12">
-                    <div class="ag-value">
-                      {{ t('{count}秒', { count: backend.config.timeout }) }}
-                    </div>
-                  </BkCol>
-                </BkRow>
-
-                <template v-if="backend.config.checks && Object.keys(backend.config.checks || {}).length">
-                  <template v-if="backend.config.checks.active">
-                    <BkRow>
-                      <BkCol :span="2" />
-                      <BkCol
-                        :span="12"
-                        :offset="2"
-                      >
-                        <div class="ag-value font-bold">
-                          {{ `${t('健康检查')} - ${t('主动检查')}` }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-
-                    <BkRow>
-                      <BkCol :span="2">
-                        <label class="ag-key">{{ t('类型') }}:</label>
-                      </BkCol>
-                      <BkCol :span="12">
-                        <div class="ag-value">
-                          {{ backend.config.checks.active.type }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-                    <BkRow v-if="backend.config.checks.active.type === 'https'">
-                      <BkCol :span="2">
-                        <label class="ag-key">{{ t('是否检查证书') }}:</label>
-                      </BkCol>
-                      <BkCol :span="12">
-                        <div class="ag-value">
-                          {{ backend.config.checks.active.https_verify_certificate ? t('是') : t('否') }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-                    <BkRow>
-                      <BkCol :span="2">
-                        <label class="ag-key">{{ t('超时时间(s)') }}:</label>
-                      </BkCol>
-                      <BkCol :span="12">
-                        <div class="ag-value">
-                          {{ backend.config.checks.active.timeout }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-                    <BkRow>
-                      <BkCol :span="2">
-                        <label class="ag-key">{{ t('并行数量') }}:</label>
-                      </BkCol>
-                      <BkCol :span="12">
-                        <div class="ag-value">
-                          {{ backend.config.checks.active.concurrency }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-                    <BkRow v-if="backend.config.checks.active.type !== 'tcp'">
-                      <BkCol :span="2">
-                        <label class="ag-key">{{ t('健康检查.请求路径') }}:</label>
-                      </BkCol>
-                      <BkCol :span="12">
-                        <div class="ag-value">
-                          {{ backend.config.checks.active.http_path }}
-                        </div>
-                      </BkCol>
-                    </BkRow>
-
-                    <template v-if="backend.config.checks.active.healthy">
-                      <BkRow>
-                        <BkCol :span="2" />
-                        <BkCol
-                          :span="12"
-                          :offset="2"
-                        >
-                          <div class="ag-value font-bold">
-                            {{ t('健康状态') }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('间隔时间(s)') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.healthy.interval }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                      <BkRow v-if="backend.config.checks.active.type !== 'tcp'">
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('状态码') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.healthy.http_statuses }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('成功次数') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.healthy.successes }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                    </template>
-
-                    <template v-if="backend.config.checks.active.unhealthy">
-                      <BkRow>
-                        <BkCol :span="2" />
-                        <BkCol
-                          :span="12"
-                          :offset="2"
-                        >
-                          <div class="ag-value font-bold">
-                            {{ t('不健康状态') }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('间隔时间(s)') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.unhealthy.interval }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                      <BkRow v-if="backend.config.checks.active.type !== 'tcp'">
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('状态码') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.unhealthy.http_statuses }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('失败次数') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{
-                              backend.config.checks.active.type === 'tcp'
-                                ? backend.config.checks.active.unhealthy.tcp_failures
-                                : backend.config.checks.active.unhealthy.http_failures
-                            }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('超时时间(s)') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.active.unhealthy.timeouts }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-                    </template>
-
-                    <template v-if="backend.config.checks.passive">
-                      <BkRow>
-                        <BkCol :span="2" />
-                        <BkCol
-                          :span="12"
-                          :offset="2"
-                        >
-                          <div class="ag-value font-bold">
-                            {{ `${t('健康检查')} - ${t('被动检查')}` }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-
-                      <BkRow>
-                        <BkCol :span="2">
-                          <label class="ag-key">{{ t('类型') }}:</label>
-                        </BkCol>
-                        <BkCol :span="12">
-                          <div class="ag-value">
-                            {{ backend.config.checks.passive.type }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-
-                      <BkRow>
-                        <BkCol :span="2" />
-                        <BkCol
-                          :span="12"
-                          :offset="2"
-                        >
-                          <div class="ag-value font-bold">
-                            {{ t('健康状态') }}
-                          </div>
-                        </BkCol>
-                      </BkRow>
-
-                      <template v-if="backend.config.checks.passive.healthy">
-                        <BkRow v-if="backend.config.checks.passive.type !== 'tcp'">
-                          <BkCol :span="2">
-                            <label class="ag-key">{{ t('状态码') }}:</label>
-                          </BkCol>
-                          <BkCol :span="12">
-                            <div class="ag-value">
-                              {{ backend.config.checks.passive.healthy.http_statuses }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-                        <BkRow>
-                          <BkCol :span="2">
-                            <label class="ag-key">{{ t('成功次数') }}:</label>
-                          </BkCol>
-                          <BkCol :span="12">
-                            <div class="ag-value">
-                              {{ backend.config.checks.passive.healthy.successes }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-                      </template>
-
-                      <template v-if="backend.config.checks.passive.unhealthy">
-                        <BkRow>
-                          <BkCol :span="2" />
-                          <BkCol
-                            :span="12"
-                            :offset="2"
-                          >
-                            <div class="ag-value font-bold">
-                              {{ t('不健康状态') }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-
-                        <BkRow v-if="backend.config.checks.passive.type !== 'tcp'">
-                          <BkCol :span="2">
-                            <label class="ag-key">{{ t('状态码') }}:</label>
-                          </BkCol>
-                          <BkCol :span="12">
-                            <div class="ag-value">
-                              {{ backend.config.checks.passive.unhealthy.http_statuses }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-                        <BkRow>
-                          <BkCol :span="2">
-                            <label class="ag-key">{{ t('失败次数') }}:</label>
-                          </BkCol>
-                          <BkCol :span="12">
-                            <div class="ag-value">
-                              {{
-                                backend.config.checks.passive.type === 'tcp'
-                                  ? backend.config.checks.passive.unhealthy.tcp_failures
-                                  : backend.config.checks.passive.unhealthy.http_failures
-                              }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-                        <BkRow>
-                          <BkCol :span="2">
-                            <label class="ag-key">{{ t('超时时间(s)') }}:</label>
-                          </BkCol>
-                          <BkCol :span="12">
-                            <div class="ag-value">
-                              {{ backend.config.checks.passive.unhealthy.timeouts }}
-                            </div>
-                          </BkCol>
-                        </BkRow>
-                      </template>
-                    </template>
-                  </template>
-                </template>
-              </BkContainer>
-            </template>
-
-            <template
-              v-for="modelServices of curStageData.aiBackends"
-              :key="modelServices.name"
-            >
-              <div
-                class="title truncate w-full"
-                :class="{ highlighted: modelServices.name === selectedBackendName }"
-              >
-                <span>{{ `${t('模型服务')}:` }}</span>
-                <span class="ml-8px">{{ modelServices.name }}</span>
-              </div>
-              <BkContainer
-                class="ag-kv-box"
-                :class="{ highlighted: modelServices.name === selectedBackendName }"
-                :col="14"
-              >
-                <BkRow
-                  v-for="(instance, instanceIndex) in modelServices.config.instances"
-                  :key="instance.uid"
-                >
-                  <BkCol :span="2">
-                    <label class="ag-key">{{ getAIBackendInstanceLabel(modelServices.config, instanceIndex) }}:</label>
-                  </BkCol>
-                  <BkCol :span="12">
-                    <div class="ag-value">
-                      {{ formatAIBackendInstanceSummary(instance) }}
-                    </div>
-                  </BkCol>
-                </BkRow>
-                <BkRow v-if="shouldShowAIBackendBalancer(modelServices.config)">
-                  <BkCol :span="2">
-                    <label class="ag-key">{{ t('负载均衡算法') }}:</label>
-                  </BkCol>
-                  <BkCol :span="12">
-                    <div class="ag-value">
-                      {{ AI_BACKEND_BALANCER_TEXT[modelServices.config.balancerAlgorithm] }}
-                    </div>
-                  </BkCol>
-                </BkRow>
-                <BkRow v-if="shouldShowAIBackendFallback(modelServices.config)">
-                  <BkCol :span="2">
-                    <label class="ag-key">{{ t('故障切换条件') }}:</label>
-                  </BkCol>
-                  <BkCol :span="12">
-                    <div class="ag-value">
-                      {{ modelServices.config.fallbackStrategy.map(item => AI_BACKEND_FALLBACK_TEXT[item]).join('、')
-                        || t('不重试') }}
-                    </div>
-                  </BkCol>
-                </BkRow>
-                <BkRow>
-                  <BkCol :span="2">
-                    <label class="ag-key">{{ t('超时时间') }}:</label>
-                  </BkCol>
-                  <BkCol :span="12">
-                    <div class="ag-value">
-                      {{ t('{count}秒', { count: modelServices.config.timeout }) }}
-                    </div>
-                  </BkCol>
-                </BkRow>
-              </BkContainer>
-            </template>
-          </div>
+            :stage-name="curStageData.name"
+            :stage-address="stageAddress"
+            :backends="curStageData.backends"
+            :ai-backends="curStageData.aiBackends"
+            :selected-backend-name="selectedBackendName"
+            :get-load-balance-text="getLoadBalanceText"
+          />
 
           <div
             v-if="actionType !== 'check'"
@@ -892,7 +434,7 @@
           </div>
 
           <div
-            v-show="isAdsorb"
+            v-if="actionType !== 'check' && isAdsorb"
             class="fixed-footer-btn-wrapper"
           >
             <BkButton
@@ -924,7 +466,7 @@ import {
   updateStage,
 } from '@/services/source/gateway/stage';
 import { getBackendServiceList } from '@/services/source/gateway/backend';
-import { Container as BkContainer, Form, Message } from 'bkui-vue';
+import { Form, Message } from 'bkui-vue';
 import { cloneDeep } from 'lodash-es';
 import { useEnv } from '@/stores/useEnv';
 import { openExternalLink } from '@/utils/safe-open';
@@ -932,41 +474,23 @@ import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { useGateway } from '@/stores/useGateway';
 import KeyFormItem from '@/views/backend-services/components/KeyFormItem.vue';
 import HealthChecks from '@/views/backend-services/components/health-checks/Index.vue';
-import type { IExtractApiReturn } from '@/services/types/utils';
 import AIBackendInstancesForm from '@/views/model-services/components/AIBackendInstancesForm.vue';
 import {
-  AI_BACKEND_BALANCER_TEXT,
-  AI_BACKEND_FALLBACK_TEXT,
-  type IAIBackendConfigFormData,
   type IAIBackendConfigFormMethod,
   type IStageAIBackendConfigOutput,
   buildStageAIBackendConfig,
   createDefaultAIBackendConfigFormData,
   createEditAIBackendConfigFormData,
   getAIBackendConfigStatusMeta,
-  getAIBackendInstanceLabel,
   isAIBackendConfigTestPassed,
-  shouldShowAIBackendBalancer,
-  shouldShowAIBackendFallback,
 } from '@/views/model-services/utils/ai-backend-config.ts';
-
-type IStageBackend = IExtractApiReturn<typeof getStageBackends>[number];
-type IStandardStageBackendConfig = Extract<IStageBackend['config'], { hosts: unknown }>;
-type IAIBackendInstance = IAIBackendConfigFormData['instances'][number];
-
-interface IStandardStageBackend {
-  id: number
-  name: string
-  kind: 'standard'
-  config: IStandardStageBackendConfig
-}
-
-interface IAIStageBackend {
-  id: number
-  name: string
-  kind: 'ai'
-  config: IAIBackendConfigFormData
-}
+import StageCheckDetail from './StageCheckDetail.vue';
+import type {
+  IAIStageBackend,
+  IStageBackend,
+  IStandardStageBackend,
+  IStandardStageBackendConfig,
+} from './stage-check';
 
 interface ICurStageData {
   name: string
@@ -986,22 +510,11 @@ const emit = defineEmits<{
   done: [void]
 }>();
 
-const BkRow = BkContainer.Row;
-const BkCol = BkContainer.Col;
-
 const { t, locale } = useI18n();
 const route = useRoute();
 const envStore = useEnv();
 const gatewayStore = useGateway();
 const featureFlagStore = useFeatureFlag();
-
-// 格式化模型服务实例的摘要展示文案
-const formatAIBackendInstanceSummary = (instance: IAIBackendInstance) => [
-  instance.name.trim(),
-  instance.provider,
-  `${instance.endpointScheme}://${instance.endpoint}`,
-  instance.model || '--',
-].filter(Boolean).join(' | ');
 
 const isShow = ref(false);
 const isAdsorb = ref(false);
@@ -1159,16 +672,23 @@ const stageAddress = computed(() => {
   return url;
 });
 
+let adsorbTimer: ReturnType<typeof setTimeout> | undefined;
+
 watch(
   isShow,
   (v: boolean) => {
-    if (v) {
-      setTimeout(() => {
+    if (adsorbTimer) {
+      clearTimeout(adsorbTimer);
+      adsorbTimer = undefined;
+    }
+    if (v && actionType.value !== 'check') {
+      adsorbTimer = setTimeout(() => {
         controlToggle();
         observerBtnScroll();
       }, 200);
     }
     else {
+      isAdsorb.value = false;
       destroyEvent();
     }
   },
@@ -1306,6 +826,8 @@ const handleCloseSideSlider = () => {
     backends: [],
     aiBackends: [],
   };
+  selectedBackendName.value = '';
+  isAdsorb.value = false;
   activeKey.value = ['base-info', 'stage-config', 'ai-backend-config'];
   activeIndex.value = [];
   activeAIBackendIds.value = [];
@@ -1574,9 +1096,17 @@ const observerBtnScroll = () => {
 };
 
 const destroyEvent = () => {
+  if (adsorbTimer) {
+    clearTimeout(adsorbTimer);
+    adsorbTimer = undefined;
+  }
   const container = document.querySelector('.bk-modal-content');
   container?.removeEventListener('scroll', controlToggle);
 };
+
+onUnmounted(() => {
+  destroyEvent();
+});
 
 // 暴露属性
 defineExpose({ handleShowSideslider });
@@ -1651,67 +1181,6 @@ defineExpose({ handleShowSideslider });
       margin-left: 4px;
       color: var(--ag-color-primary);
       cursor: pointer;
-    }
-  }
-
-  /* .weights-input { */
-
-  /*   :deep(.bk-input--number-control) { */
-
-  /*     display: none; */
-
-  /*   } */
-
-  /* } */
-
-  &.check-mode {
-    .title {
-      height: 40px;
-      padding: 0 8px;
-      font-size: var(--ag-font-size-xs);
-      font-weight: 700;
-      line-height: 40px;
-      color: var(--ag-text-regular);
-      border-bottom: 1px solid var(--ag-border-color);
-
-      &.highlighted {
-        color: var(--ag-text-secondary);
-        background-color: #cddffe;
-        border-bottom: none;
-        box-shadow: inset 0 -1px 0 0 var(--ag-color-primary-border);
-      }
-    }
-
-    .ag-kv-box {
-      padding-top: 12px;
-      padding-right: 24px;
-      padding-left: 0 !important;
-      margin-bottom: 24px;
-
-      .bk-grid-row {
-        padding-bottom: 12px;
-        margin-bottom: 0;
-
-        .bk-grid-col {
-          padding-right: 16px !important;
-          padding-left: 0 !important;
-        }
-      }
-
-      .ag-key {
-        font-size: var(--ag-font-size-xs);
-        color: var(--ag-text-secondary);
-        text-align: right;
-      }
-
-      .ag-value {
-        font-size: var(--ag-font-size-xs);
-        color: var(--ag-text-primary);
-      }
-
-      &.highlighted {
-        background-color: var(--ag-color-primary-lighter);
-      }
     }
   }
 }
