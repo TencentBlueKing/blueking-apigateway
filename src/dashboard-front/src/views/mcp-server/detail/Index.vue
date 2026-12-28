@@ -641,12 +641,20 @@ $view-height-fallback: calc(100vh - 105px);
     .mcp-tab {
       height: 100%;
       min-height: 0;
-    }
 
-    :deep(.bk-tab-header) {
-      .bk-tab-header-item:last-child {
-        &::after {
-          display: none;
+      // 页签栏与上下内容之间各保留 16px 间距，避免分割线贴合内容
+      :deep(.bk-tab-header) {
+        margin-bottom: 16px;
+        border-radius: var(--ag-radius-sm);
+
+        .bk-tab-header--active {
+          border-radius: var(--ag-radius-sm);
+        }
+
+        .bk-tab-header-item:last-child {
+          &::after {
+            display: none;
+          }
         }
       }
     }

@@ -89,6 +89,7 @@ describe('MCP 市场详情分栏滚动', () => {
     const host = screen.container.firstElementChild as HTMLElement;
     const topBar = screen.container.querySelector<HTMLElement>('.top-bar')!;
     const tabWrapper = screen.container.querySelector<HTMLElement>('.tab-wrapper')!;
+    const tabHeader = screen.container.querySelector<HTMLElement>('.mcp-tab .bk-tab-header')!;
     const tabContent = screen.container.querySelector<HTMLElement>('.mcp-tab .bk-tab-content')!;
     const toolList = screen.container.querySelector<HTMLElement>('.tool-list')!;
     const mainContent = screen.container.querySelector<HTMLElement>('.main-content-wrap')!;
@@ -103,6 +104,13 @@ describe('MCP 市场详情分栏滚动', () => {
     expect(getComputedStyle(topBar).position).not.toBe('sticky');
     expect(getComputedStyle(tabWrapper).position).not.toBe('sticky');
     expect(getComputedStyle(tabContent).overflowY).toBe('auto');
+    expect(getComputedStyle(tabHeader).marginBottom).toBe('16px');
+    expect(getComputedStyle(toolList, '::-webkit-scrollbar').backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    expect(getComputedStyle(toolList, '::-webkit-scrollbar-track').backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    const collapseBtn = screen.container.querySelector<HTMLElement>(
+      '.bk-resize-layout-left > .bk-resize-layout-aside .bk-resize-collapse',
+    )!;
+    expect(getComputedStyle(collapseBtn).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     expect(toolList.scrollHeight).toBeGreaterThan(toolList.clientHeight);
     expect(mainContent.scrollHeight).toBeGreaterThan(mainContent.clientHeight);
     expect(getComputedStyle(mainContent, '::-webkit-scrollbar').width)
