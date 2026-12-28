@@ -137,6 +137,18 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
   const { env, values, step, index, plan } = read(bru);
   const body = res.getBody();
   const status = res.getStatus();
+  const errorCode = body?.error?.code || body?.code_name;
+  if (step.name === 'native-data-plane-call' && status >= 500) {
+    throw new Error(step.label + ' returned HTTP ' + status);
+  }
+  // APISIX can match a stale route whose service is already gone and return a bare 404.
+  // Only a genuine route miss can complete a down check or be retried while publishing.
+  if (step.name === 'native-data-plane-call' && status === 404 && body?.code_name !== 'API_NOT_FOUND') {
+    test(step.label, function () {
+      expect(body?.code_name, 'Unexpected APISIX 404, check the APISIX log for a missing service').to.equal('API_NOT_FOUND');
+    });
+    return;
+  }
   const ready = !step.settle || step.settle({ status, data: body }, values, env);
   const previousDeadline = bru.getVar('v2_retry_deadline');
   if (!ready) {
@@ -152,12 +164,12 @@ async function validate(bru, req, res, test, expect, assertions = {}) {
   test(step.label, function () {
     const input = step.input(values, env);
     expect(req.getName()).to.equal(step.name);
-    expect(status, body?.error?.code || body?.code_name || step.name).to.equal(input.status ?? 200);
+    expect(status, errorCode || step.name).to.equal(input.status ?? 200);
     expect(ready, 'asynchronous state did not converge before the retry deadline').to.equal(true);
     if (step.timeout) {
       expect(Date.now(), 'permission cache did not converge within the configured window').to.be.at.most(previousDeadline);
     }
-    if (input.error) expect(body?.error?.code || body?.code_name).to.equal(input.error);
+    if (input.error) expect(errorCode).to.equal(input.error);
     if (status < 300) expect(body?.error).to.be.undefined;
     const raw = step.path.startsWith('/api/') || step.path === '{download_url}';
     const data = raw ? body : body?.data ?? body;

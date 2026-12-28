@@ -33,6 +33,15 @@ for service in celery operator core-api; do
         }
     ' worker="$worker"
 done
+apisix="$project-apisix-1"
+[[ $(docker inspect -f '{{.State.Running}} {{.RestartCount}}' "$apisix" 2>/dev/null) == 'true 0' ]] || {
+    echo "apisix stopped or restarted in $project" >&2
+    exit 1
+}
+if ! docker logs "$apisix" 2>&1 | python3 checks/apisix_logs.py; then
+    echo "APISIX log check failed. Inspect docker logs $apisix" >&2
+    exit 1
+fi
 # Even a deadlock recovered by a transaction retry must fail this check.
 # shellcheck disable=SC2016
 count=$(docker exec -i "$project-mysql-1" sh -c 'MYSQL_PWD=$MYSQL_ROOT_PASSWORD mysql -uroot -N' <<'SQL'

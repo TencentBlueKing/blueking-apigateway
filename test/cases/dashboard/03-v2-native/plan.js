@@ -94,8 +94,33 @@ function status(group, statusValue, expected = 204, error) {
 function drop(group, expected = 204, error) {
   add('DELETE', i, 'Delete ' + group, v => ({ path: gateway(v, group), status: expected, error }));
 }
-function cleanup(group) {
+function cleanup(group, stages = ['prod']) {
   status(group, 0);
+  // The status update creates a history for each published stage synchronously.
+  // A pending publish or a second stage can take longer than DELETE's 45s budget.
+  if (stages.length) {
+    add('GET', '/backend/gateways/{gateway_id}/releases/histories/', 'Confirm ' + group + ' disable reports',
+      v => ({ path: { gateway_id: v.gateways[group] }, web: true }), undefined, undefined, response => {
+        if (response.status !== 200) throw new Error('Release history returned HTTP ' + response.status);
+        const rows = response.data.data.results;
+        let complete = true;
+        for (const stage of stages) {
+          const latest = rows.filter(row => row.stage.name === stage).sort((a, b) => b.id - a.id)[0];
+          if (latest?.source !== 'gateway_disable') throw new Error('Missing disable for ' + group + '/' + stage);
+          if (['doing', 'pending'].includes(latest.status)) complete = false;
+          else if (latest.status !== 'success') throw new Error('Disable ' + group + '/' + stage + ': ' + latest.status);
+        }
+        return complete;
+      }, 'native-disable-history').fullMode = 'compose';
+  }
+  // After the last report even the last route must be gone on the first request.
+  if (stages.length > 1) {
+    for (const target of stages) {
+      const check = dataplane(group, target, 'echo', '', 404);
+      check.fullMode = 'compose';
+      check.settle = undefined;
+    }
+  }
   drop(group);
 }
 function dataplane(group, stageName, resource, marker, status = 200, caller = 'anonymous', error, save, settle) {
@@ -103,7 +128,14 @@ function dataplane(group, stageName, resource, marker, status = 200, caller = 'a
   return get('/api/{gateway_name}/{stage_name}/{resource_name}', 'Call ' + group + '/' + stageName + '/' + resource + ' as ' + caller, v => ({
     path: { ...gateway(v, group), stage_name: stageName, resource_name: resource }, status, caller, error,
   }), { name: "Echo the requested resource version", context: { status, expectedRoute } }, save,
-  settle || (r => r.status === status && (status !== 200 || expectedRoute(r.data))));
+  settle || (r => {
+    if (r.status === 404) return status === 404;
+    if (r.status !== 200) return true; // Assert unexpected responses immediately.
+    if (r.data?.method !== 'GET' || !r.data.url?.endsWith('/' + resource)) {
+      throw new Error('Unexpected response for ' + group + '/' + stageName + '/' + resource);
+    }
+    return status === 200 && expectedRoute(r.data);
+  }));
 }
 function projection(group, stageName, marker, published) {
   const path = o + 'released/stages/{stage_name}/resources/';
@@ -377,7 +409,10 @@ syncRouteChange(s + 'resources/', 'Reject migration to an occupied route', 'get'
   { name: 'Occupied route rejects migration' }, 400);
 syncRouteChange(v1ResourceSync, 'V1 route migration preserves resource identity', 'put', '/path_parameter_legacy',
   { name: 'V1 route change and resource ID' });
-for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
+cleanup('draft', []);
+cleanup('private');
+cleanup('foreign', []);
+cleanup('release', ['prod', 'test']);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];
 function resourceIDs(group, key, wanted) {
@@ -754,7 +789,7 @@ userMcpDetail('private', false);
 get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
   path: { mcp_server_id: v.userMcpId }, caller: 'test', status: 404,
 }));
-cleanup('mcp');
+cleanup('mcp', ['prod', 'stag']);
 
 configure('mcpr', 'v1', mcpDoc);
 dataplane('mcpr', 'prod', 'ready', 'v1');
@@ -927,7 +962,7 @@ get('/open/.well-known/oauth-protected-resource', 'OAuth protected-resource meta
 get('/open/.well-known/oauth-protected-resource', 'Reject invalid OAuth resource URI', () => ({
   query: { resource: 'invalid' }, caller: 'anonymous', status: 400,
 }));
-cleanup('oauth');
+cleanup('oauth', ['prod', 'test']);
 
 require('./integrations.js').late({ add, get, configure, create, stage, sync, version, publish, drop, cleanup, dataplane, gateway, g });
 const clusterSteps = steps.filter(step => step.fullMode !== 'compose');

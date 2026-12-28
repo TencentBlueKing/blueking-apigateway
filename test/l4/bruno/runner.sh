@@ -8,6 +8,7 @@ if [[ ${APIGW_E2E_MODE:-} == compose ]]; then
     work=$(mktemp -d)
     cp -R bruno.json collection.bru apisix dashboard dashboard-front "$work/"
     cd "$work"
+    cp /l4/native-disable-history.bru dashboard/03-v2-native/
     truncate -s 1K data_1K.dat
     truncate -s 41M data_41M.dat
     export APIGW_E2E_FIXTURE_DIR=/reports

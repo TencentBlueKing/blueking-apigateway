@@ -1,10 +1,11 @@
 operator:
   defaultGateway: bk-default
   defaultStage: default
-  etcdPutInterval: 50ms
-  etcdDelInterval: 200ms
-  agentEventsWaitingTimeWindow: 250ms
-  agentCommitTimeWindow: 250ms
+  etcdPutInterval: 100ms
+  # Keep the service until every worker can rebuild its route tree (5–15s).
+  etcdDelInterval: 16s
+  agentEventsWaitingTimeWindow: 5s
+  agentCommitTimeWindow: 5s
 dashboard:
   etcd:
     endpoints: etcd:2379
@@ -19,12 +20,12 @@ eventReporter:
   coreAPIHost: http://core-api:8000
   apisixHost: http://apisix:9080
   versionProbe:
-    timeout: 45s
-    waitTime: 250ms
+    timeout: 2m
+    waitTime: 15s
     bufferSize: 300
     retry:
       count: 60
-      interval: 500ms
+      interval: 1000ms
   eventBufferSize: 300
   reporterBufferSize: 100
 auth:

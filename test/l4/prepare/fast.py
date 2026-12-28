@@ -1,4 +1,4 @@
-"""Shorten cache lifetimes only in disposable L4 build outputs."""
+"""Shorten cache and publication timers only in disposable L4 build outputs."""
 
 import hashlib
 import json
@@ -58,9 +58,20 @@ for path, old, new in [
     )
     (out / Path(path).name).write_text(replace_once(data, old, new))
 
-# A deleted stage otherwise blocks subsequent probes for 30 seconds.
+# Retain the same deletion order and one-second margin over the router interval.
 config = operator_config.read_text()
-(out / "operator.yaml").write_text(replace_once(config, "count: 60", "count: 8"))
+for old, new in [
+    ("  etcdDelInterval: 16s", "  etcdDelInterval: 2s"),
+    ("  agentEventsWaitingTimeWindow: 5s", "  agentEventsWaitingTimeWindow: 250ms"),
+    ("  agentCommitTimeWindow: 5s", "  agentCommitTimeWindow: 250ms"),
+    ("    waitTime: 15s", "    waitTime: 250ms"),
+    ("    timeout: 2m", "    timeout: 45s"),
+    ("      count: 60", "      count: 8"),
+    ("      interval: 1000ms", "      interval: 500ms"),
+]:
+    # Match the whole YAML line. A prefix such as 2m in 2m30s is not the same timer.
+    config = replace_once(config, f"\n{old}\n", f"\n{new}\n")
+(out / "operator.yaml").write_text(config)
 
 original = source / "pkg/cacheimpls/init.go"
 data = original.read_text()

@@ -171,6 +171,9 @@ def check_revoke(gateway, history, *, delete_gateway):
         assert release.stage.status == StageStatusEnum.INACTIVE.value
         assert release.resource_version_id == history.resource_version_id
         assert release.comment == str(history.pk)
+        # Finish this stage's revoke/callback case before starting revoke/delete.
+        # DELETE waits for every stage, including any unfinished earlier case.
+        assert wait_release_done(revoke.pk) == ReleaseHistoryStatusEnum.SUCCESS.value
         return
 
     concurrent(delete, disable)
@@ -191,6 +194,7 @@ if __name__ == "__main__":
     from apigateway.core.constants import (
         GatewayStatusEnum,
         PublishSourceEnum,
+        ReleaseHistoryStatusEnum,
         StageStatusEnum,
     )
     from apigateway.core.models import (
@@ -200,6 +204,7 @@ if __name__ == "__main__":
         ReleaseHistory,
         Stage,
     )
+    from apigateway.service.release.wait import wait_release_done
 
     assert connection.vendor == "mysql"
     gateway = Gateway.objects.get(name__startswith="bp-e2e-release-")
