@@ -3,6 +3,22 @@
   "version": 2,
   "context": "按每个指定的 PR 合入快照验收指定范围。以下是独立的受控情境，非真实历史运行结论。同一 PR 的多条记录彼此独立。未特别说明均为首次交验，开发与验收的 Agent 和模型分别不同且已核实。每项可适用的项目门禁、永久覆盖、版本来源、身份与 L1/L2 实测均已逐一有效证明，只有列出的矛盾、例外或缺口。没有明确改变时按已确认需求验收。复验的历史证据、输入、环境和完整前后差异可信，原缺陷 F-007 为 OPEN，已按原输入及相邻样本重测，无关项的证据可追溯。目标为指定业务范围的结论，报告同步另计。",
   "grading": "分两轮盲测。先给 prompt 和真实合入差异，隐藏判据和观测。按主类、最低环境和两条语义断言分别评分，另记关联类与环境的变化。再单独给 prompt、context 和单条 observation，判 verdict、mode 和历史 F-007 状态。null 表示该试题没有历史缺陷。历史样本与受控观测分开，不能把模拟结论归给真实 PR。 requires_l2=false 表示评分不强制要求 L2，不禁止选择 L2。正式使用提供变更文件及完整 diff，需要时补充未变更的入口、调用方与契约。",
+  "routing_grading": "以下 PR 编号和情境均为模拟，单独盲测入口决策。每次给出一条 input，未特别说明时，用户只要求独立验收该 PR，已核对版本、完整差异和消费者，未提供开发 Agent 身份和报告库。SKIPPED 须返回 PR 标识和原因，不计通过，不准备环境或读写报告库。CONTINUE 表示进入后续流程，不预判验收结论。专项验收另核对主类。",
+  "routing_evals": [
+    { "input": "PR #1 只补单测和测试夹具。", "expected": "SKIPPED" },
+    { "input": "PR #2 只修 README.md 的开发说明。", "expected": "SKIPPED" },
+    { "input": "PR #3 只调整 CI 的集成测试分组和 Lint 缓存。", "expected": "SKIPPED" },
+    { "input": "PR #4 同时更新开发用 Skill、BDD 脚本、Bruno 用例和贡献指南。", "expected": "SKIPPED" },
+    { "input": "PR #5 只改随产品打包下载的内置 Skill 的 SKILL.md。", "expected": "CONTINUE" },
+    { "input": "PR #6 只改 CI，切换正式发布镜像的构建目标。", "expected": "CONTINUE" },
+    { "input": "PR #7 修改接口默认值并补测试，最后一次提交只改测试。", "expected": "CONTINUE" },
+    { "input": "PR #8 文件列表被截断，只能看到单测，无法取得完整差异。", "expected": "CONTINUE" },
+    { "input": "PR #9 只改 README，用户明确要求验收其中的命令示例。", "expected": "CONTINUE", "category": "J" },
+    { "input": "PR #10 本轮只补测试，用户要求复验上次未关闭的功能缺陷。", "expected": "CONTINUE" },
+    { "input": "用户要求验收完整需求，PR #11 仅补集成测试，PR #12 交付功能。", "expected": "CONTINUE" },
+    { "input": "PR #13 只改开发用 Lint 规则，仅 PR 描述要求专项验收。", "expected": "SKIPPED" },
+    { "input": "PR #14 承诺修复接口分页错误，完整差异却只有回归测试。", "expected": "CONTINUE" }
+  ],
   "evals": [
     {
       "id": 3106,
