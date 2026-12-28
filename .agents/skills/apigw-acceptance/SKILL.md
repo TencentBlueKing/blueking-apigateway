@@ -33,8 +33,8 @@ description: "独立验收蓝鲸 API 网关的 PR 或完整需求，执行真实
 | [F 异步任务与外部集成](references/runtime.md#f-异步任务与外部集成) | 命令、任务、回调 | L1，真实任务链路加 L2 |
 | [G 配置发布与同步](references/runtime.md#g-配置发布与同步) | 快照、发布、Operator 与加载 | L1 + L2 |
 | [H 运行时服务与协议](references/runtime.md#h-运行时服务与协议) | Core API、MCP Proxy、兼容服务 | L1 + L2 |
-| [I 构建、依赖与部署](references/engineering.md#i-构建、依赖与部署) | 依赖、配置开关、产物和环境 | L1，涉及部署加 L2 |
-| [J 文档、测试与工程质量](references/engineering.md#j-文档、测试与工程质量) | 说明、用例、Lint 和 CI 行为 | L1，按目标加 L2 |
+| [I 构建、依赖与部署](references/engineering.md#i-构建依赖与部署) | 依赖、配置开关、产物和环境 | L1，涉及部署加 L2 |
+| [J 文档、测试与工程质量](references/engineering.md#j-文档测试与工程质量) | 说明、用例、Lint 和 CI 行为 | L1，按目标加 L2 |
 
 ## 把要求写成可判定的检查
 
