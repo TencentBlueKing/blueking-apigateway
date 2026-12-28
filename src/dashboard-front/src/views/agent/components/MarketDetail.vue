@@ -361,7 +361,7 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
   padding: 0 8px;
   margin-left: 4px;
   font-size: var(--ag-font-size-xs);
-  line-height: 20px;
+  line-height: 18px;
   color: var(--ag-text-secondary);
   text-align: center;
   background: var(--ag-bg-surface);

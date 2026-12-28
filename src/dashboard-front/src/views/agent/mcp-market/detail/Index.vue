@@ -592,10 +592,10 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
   }
 
   .count {
-    padding: 2px 8px;
-    margin-left: 8px;
+    padding: 0 8px;
+    margin-left: 4px;
     font-size: var(--ag-font-size-xs);
-    line-height: 12px;
+    line-height: 18px;
     border-radius: var(--ag-radius-lg);
 
     &.is-active {

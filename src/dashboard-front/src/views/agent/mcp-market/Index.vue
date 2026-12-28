@@ -24,6 +24,7 @@
     :fetcher="fetcher"
     :categories="categorizeItems"
     :all-count="categoriesCount"
+    :all-count-loading="categoriesCountLoading"
     category-searchable
     :empty-type="cardEmptyType"
     :filter-key="filterKey"
@@ -172,13 +173,23 @@ const categoryKeyword = ref('');
 const activeStatusTab = ref('all');
 const activeCategoryName = ref('all');
 const activeStageName = ref<string>(MCP_MARKET_ALL_STAGE);
-const isSwitchingCategory = ref(false);
 const isShowConfig = ref(false);
 const keyword = ref('');
 const orderBy = ref('-updated_time');
 const categoriesList = ref<IMCPMarketCategory[]>([]);
 const stagesList = ref<IMCPServerStageOutput[]>([]);
 const totalCount = ref(0);
+// totalCount 对应的筛选签名：筛选切换后旧列表响应不得再用于「全部」数量
+const totalCountKey = ref('');
+// 正在刷新「全部」数量的首页请求签名；失败签名单独记录，避免 spinner 无法收尾
+const pendingAllCountKey = ref('');
+const failedAllCountKey = ref('');
+// 影响「全部」总数的筛选条件（分类切换与排序均不影响总数）
+const allCountKey = computed(() => [
+  activeStatusTab.value,
+  activeStageName.value,
+  keyword.value,
+].join('|'));
 // 批量复制内容
 const selections = ref<Map<number, IMarketplaceItemWithUIState>>(new Map());
 
@@ -202,13 +213,16 @@ const { flushQuery } = useMarketQueryFilter({
   stage: { value: activeStageName },
 });
 
+const isAllCategory = computed(() => activeCategoryName.value === 'all');
+// 仅当「全部」总数本身可能变化时才显示 loading：
+// 切换左侧分类不改变分类统计之和，无需加载态；请求失败时收起 spinner 并展示失败占位
+const categoriesCountLoading = computed(() => {
+  if (!isAllCategory.value || failedAllCountKey.value === allCountKey.value) return false;
+  return pendingAllCountKey.value === allCountKey.value || totalCountKey.value !== allCountKey.value;
+});
 const categoriesCount = computed(() => {
-  if (activeCategoryName.value.includes('all')) {
-    // 正在切换分类时返回加载占位，避免显示旧值
-    if (isSwitchingCategory.value) {
-      return '...';
-    }
-    return totalCount.value ?? 0;
+  if (isAllCategory.value) {
+    return failedAllCountKey.value === allCountKey.value ? '--' : totalCount.value ?? 0;
   }
   return categoriesList.value?.reduce((sum: number, current: IMCPMarketCategory) => (
     sum + (current.mcp_server_count ?? 0)
@@ -261,6 +275,14 @@ const getFilterParams = computed<IMCPMarketplaceCategoriesGetQuery>(() => {
 });
 
 // 公共市场首页的数据源：直接映射到 MCP 市场接口
+// 筛选变化立即作废旧请求，避免防抖窗口内的分类旧响应被误判为「全部」数量
+let listRequestSeq = 0;
+watch(filterKey, () => {
+  listRequestSeq += 1;
+  pendingAllCountKey.value = '';
+  failedAllCountKey.value = '';
+}, { flush: 'sync' });
+
 const fetcher = async (
   {
     offset,
@@ -270,29 +292,61 @@ const fetcher = async (
     limit: number
   },
 ): Promise<ICountAndResults<IMarketplaceItemWithUIState>> => {
-  const res = await getMcpMarketplace({
-    limit,
-    offset,
-    ...getFilterParams.value,
-  });
-  const { results = [], count = 0 } = res ?? {};
-  const list = results as unknown as IMarketplaceItemWithUIState[];
-  totalCount.value = count;
-  // 切换分类 + 官方/精选筛选时，用结果数刷新该分类计数
-  if (activeCategoryName.value && !activeStatusTab.value.includes('all')) {
-    const curCate = categoriesList.value.find(cat => cat.name === activeCategoryName.value);
-    if (curCate) {
-      curCate.mcp_server_count = count;
+  const seq = ++listRequestSeq;
+  // 请求发起时即固定分类与筛选签名，响应返回时不再用当前状态重新解释旧请求
+  const requestIsAll = activeCategoryName.value === 'all';
+  const requestCountKey = allCountKey.value;
+  const tracksAllCount = requestIsAll && offset === 0;
+
+  // 仅在总数尚未按当前筛选就绪时进入加载态；已有有效总数时静默刷新，避免无意义闪烁
+  if (tracksAllCount && totalCountKey.value !== requestCountKey) {
+    pendingAllCountKey.value = requestCountKey;
+    failedAllCountKey.value = '';
+  }
+
+  try {
+    const res = await getMcpMarketplace({
+      limit,
+      offset,
+      ...getFilterParams.value,
+    });
+    const { results = [], count = 0 } = res ?? {};
+    const list = results as unknown as IMarketplaceItemWithUIState[];
+    // 仅最新一次请求、且发起时的签名仍与当前筛选一致时更新统计
+    if (seq === listRequestSeq) {
+      if (tracksAllCount && requestCountKey === allCountKey.value) {
+        totalCount.value = count;
+        totalCountKey.value = requestCountKey;
+        failedAllCountKey.value = '';
+      }
+      // 切换分类 + 官方/精选筛选时，用结果数刷新该分类计数
+      if (activeCategoryName.value && activeStatusTab.value !== 'all') {
+        const curCate = categoriesList.value.find(cat => cat.name === activeCategoryName.value);
+        if (curCate) {
+          curCate.mcp_server_count = count;
+        }
+      }
+    }
+    // 分页重载后回填勾选态，避免 selections 与列表 is_checked 不一致
+    list.forEach((item) => {
+      item.is_checked = selections.value.has(item.id);
+    });
+    return {
+      results: list,
+      count,
+    };
+  }
+  catch (error) {
+    if (seq === listRequestSeq && tracksAllCount && requestCountKey === allCountKey.value) {
+      failedAllCountKey.value = requestCountKey;
+    }
+    throw error;
+  }
+  finally {
+    if (seq === listRequestSeq && pendingAllCountKey.value === requestCountKey) {
+      pendingAllCountKey.value = '';
     }
   }
-  // 分页重载后回填勾选态，避免 selections 与列表 is_checked 不一致
-  list.forEach((item) => {
-    item.is_checked = selections.value.has(item.id);
-  });
-  return {
-    results: list,
-    count,
-  };
 };
 
 let categoryRequestSeq = 0;
@@ -306,15 +360,11 @@ const fetchCategoryList = () => {
   else {
     delete params.categories;
   }
-  const promise = getMcpMarketplaceCategories(params).then((res) => {
+  return getMcpMarketplaceCategories(params).then((res) => {
     if (seq === categoryRequestSeq) {
       categoriesList.value = (res ?? []).filter(cg => !['Official', 'Featured'].includes(cg.name));
     }
   });
-  return {
-    seq,
-    promise,
-  };
 };
 
 // 首次拿到环境列表后校验 URL 带入的环境是否仍然存在，避免分享链接或已下线环境展示空列表
@@ -336,7 +386,7 @@ const fetchStageList = async () => {
       if (activeStageName.value !== MCP_MARKET_ALL_STAGE && !stageExists) {
         activeStageName.value = MCP_MARKET_ALL_STAGE;
         clearSelections();
-        void fetchCategoryList().promise;
+        void fetchCategoryList();
         Message({
           theme: 'warning',
           message: t('当前筛选环境不存在，已切换为全部环境'),
@@ -361,35 +411,25 @@ watch(
   reloadStageList,
 );
 
-const handleCategoryChange = async (value: string) => {
+const handleCategoryChange = (value: string) => {
   if (value === activeCategoryName.value) return;
-  isSwitchingCategory.value = true;
   activeCategoryName.value = value;
   // 切换分类会更换列表内容，清空已勾选的 MCP Server；
   // 列表重载由 filterKey 变化驱动，这里只刷新分类计数
   clearSelections();
-  const { seq, promise } = fetchCategoryList();
-  try {
-    await promise;
-  }
-  finally {
-    // 仅最新一次分类请求负责复位占位，旧请求被序号作废后不能提前关闭 loading
-    if (seq === categoryRequestSeq) {
-      isSwitchingCategory.value = false;
-    }
-  }
+  void fetchCategoryList();
 };
 
 const handleTopTabChange = (value: string) => {
   if (value === activeStatusTab.value) return;
   activeStatusTab.value = value;
-  void fetchCategoryList().promise;
+  void fetchCategoryList();
 };
 
 const handleStageChange = () => {
   // 切换环境会更换列表内容，清空已勾选的 MCP Server；分类计数按新环境重新统计
   clearSelections();
-  void fetchCategoryList().promise;
+  void fetchCategoryList();
 };
 
 const handleView = async (id: number) => {
@@ -410,7 +450,7 @@ const handleClearFilter = () => {
   activeStageName.value = MCP_MARKET_ALL_STAGE;
   clearSelections();
   // 环境由全部切回全部环境时不再派发 change，这里统一刷新一次分类计数
-  void fetchCategoryList().promise;
+  void fetchCategoryList();
 };
 
 const handleChecked = (isChecked: boolean, row: IMarketplaceItemWithUIState) => {
@@ -442,7 +482,7 @@ const clearSelections = () => {
 };
 
 onMounted(() => {
-  void fetchCategoryList().promise;
+  void fetchCategoryList();
   fetchStageList();
 });
 
