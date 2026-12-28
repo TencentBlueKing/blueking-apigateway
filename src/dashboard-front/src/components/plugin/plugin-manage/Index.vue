@@ -79,15 +79,19 @@
           class="binding-plugins mt-20px"
         >
           <template #title="slotProps">
-            <span class="text-15px">
-              {{ slotProps.name }}
+            <span class="inline-flex items-center gap-8px min-w-0 max-w-full text-15px leading-22px">
+              <PluginIcon
+                :code="slotProps.code"
+                :size="20"
+              />
+              <span class="truncate">{{ slotProps.name }}</span>
               <template v-if="gatewayStore.currentGateway?.kind !== 1">
                 <AgIcon
                   v-bk-tooltips="{
                     content: t('当前有版本正在发布，请稍后再操作'),
                     disabled: !isStageReleasing
                   }"
-                  class="mx-5px"
+                  class="flex-none"
                   name="edit-line"
                   size="15"
                   @click.stop="() => handleEditPlugin(slotProps)"
@@ -97,7 +101,7 @@
                     content: t('当前有版本正在发布，请稍后再操作'),
                     disabled: !isStageReleasing
                   }"
-                  class="mx-5px"
+                  class="flex-none"
                   name="delet"
                   size="15"
                   @click.stop="() => handleDeletePlugin(slotProps)"
@@ -900,7 +904,8 @@ init();
 
 <style lang="scss" scoped>
 .plugin-container {
-  overflow-y: auto;
+  min-width: 0;
+  overflow: auto;
 
   :deep(.bk-exception-page) {
     justify-content: center;
@@ -1264,6 +1269,9 @@ init();
   padding-inline: 0;
 
   .bk-collapse-title {
+    display: flex;
+    align-items: center;
+    height: 100%;
     margin-left: 20px;
     font-weight: 700;
   }

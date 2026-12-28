@@ -44,9 +44,9 @@
           </template>
           <div
             v-else
-            class="relative"
+            class="doc-header-bar"
           >
-            <BkButtonGroup>
+            <BkButtonGroup class="doc-lang-switch">
               <BkButton
                 v-for="item in languagesData"
                 :key="item.value"
@@ -66,7 +66,7 @@
                   content: isTranslating ? t('翻译中') : t('请先创建文档'),
                   disabled: !isTranslating && hasDocByLanguage(language),
                 }"
-                class="absolute right-0 top-7px flex items-center cursor-pointer"
+                class="doc-translate-action flex items-center cursor-pointer"
                 @click="translateDoc"
               >
                 <AiBluekingButton
@@ -306,6 +306,7 @@ watch(
 .resources-doc-container {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   height: 100%;
   overflow: hidden;
 
@@ -313,9 +314,10 @@ watch(
     display: flex;
     flex: 1;
     flex-direction: column;
+    min-width: 0;
     min-height: 0;
     padding: 14px;
-    overflow-y: auto;
+    overflow: auto;
 
     // 编辑态下让编辑器自适应占满正文剩余高度，避免出现多余外层滚动条或底边压入底栏；
     // bkui-vue@3.0.10 的 BkLoading 为单层根节点容器，此处 flex 链路同步由浏览器回归用例的撑满断言兜底守护
@@ -332,6 +334,29 @@ watch(
         flex-shrink: 0;
       }
     }
+  }
+}
+
+.doc-header-bar {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: center;
+  container-type: inline-size;
+}
+
+.doc-lang-switch {
+  flex-shrink: 0;
+}
+
+@container (inline-size >= 560px) {
+  .doc-translate-action {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
   }
 }
 

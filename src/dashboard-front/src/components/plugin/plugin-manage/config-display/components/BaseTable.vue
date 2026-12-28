@@ -83,12 +83,10 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
     th {
       font-weight: normal;
       color: var(--ag-text-primary);
-      text-align: left;
       background-color: var(--ag-bg-subtle);
     }
 
     th:first-of-type, td:first-child {
-      text-align: right;
       white-space: nowrap;
       background-color: var(--ag-bg-subtle);
     }
@@ -96,6 +94,7 @@ const renderValue = (row: TRow, col: IColumn<TRow>) => {
     th, td {
       box-sizing: border-box;
       padding: 0 16px;
+      text-align: left;
       overflow-wrap: anywhere;
       border: 1px solid var(--ag-border-color);
     }

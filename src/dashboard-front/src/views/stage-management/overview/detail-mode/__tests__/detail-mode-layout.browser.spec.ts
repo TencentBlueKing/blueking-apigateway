@@ -256,7 +256,7 @@ describe('环境概览详情模式页签对齐与滚动条浏览器回归', () =
     });
     getScopeBindingPluginListMock.mockResolvedValue([
       {
-        code: 'bk-body-limit',
+        code: 'bk-request-body-limit',
         name: '限制请求体大小',
         config_id: 201,
         config: {
@@ -336,13 +336,18 @@ describe('环境概览详情模式页签对齐与滚动条浏览器回归', () =
       const collapseHeaderEl = bindingInfoEl.querySelector<HTMLElement>('.bk-collapse-header')!;
       const collapseIconEl = bindingInfoEl.querySelector<HTMLElement>('.bk-collapse-icon')!;
       const collapseTitleEl = bindingInfoEl.querySelector<HTMLElement>('.bk-collapse-title')!;
+      const pluginIconEl = collapseTitleEl.querySelector<HTMLElement>('.plugin-icon')!;
+      const pluginIconUseEl = pluginIconEl.querySelector('use')!;
       const configTableEl = bindingInfoEl.querySelector<HTMLElement>('.config-display-table')!;
+      const firstHeaderCellEl = configTableEl.querySelector<HTMLElement>('thead th:first-of-type')!;
+      const firstBodyCellEl = configTableEl.querySelector<HTMLElement>('tbody td:first-child')!;
 
       const alertRect = alertEl.getBoundingClientRect();
       const addBtnRect = addBtnEl.getBoundingClientRect();
       const collapseHeaderRect = collapseHeaderEl.getBoundingClientRect();
       const collapseIconRect = collapseIconEl.getBoundingClientRect();
       const collapseTitleRect = collapseTitleEl.getBoundingClientRect();
+      const pluginIconRect = pluginIconEl.getBoundingClientRect();
       const configTableRect = configTableEl.getBoundingClientRect();
 
       // 1. 提示条、添加按钮与折叠箭头左缘均对齐 20px 基准线
@@ -358,10 +363,17 @@ describe('环境概览详情模式页签对齐与滚动条浏览器回归', () =
       expect(collapseHeaderRect.height).toBeLessThanOrEqual(47);
       expect(collapseIconRect.top).toBeGreaterThanOrEqual(collapseHeaderRect.top);
       expect(collapseIconRect.bottom).toBeLessThanOrEqual(collapseHeaderRect.bottom);
+      expect(pluginIconUseEl.getAttribute('xlink:href')).toBe('#icon-ag-plugin-bk-request-body-limit');
+      expect(Math.abs(pluginIconRect.width - 20)).toBeLessThanOrEqual(1);
+      expect(Math.abs(pluginIconRect.height - 20)).toBeLessThanOrEqual(1);
+      expect(pluginIconRect.top).toBeGreaterThanOrEqual(collapseHeaderRect.top);
+      expect(pluginIconRect.bottom).toBeLessThanOrEqual(collapseHeaderRect.bottom);
 
-      // 3. 展开的参数表格左缘与折叠标题齐平、右缘与提示条齐平
+      // 3. 展开的参数表格左缘与折叠标题齐平、右缘与提示条齐平，且首列（键）左对齐
       expect(Math.abs(configTableRect.left - collapseTitleRect.left)).toBeLessThanOrEqual(1);
       expect(Math.abs(configTableRect.right - alertRect.right)).toBeLessThanOrEqual(1);
+      expect(getComputedStyle(firstHeaderCellEl).textAlign).toBe('left');
+      expect(getComputedStyle(firstBodyCellEl).textAlign).toBe('left');
 
       // 4. 移除 .binding-info 的 480px 最小高度后，单插件场景外层容器不触发多余垂直滚动条
       expect(getComputedStyle(bindingInfoEl).minHeight).toBe('0px');

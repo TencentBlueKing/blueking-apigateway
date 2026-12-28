@@ -57,7 +57,7 @@ const { t } = useI18n();
 const tableCols = ref<IColumn[]>([
   {
     label: t('行为'),
-    align: 'right',
+    align: 'left',
     field: 'action',
     width: firstColWidth,
     index: 0,
