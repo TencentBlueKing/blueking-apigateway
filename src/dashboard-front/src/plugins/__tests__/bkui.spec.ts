@@ -59,7 +59,6 @@ describe('src/plugins/bkui 按需注册插件', () => {
       'BkMenuItem',
       'BkSubmenu',
       'BkNavigation',
-      'BkOverflowTitle',
       'BkPopConfirm',
       'BkPopover',
       'BkRadio',
@@ -101,6 +100,7 @@ describe('src/plugins/bkui 按需注册插件', () => {
       'BkBreadcrumb',
       'BkCard',
       'BkNotify',
+      'BkOverflowTitle',
       // 已转为局部按需导入的重型/低频组件
       'BkTable',
       'BkTableColumn',

@@ -30,18 +30,18 @@
           @click="handleBack"
         />
         <div class="flex items-center w-full">
-          <BkOverflowTitle
-            type="tips"
-            class="truncate color-#313238 text-16px max-w-1/2"
+          <div
+            v-overflow-tips
+            class="color-#313238 text-16px max-w-1/2"
           >
             {{ server?.title }}
-          </BkOverflowTitle>
-          <BkOverflowTitle
-            type="tips"
-            class="truncate color-#979ba5 text-14px ml-8px"
+          </div>
+          <div
+            v-overflow-tips
+            class="color-#979ba5 text-14px ml-8px"
           >
             ({{ server?.name }})
-          </BkOverflowTitle>
+          </div>
         </div>
       </div>
       <div

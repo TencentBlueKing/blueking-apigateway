@@ -24,13 +24,9 @@
         <span class="column-key"> {{ t('SDK包名称') }}: </span>
       </div>
       <div class="value">
-        <BkOverflowTitle
-          :key="sdkName"
-          type="tips"
-          resizeable
-        >
+        <div v-overflow-tips>
           {{ sdkName }}
-        </BkOverflowTitle>
+        </div>
       </div>
     </div>
     <div
@@ -41,13 +37,9 @@
         <span class="column-key"> {{ t('SDK描述') }}: </span>
       </div>
       <div class="value">
-        <BkOverflowTitle
-          :key="sdkDescription"
-          type="tips"
-          resizeable
-        >
+        <div v-overflow-tips>
           {{ sdkDescription }}
-        </BkOverflowTitle>
+        </div>
       </div>
     </div>
     <div class="row-item mb-10px">
@@ -55,13 +47,9 @@
         <span class="column-key"> {{ t('SDK版本') }}: </span>
       </div>
       <div class="value">
-        <BkOverflowTitle
-          :key="sdkVersion"
-          type="tips"
-          resizeable
-        >
+        <div v-overflow-tips>
           {{ sdkVersion }}
-        </BkOverflowTitle>
+        </div>
       </div>
     </div>
 

@@ -165,7 +165,7 @@ describe('MCP 市场首屏列表请求', () => {
     await new Promise(resolve => setTimeout(resolve, 400));
 
     const getStageFilterOptions = () => Array.from(document.querySelectorAll<HTMLElement>('.bk-select-option'))
-      .filter(option => option.style.display !== 'none' && option.querySelector('.text-ov'));
+      .filter(option => option.style.display !== 'none' && option.querySelector('[data-stage-option-label]'));
 
     document.querySelector<HTMLButtonElement>('button[aria-pressed]')?.click();
     await vi.waitFor(() => {

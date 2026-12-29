@@ -22,7 +22,7 @@ import { renderWithApp } from '@/components/__tests__/browser-render';
 import SDKDetail from '../SDKDetail.vue';
 
 describe('ApiDocs / SDKDetail 浏览器组件测试', () => {
-  it('挂载 SDKDetail 时不产生未解析指令告警，且长名称/描述/版本经 BkOverflowTitle 正确截断', async () => {
+  it('挂载 SDKDetail 时不产生未解析指令告警，且长名称/描述/版本经 v-overflow-tips 正确截断并展示气泡', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const Host = defineComponent({
@@ -49,10 +49,17 @@ describe('ApiDocs / SDKDetail 浏览器组件测试', () => {
       .filter(msg => msg.includes('[Vue warn]'));
     expect(vueWarnings).toEqual([]);
 
-    const overflowTexts = [...screen.container.querySelectorAll<HTMLElement>('.text-ov')];
+    const overflowTexts = [...screen.container.querySelectorAll<HTMLElement>('.value > [data-overflow-tips-ellipsis]')];
     expect(overflowTexts).toHaveLength(3);
     overflowTexts.forEach((el) => {
-      expect(el.offsetWidth).toBeLessThan(el.scrollWidth);
+      expect(el.clientWidth).toBeLessThan(el.scrollWidth);
     });
+
+    overflowTexts[0].dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    await vi.waitFor(() => {
+      const visiblePopovers = [...document.querySelectorAll<HTMLElement>('.bk-popover.bk-pop2-content')]
+        .filter(el => el.textContent?.includes('bkapi-very-long-gateway-sdk-package-name-for-overflow-check'));
+      expect(visiblePopovers.length).toBeGreaterThan(0);
+    }, { timeout: 2500 });
   });
 });

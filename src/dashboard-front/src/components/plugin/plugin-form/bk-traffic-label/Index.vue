@@ -107,11 +107,10 @@
             >
               <div
                 v-if="readonly"
+                v-overflow-tips
                 class="readonly-value-wrapper"
               >
-                <BkOverflowTitle type="tips">
-                  {{ row.name || '--' }}
-                </BkOverflowTitle>
+                {{ row.name || '--' }}
               </div>
               <BkInput
                 v-else
@@ -148,11 +147,10 @@
             >
               <div
                 v-if="readonly"
+                v-overflow-tips
                 class="readonly-value-wrapper"
               >
-                <BkOverflowTitle type="tips">
-                  {{ row.value || '--' }}
-                </BkOverflowTitle>
+                {{ row.value || '--' }}
               </div>
               <BkInput
                 v-else

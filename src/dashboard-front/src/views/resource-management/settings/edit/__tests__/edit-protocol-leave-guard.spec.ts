@@ -486,7 +486,10 @@ const mountEditPage = async (options: { isAIGateway?: boolean } = {}) => {
   const wrapper = mount(ResourceEditPage, {
     global: {
       plugins: [pinia],
-      directives: { 'bk-tooltips': {} },
+      directives: {
+        'bk-tooltips': {},
+        'overflow-tips': {},
+      },
       stubs: {
         AgDropdown: {
           name: 'AgDropdown',
@@ -508,7 +511,6 @@ const mountEditPage = async (options: { isAIGateway?: boolean } = {}) => {
         BkInput: createBkInputStub(),
         BkLoading: { template: '<div><slot /></div>' },
         BkOption: { template: '<div />' },
-        BkOverflowTitle: { template: '<span><slot /></span>' },
         BkSelect: createBkSelectStub(),
         BkSwitcher: createBkSwitcherStub(),
         BkTab: { template: '<div class="bk-tab-stub"><slot /></div>' },

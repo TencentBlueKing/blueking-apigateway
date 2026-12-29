@@ -69,14 +69,12 @@
               theme="primary"
               size="small"
             />
-            <BkOverflowTitle
-              :key="allowApplyHint"
-              type="tips"
-              resizeable
+            <p
+              v-overflow-tips
               class="public-hint"
             >
               {{ allowApplyHint }}
-            </BkOverflowTitle>
+            </p>
           </div>
         </div>
       </div>

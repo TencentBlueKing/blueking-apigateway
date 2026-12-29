@@ -43,8 +43,8 @@
             size="14"
             class="mr-8px shrink-0"
           />
-          <BkOverflowTitle
-            type="tips"
+          <div
+            v-overflow-tips="isStageSelected ? `${t('环境')}: ${selectedStage}` : undefined"
             class="max-w-120px min-w-0 text-12px lh-20px"
           >
             <template v-if="isStageSelected">
@@ -53,7 +53,7 @@
             <template v-else>
               {{ t('全部环境') }}
             </template>
-          </BkOverflowTitle>
+          </div>
         </div>
         <AgIcon
           v-if="isStageSelected"
@@ -78,12 +78,13 @@
     >
       <template #default>
         <div class="flex min-w-0 flex-1 items-center justify-between text-12px">
-          <BkOverflowTitle
-            type="tips"
+          <div
+            v-overflow-tips
+            data-stage-option-label
             class="mr-8px min-w-0 flex-1"
           >
             {{ option.label }}
-          </BkOverflowTitle>
+          </div>
           <span
             class="flex h-18px min-w-18px shrink-0 items-center justify-center
               rounded-[var(--ag-radius-lg)] px-5px text-10px"

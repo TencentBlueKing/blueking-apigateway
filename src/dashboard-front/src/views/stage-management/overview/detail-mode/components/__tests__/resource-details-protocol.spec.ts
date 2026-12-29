@@ -148,16 +148,15 @@ const mountResourceDetails = (info: Partial<IVersionResourceItem>) => mount(Reso
       BkCheckbox: true,
       BkInput: true,
       BkOption: true,
-      BkOverflowTitle: {
-        name: 'BkOverflowTitle',
-        template: '<span><slot /></span>',
-      },
       BkSelect: true,
       BkSwitcher: true,
       BkTab: true,
       BkTabPanel: true,
     },
-    directives: { 'bk-tooltips': {} },
+    directives: {
+      'bk-tooltips': {},
+      'overflow-tips': {},
+    },
   },
 });
 

@@ -213,6 +213,50 @@ function getMethodLabel(method: 'personal' | 'oauth', translate: (key: string) =
 </a>
 ```
 
+### 文本溢出提示
+
+单行或多行纯文本截断后的溢出气泡提示统一使用全局指令 `v-overflow-tips`（定义于 [src/directives/overflow-tips/index.ts](../src/directives/overflow-tips/index.ts)，全局类型见 [shims-vue.d.ts](../shims-vue.d.ts)），**不再使用**已移除全局注册的 `<BkOverflowTitle>`、历史未注册的 `v-bk-overflow-tips` 或 `v-bk-ellipsis`，也无需再为动态文案写 `:key` 强制重建节点。
+
+- **工作原理与默认行为**：指令在启用状态下默认自动附加单行截断样式（`overflow: hidden; text-overflow: ellipsis; white-space: nowrap`），仅在 `mouseenter` / `focusin` 时实时测量真实溢出（结合 `scrollWidth/clientWidth`、`Range` 宽度与 `scrollHeight/clientHeight`），全局共享唯一懒挂载 `BkPopover` 单例，按纯文本展示，支持鼠标移入气泡复制文本与 `Escape` 键关闭；禁用（`v-overflow-tips="false"` 或 `{ disabled: true }`）时不注入截断样式。
+- **支持入参与修饰符**：
+  - 无参 / 布尔开关：`v-overflow-tips`、`v-overflow-tips="enabled"`（`false` 时禁用且不改变元素布局）；
+  - 显式纯文本：`v-overflow-tips="item.name"`（元素内含高亮标签或自定义节点时，推荐显式传入原始纯文本）；
+  - 对象配置：`{ content, placement, theme, disabled, extCls, maxWidth, delay, hideDelay, multiline, targetSelector, boundary }`；
+  - 常用修饰符：`.top` / `.bottom` / `.left` / `.right`、`.light`、`.multiline`。
+- **样式分工与边界**：
+  - 常规单行场景直接写 `v-overflow-tips` 即可，无需再重复叠写 `class="truncate"`；仅当需要在 `disabled: true` 时仍保持单行省略，才在宿主显式保留 `class="truncate"` 或局部省略样式；
+  - 多行截断元素（如 `line-clamp-2` / `-webkit-line-clamp`）会自动跳过单行样式注入，也可显式加 `.multiline` 或 `{ multiline: true }`；
+  - 若截断发生在子元素内部（如嵌套组件），可将指令放到内部文本节点，或通过 `targetSelector` 指定待测量子元素；
+  - 气泡内需要渲染交互按钮、链接或复杂 VNode 时，改用 `<BkPopover>` 组件。
+- **测试约定**：浏览器组件测试通过 `renderWithApp` 自动装配 `@/directives`；使用 `@vue/test-utils` `mount()` 的单元测试如需 stub，请在 `global.directives` 中声明 `'overflow-tips': {}`。
+
+```vue
+<!-- 1. 单行默认（指令自动附加单行截断，无需额外写 truncate 或 :key） -->
+<div v-overflow-tips>
+  {{ title }}
+</div>
+
+<!-- 2. 自定义样式类 / 显式纯文本 / 禁用仍保截断 / 多行截断 -->
+<div v-overflow-tips="{ extCls: 'break-all' }">
+  {{ url }}
+</div>
+<div v-overflow-tips="item.name">
+  <span v-bk-xss-html="renderHighlightedName(item.name)" />
+</div>
+<div
+  v-overflow-tips="tipsEnabled"
+  class="truncate"
+>
+  {{ label }}
+</div>
+<p
+  v-overflow-tips.multiline
+  class="line-clamp-2"
+>
+  {{ description }}
+</p>
+```
+
 ---
 
 ## 5. 提交规范

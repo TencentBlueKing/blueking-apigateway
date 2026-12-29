@@ -51,9 +51,9 @@
                   :data-resource-id="item.id"
                   @click="() => changeCurrentSource(item)"
                 >
-                  <BkOverflowTitle type="tips">
+                  <div v-overflow-tips="item.name">
                     <span v-bk-xss-html="renderTitle(item.name)" />
-                  </BkOverflowTitle>
+                  </div>
                 </div>
               </template>
               <BkException

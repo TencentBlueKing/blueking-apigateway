@@ -23,18 +23,15 @@
       <div class="flex items-center justify-between header">
         <div class="flex items-center max-w-[calc(100%-300px)] gap-8px">
           <div class="flex items-center min-w-0 title">
-            <BkOverflowTitle
-              type="tips"
-              class="truncate"
-            >
+            <div v-overflow-tips>
               {{ server?.title }}
-            </BkOverflowTitle>
-            <BkOverflowTitle
-              type="tips"
-              class="truncate ml-4px text-14px"
+            </div>
+            <div
+              v-overflow-tips
+              class="ml-4px text-14px"
             >
               ({{ server?.name }})
-            </BkOverflowTitle>
+            </div>
           </div>
           <div class="flex items-center gap-8px flex-shrink-0">
             <BkTag
@@ -124,15 +121,12 @@
               {{ t('访问地址') }}:
             </div>
             <div class="w-full flex items-baseline value">
-              <BkOverflowTitle
-                type="tips"
-                :popover-options="{
-                  extCls: 'break-all'
-                }"
-                class="max-w-full truncate"
+              <div
+                v-overflow-tips="{ extCls: 'break-all' }"
+                class="max-w-full"
               >
                 {{ server?.url || '--' }}
-              </BkOverflowTitle>
+              </div>
               <AgIcon
                 name="copy"
                 size="16"
@@ -146,15 +140,9 @@
               {{ t('描述') }}:
             </div>
             <div class="value">
-              <BkOverflowTitle
-                type="tips"
-                :popover-options="{
-                  extCls: 'break-all'
-                }"
-                class="truncate"
-              >
+              <div v-overflow-tips="{ extCls: 'break-all' }">
                 {{ server?.description || '--' }}
-              </BkOverflowTitle>
+              </div>
             </div>
           </div>
         </div>
