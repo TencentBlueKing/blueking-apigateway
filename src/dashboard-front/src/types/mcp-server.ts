@@ -49,6 +49,7 @@ export interface IMCPServer {
   prompts_count?: number
   oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
+  permission_auto_approve_enabled?: boolean
   app_permission_risk?: {
     has_risk: boolean
     risk_tools: string[]
@@ -290,6 +291,7 @@ export interface IMCPFormData {
   oauth2_public_client_enabled: boolean
   oauth2_personal_client_enabled: boolean
   raw_response_enabled: boolean
+  permission_auto_approve_enabled: boolean
   labels: string[]
   categories: string[]
   protocol_type: 'sse' | 'streamable_http'

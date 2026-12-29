@@ -114,6 +114,7 @@ export interface IMCPServerListOutput {
   is_featured: boolean
   oauth2_public_client_enabled: boolean
   oauth2_personal_client_enabled: boolean
+  permission_auto_approve_enabled?: boolean
 }
 
 // /mcp-marketplace/servers/{mcp_server_id}/

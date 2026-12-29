@@ -358,6 +358,7 @@
       :mcp-name="mcpDetails?.title ?? ''"
       :oauth-enabled="isEnabledOAuth"
       :personal-token-enabled="isEnablePersonalClient"
+      :permission-auto-approve-enabled="Boolean(mcpDetails?.permission_auto_approve_enabled)"
     />
   </div>
 </template>

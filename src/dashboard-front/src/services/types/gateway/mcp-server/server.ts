@@ -76,6 +76,7 @@ export interface IMCPServerUpdateInputSLZ {
   oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
   raw_response_enabled?: boolean
+  permission_auto_approve_enabled?: boolean
 }
 
 // PATCH /gateways/{gateway_id}/mcp-servers/{mcp_server_id}/status/ - 更新 MCPServer 状态，如启用、停用
@@ -111,6 +112,7 @@ export interface IMCPServerCreateInputSLZ {
   oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
   raw_response_enabled?: boolean
+  permission_auto_approve_enabled?: boolean
   labels?: string[]
   resource_names: string[]
   tool_names: string[]
@@ -158,6 +160,7 @@ export interface IMCPServerListOutput {
   oauth2_public_client_enabled?: boolean
   oauth2_personal_client_enabled?: boolean
   raw_response_enabled?: boolean
+  permission_auto_approve_enabled?: boolean
   app_permission_risk?: IMCPServerAppPermissionRisk
 }
 
@@ -264,6 +267,7 @@ export interface IMCPServerRetrieveOutput {
   created_time: string
   categories: IMCPServerCategoryOutput[]
   oauth2_personal_client_enabled?: boolean
+  permission_auto_approve_enabled?: boolean
   app_permission_risk?: IMCPServerAppPermissionRisk
   prompts: IMCPServerPromptItem[]
   tools?: IMCPServerToolOutput[]

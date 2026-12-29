@@ -33,6 +33,7 @@ const createSubmitSource = (overrides: Partial<IMCPServerSubmitSource> = {}): IM
     oauth2_public_client_enabled: true,
     oauth2_personal_client_enabled: false,
     raw_response_enabled: true,
+    permission_auto_approve_enabled: true,
     labels: ['weather'],
     categories: ['official', 'hidden-category'],
     protocol_type: 'streamable_http',
@@ -91,6 +92,7 @@ describe('views/mcp-server/components/mcp-server-submit-payload', () => {
       oauth2_public_client_enabled: true,
       oauth2_personal_client_enabled: false,
       raw_response_enabled: true,
+      permission_auto_approve_enabled: true,
       labels: ['weather'],
       protocol_type: 'streamable_http',
       resource_names: ['get_weather', 'list_city'],
@@ -137,6 +139,7 @@ describe('views/mcp-server/components/mcp-server-submit-payload', () => {
       oauth2_public_client_enabled: true,
       oauth2_personal_client_enabled: false,
       raw_response_enabled: true,
+      permission_auto_approve_enabled: true,
       protocol_type: 'streamable_http',
       labels: ['weather'],
     });

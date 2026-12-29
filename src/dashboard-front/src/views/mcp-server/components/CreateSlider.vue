@@ -57,6 +57,7 @@
                 :no-valid-stage="noValidStage"
                 :is-edit-mode="isEditMode"
                 :categories-list="categoriesList"
+                :saved-permission-auto-approve-enabled="savedPermissionAutoApproveEnabled"
                 @stage-change="handleStageSelectChange"
               />
             </div>
@@ -509,6 +510,7 @@ const {
   curPromptData,
   searchLoading,
   promptDetailLoading,
+  savedPermissionAutoApproveEnabled,
   getDiffFormData,
   handleIsShowChange,
   fetchStageList,
@@ -749,7 +751,9 @@ const isExistPrivatePrompt = (): Promise<boolean> => {
         return (
           <div>
             <div class="bg-[#f5f7fa] p-16px pt-12px pb-12px mb-16px">
-              { t('以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息') }
+              { formData.value.permission_auto_approve_enabled
+                ? t('以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息；开启权限免审批后，应用申请权限将自动通过，请谨慎评估。')
+                : t('以下 Prompt 仅在授权空间内可用，添加到 MCP 后，所有经MCP 授权的应用均可访问该 Prompt 信息') }
             </div>
             <AgTable
               tableData={privateData}
