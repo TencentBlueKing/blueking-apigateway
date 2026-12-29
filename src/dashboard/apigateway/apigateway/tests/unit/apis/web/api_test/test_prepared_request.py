@@ -22,6 +22,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 from apigateway.apis.web.api_test.prepared_request import PreparedRequestHeaders, PreparedRequestURL, render_path
 from apigateway.common.constants import HEADER_BKAPI_AUTHORIZATION
+from apigateway.common.tenant.constants import TenantModeEnum
 
 
 @pytest.mark.parametrize(
@@ -70,6 +71,19 @@ def test_render_path(params, expected):
 
 
 class TestPreparedRequestHeaders:
+    @pytest.mark.parametrize(
+        ("mode", "tenant_id", "headers", "expected"),
+        [
+            (TenantModeEnum.SINGLE.value, "gateway-tenant", {}, "gateway-tenant"),
+            (TenantModeEnum.SINGLE.value, "", {"X-Bk-Tenant-Id": "other"}, None),
+            (TenantModeEnum.GLOBAL.value, "", {}, None),
+        ],
+    )
+    def test_tenant_header(self, mode, tenant_id, headers, expected):
+        request_headers = PreparedRequestHeaders()
+        request_headers.prepare_headers(headers=headers, gateway_tenant_mode=mode, gateway_tenant_id=tenant_id)
+        assert request_headers.headers.get("X-Bk-Tenant-Id") == expected
+
     @pytest.mark.parametrize("scheme", ["Bearer", "bearer"])
     def test_bearer_token_replaces_application_and_other_token(self, scheme):
         request_headers = PreparedRequestHeaders()
