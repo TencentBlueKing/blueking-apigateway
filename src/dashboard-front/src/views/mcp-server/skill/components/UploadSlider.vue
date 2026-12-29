@@ -74,6 +74,7 @@
           :size="UPLOAD_MAX_SIZE_MB"
           :before-upload="handleBeforeUpload"
           :custom-request="handleFileUpload"
+          @error="handleUploadError"
         >
           <template #default>
             <div class="skill-upload-dropzone">
@@ -177,6 +178,44 @@
           </ul>
         </BkAlert>
 
+        <BkAlert
+          v-if="submitIssues.length"
+          class="skill-notice-alert"
+          theme="danger"
+        >
+          <div class="skill-notice-alert-title">
+            {{ t('上传失败') }}
+          </div>
+          <ul class="skill-notice-alert-list">
+            <li
+              v-for="(issue, index) in submitIssues"
+              :key="index"
+            >
+              {{ formatIssue(issue) }}
+            </li>
+          </ul>
+        </BkAlert>
+
+        <BkAlert
+          v-if="warningIssues.length && !warningDismissed"
+          class="skill-notice-alert"
+          theme="warning"
+          closable
+          @close="warningDismissed = true"
+        >
+          <div class="skill-notice-alert-title">
+            {{ t('{count} 项注意事项', { count: warningCount }) }}
+          </div>
+          <ul class="skill-notice-alert-list">
+            <li
+              v-for="(issue, index) in warningIssues"
+              :key="index"
+            >
+              {{ formatIssue(issue) }}
+            </li>
+          </ul>
+        </BkAlert>
+
         <template v-if="showParsedInfo">
           <div class="skill-section-title">
             <span>{{ t('解析信息') }}</span>
@@ -251,43 +290,6 @@
             </tbody>
           </table>
         </template>
-
-        <BkAlert
-          v-if="submitIssues.length"
-          class="skill-notice-alert"
-          theme="danger"
-        >
-          <div class="skill-notice-alert-title">
-            {{ t('上传失败') }}
-          </div>
-          <ul class="skill-notice-alert-list">
-            <li
-              v-for="(issue, index) in submitIssues"
-              :key="index"
-            >
-              {{ formatIssue(issue) }}
-            </li>
-          </ul>
-        </BkAlert>
-        <BkAlert
-          v-if="warningIssues.length && !warningDismissed"
-          class="skill-notice-alert"
-          theme="warning"
-          closable
-          @close="warningDismissed = true"
-        >
-          <div class="skill-notice-alert-title">
-            {{ t('{count} 项注意事项', { count: warningCount }) }}
-          </div>
-          <ul class="skill-notice-alert-list">
-            <li
-              v-for="(issue, index) in warningIssues"
-              :key="index"
-            >
-              {{ formatIssue(issue) }}
-            </li>
-          </ul>
-        </BkAlert>
       </div>
     </template>
 
@@ -343,7 +345,9 @@ import {
   formatSkillIssue as formatIssue,
 } from '@/utils/skill';
 import { useGateway } from '@/stores/useGateway';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
+import { buildSkillOverwriteSubTitle } from './overwrite-subtitle';
 
 interface IProps {
   gatewayId: number
@@ -358,6 +362,7 @@ const { gatewayId } = defineProps<IProps>();
 const emit = defineEmits<IEmits>();
 
 const gatewayStore = useGateway();
+const featureFlagStore = useFeatureFlag();
 const router = useRouter();
 const { t } = useI18n();
 
@@ -451,11 +456,15 @@ const statusTags = computed<IStatusTag[]>(() => {
   return tags;
 });
 
-const precheckFailureTitle = computed(() => (
-  errorCount.value
-    ? t('{count} 项待修正', { count: errorCount.value })
-    : t('当前包解析失败，请修改后重新上传')
-));
+const precheckFailureTitle = computed(() => {
+  if (errorCount.value) {
+    return t('{count} 项待修正', { count: errorCount.value });
+  }
+  if (fileError.value) {
+    return t('文件校验失败');
+  }
+  return t('当前包解析失败，请修改后重新上传');
+});
 
 const fileStatus = computed(() => {
   if (checking.value) {
@@ -519,6 +528,9 @@ const submitDisabledReason = computed(() => {
   if (errorCount.value) {
     return t('{count} 项待修正，请修改后重新上传', { count: errorCount.value });
   }
+  if (fileError.value) {
+    return fileError.value;
+  }
   if (isParseFailed.value) {
     return t('当前包解析失败，请修改后重新上传');
   }
@@ -564,42 +576,37 @@ const handleNameMouseleave = () => {
   isNameOverflow.value = false;
 };
 
-const resetForm = () => {
+// 清空当前文件与预检状态，保留更新态正在编辑的目标 Skill；调用方按需追加差异处理
+const clearFileState = (message: string) => {
   invalidatePendingRequests();
-  isNameOverflow.value = false;
   isCardHovered.value = false;
   selectedFile.value = null;
   fileName.value = '';
   fileSize.value = 0;
-  fileError.value = '';
+  fileError.value = message;
   parseErrorDismissed.value = false;
   warningDismissed.value = false;
   checkResult.value = null;
   submitIssues.value = [];
+  checking.value = false;
+};
+
+const resetForm = () => {
+  clearFileState('');
   uploadKey.value += 1;
+  isNameOverflow.value = false;
   isEditing.value = false;
   editingSkillId.value = '';
   editingSkillName.value = '';
   currentVersion.value = '';
   originalInfo.value = null;
   submitting.value = false;
-  checking.value = false;
   initData.value = { fileName: '' };
 };
 
 // 删除当前文件：作废在途预检并清空解析结果，保留更新态正在编辑的目标 Skill
 const handleRemoveFile = () => {
-  invalidatePendingRequests();
-  isCardHovered.value = false;
-  selectedFile.value = null;
-  fileName.value = '';
-  fileSize.value = 0;
-  fileError.value = '';
-  parseErrorDismissed.value = false;
-  warningDismissed.value = false;
-  checkResult.value = null;
-  submitIssues.value = [];
-  checking.value = false;
+  clearFileState('');
   uploadKey.value += 1;
 };
 
@@ -638,19 +645,37 @@ const handleClosed = () => {
   resetForm();
 };
 
+const resetFileError = (message: string) => {
+  clearFileState(message);
+};
+
 const handleBeforeUpload = (file: File) => {
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    resetFileError(t('仅支持 .zip 文件'));
+    return false;
+  }
+  // :size 已会在进入 before-upload 前拦截超限文件，这里保留兜底校验
+  if (file.size > UPLOAD_MAX_SIZE_MB * 1024 * 1024) {
+    resetFileError(t('文件大小不能超过 {size} M', { size: UPLOAD_MAX_SIZE_MB }));
+    return false;
+  }
   fileError.value = '';
   parseErrorDismissed.value = false;
   warningDismissed.value = false;
-  if (!file.name.toLowerCase().endsWith('.zip')) {
-    fileError.value = t('仅支持 .zip 文件');
-    return false;
-  }
-  if (file.size > UPLOAD_MAX_SIZE_MB * 1024 * 1024) {
-    fileError.value = t('文件大小不能超过 {size} M', { size: UPLOAD_MAX_SIZE_MB });
-    return false;
-  }
   return true;
+};
+
+// BkUpload 会在进入 before-upload 前按 size 拦截超限文件并仅派发 error 事件，需要转成页面内提示；
+// 其他错误不清理已选文件与预检结果，仅提示，避免覆盖当前状态
+const handleUploadError = (_file: File, _fileList: unknown, error?: Error) => {
+  if (error?.message === 'invalid file size') {
+    resetFileError(t('文件大小不能超过 {size} M', { size: UPLOAD_MAX_SIZE_MB }));
+    return;
+  }
+  Message({
+    theme: 'error',
+    message: t('上传失败'),
+  });
 };
 
 // 自定义上传只做服务端预检，不在这里保存文件之外的任何内容
@@ -704,17 +729,11 @@ const handleFileUpload = async ({ file }: UploadRequestOptions) => {
 
 // 版本号已存在时后端返回 409，error.data 为那一版的发布信息
 const confirmOverwrite = (versionItem: ISkillVersionItem, retry: () => void) => {
-  const subTitle = versionItem.published_by && versionItem.published_time
-    ? t('覆盖后，{time} 由 {user} 发布的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复', {
-      time: versionItem.published_time,
-      user: versionItem.published_by,
-    })
-    : t('覆盖后，这个版本原有的内容会被这次上传的文件替换，并成为线上版本，覆盖后无法恢复');
   popInfoBox({
     isShow: true,
     type: 'warning',
     title: t('版本 {version} 已存在，是否覆盖？', { version: versionItem.version }),
-    subTitle,
+    subTitle: buildSkillOverwriteSubTitle(versionItem, featureFlagStore.isEnableDisplayName, t),
     confirmText: t('确认覆盖'),
     cancelText: t('取消'),
     confirmButtonTheme: 'danger',

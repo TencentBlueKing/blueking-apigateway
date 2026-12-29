@@ -16,15 +16,14 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import logging
-import os
 import sys
 from dataclasses import dataclass
+from pathlib import Path
 from subprocess import check_output
 from typing import List
 
-from packaging.version import parse as parse_version
-
 from apigateway.apps.support.constants import ProgrammingLanguageEnum
+from apigateway.biz.sdk.exceptions import PackError
 from apigateway.biz.sdk.models import Packager
 
 logger = logging.getLogger(__name__)
@@ -47,8 +46,8 @@ class SourcePackager(Packager):
 
         logger.info("stdout %s", stdout)
 
-        dist_path = os.path.join(
-            output_dir, "dist", f"{self.context.name}-{parse_version(self.context.version)}.tar.gz"
-        )
+        archives = list((Path(output_dir) / "dist").glob("*.tar.gz"))
+        if len(archives) != 1 or not archives[0].is_file():
+            raise PackError("expected exactly one Python source archive")
 
-        return [dist_path]
+        return [str(archives[0])]

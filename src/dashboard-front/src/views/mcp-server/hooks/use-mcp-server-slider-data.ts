@@ -43,6 +43,7 @@ import type {
   IMCPTabType,
 } from '@/types/mcp-server';
 import { DEFAULT_MCP_FORM_DATA } from '@/views/mcp-server/components/mcp-server-form-defaults';
+import { MCP_PROTOCOL_STREAMABLE_HTTP } from '@/constants';
 
 type IResourceTabItem = {
   label: string
@@ -472,7 +473,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
         title = '',
         description = '',
         url = '',
-        protocol_type = 'streamable_http',
+        protocol_type = MCP_PROTOCOL_STREAMABLE_HTTP,
         labels = [] as string[],
         oauth2_public_client_enabled = false,
         oauth2_personal_client_enabled = false,

@@ -316,6 +316,36 @@ describe('views/resource-management/settings/use-resource-filters', () => {
   });
 
   describe('useResourceFilters 组合式行为', () => {
+    it('authTypeFilterList 仅提供 5 项具体认证方式且不包含多余的 All 项', () => {
+      const { api, wrapper } = createFilterHarness();
+
+      expect(api.authTypeFilterList.value).toEqual([
+        {
+          label: '应用认证',
+          value: 'app',
+        },
+        {
+          label: '用户认证-个人令牌',
+          value: 'personal',
+        },
+        {
+          label: '用户认证-公开客户端',
+          value: 'public',
+        },
+        {
+          label: '用户认证-OAuth2 授权',
+          value: 'oauth',
+        },
+        {
+          label: '不认证',
+          value: 'none',
+        },
+      ]);
+      expect(api.authTypeFilterList.value.some(item => 'checkAll' in item)).toBe(false);
+
+      wrapper.unmount();
+    });
+
     it('表头筛选 auth_config 与 method 均只触发一次请求，且正确联动搜索框与 URL query', async () => {
       const { api, onQueryChange, replaceCalls, wrapper } = createFilterHarness({ asyncRouterReplace: true });
 

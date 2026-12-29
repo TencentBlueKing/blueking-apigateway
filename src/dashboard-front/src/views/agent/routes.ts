@@ -25,9 +25,10 @@ const routes: RouteRecordRaw[] = [
     name: 'McpMarket',
     component: () => import('@/views/agent/mcp-market/Index.vue'),
     meta: {
-      title: t('MCP 市场'),
+      title: 'MCP',
       matchRoute: 'McpMarket',
       topMenu: 'Agent',
+      splitScroll: true,
     },
   },
   {
@@ -39,6 +40,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'McpMarket',
       topMenu: 'Agent',
       customHeader: true,
+      splitScroll: true,
     },
   },
   {
@@ -46,12 +48,13 @@ const routes: RouteRecordRaw[] = [
     name: 'SkillMarket',
     component: () => import('@/views/agent/skill/Index.vue'),
     meta: {
-      title: t('Skill 市场'),
+      title: 'Skill',
       matchRoute: 'SkillMarket',
       topMenu: 'Agent',
       featureFlags: ['ENABLE_SKILL'],
       // Skill 关闭但开了 BK-CLI 时进入 BK-CLI，两者都关闭时 BK-CLI 会继续降级到 MCP 市场
       featureFlagFallback: 'AgentCli',
+      splitScroll: true,
     },
   },
   {
@@ -63,6 +66,7 @@ const routes: RouteRecordRaw[] = [
       matchRoute: 'SkillMarket',
       topMenu: 'Agent',
       showBackIcon: true,
+      splitScroll: true,
       featureFlags: ['ENABLE_SKILL'],
       featureFlagFallback: 'AgentCli',
     },

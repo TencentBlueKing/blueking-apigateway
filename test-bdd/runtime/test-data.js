@@ -1,6 +1,6 @@
 const { expect } = require('@playwright/test');
 const {
-  createTestIdentifier, createTestName, pageApiGet, pageApiPost,
+  createTestIdentifier, createTestName, listBackends, pageApiGet, pageApiPost,
   pageApiPut, pageApiDelete, unwrapApiData, unwrapApiResults,
 } = require('./helpers');
 
@@ -43,4 +43,28 @@ async function createOwnedResource(page, gatewayId) {
   return { ...resource, payload };
 }
 
-module.exports = { createOwnedGateway, deleteOwnedGateway, createOwnedResource };
+// Backend creation returns 201 without an ID. Until the caller receives the
+// backend, this lookup owns cleanup if the list assertion fails.
+async function getCreatedBackend(page, gatewayId, name) {
+  const path = `/gateways/${gatewayId}/backends/`;
+  try {
+    const backend = (await listBackends(page, gatewayId)).find(row => row.name === name);
+    expect(backend?.id, 'Created backend must be returned by the list API').toBeTruthy();
+    return backend;
+  } catch (error) {
+    try {
+      const rows = unwrapApiResults(await pageApiGet(page, path, { name }));
+      const matches = rows.filter(row => row.name === name);
+      if (matches.length !== 1 || !matches[0].id) throw new Error(`Cannot identify backend ${name} for cleanup`);
+      await pageApiDelete(page, `${path}${matches[0].id}/`);
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        `Backend lookup and cleanup failed for ${name}: ${error.message}; ${cleanupError.message}`,
+      );
+    }
+    throw error;
+  }
+}
+
+module.exports = { getCreatedBackend, createOwnedGateway, deleteOwnedGateway, createOwnedResource };

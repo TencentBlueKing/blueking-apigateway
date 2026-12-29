@@ -72,12 +72,15 @@ const userInfoStore = useUserInfo();
 const toggleLanguage = async (lang: string) => {
   try {
     Cookie.set('blueking_language', lang, { domain: envStore.env.BK_DASHBOARD_COOKIE_DOMAIN || getDomain() });
-    const urlTemplate = envStore.env.BK_API_RESOURCE_URL_TMPL;
-    const url = urlTemplate
-      .replace('{api_name}', 'bk-user-web')
-      .replace('{stage_name}', 'prod')
-      .replace('{resource_path}', 'api/v3/open-web/tenant/current-user/language/');
-    await updateUserLanguage(url, { language: lang }, userInfoStore.info.tenant_id);
+    const urlTemplate = envStore.env.BK_API_RESOURCE_URL_TMPL?.trim();
+    // 环境变量未就绪或未配置模板时跳过接口同步，直接按新语言 Cookie 刷新页面
+    if (urlTemplate) {
+      const url = urlTemplate
+        .replace('{api_name}', 'bk-user-web')
+        .replace('{stage_name}', 'prod')
+        .replace('{resource_path}', 'api/v3/open-web/tenant/current-user/language/');
+      await updateUserLanguage(url, { language: lang }, userInfoStore.info.tenant_id);
+    }
   }
   finally {
     router.go(0);

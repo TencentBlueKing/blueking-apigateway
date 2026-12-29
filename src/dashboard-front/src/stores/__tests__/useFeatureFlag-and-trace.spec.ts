@@ -106,6 +106,36 @@ describe('stores/useFeatureFlag', () => {
     expect(store.flags.ENABLE_SKILL).toBe(false);
   });
 
+  it('isEnableEsbApiDoc 仅在开启 MENU_ITEM_ESB_API_DOC 且非多租户模式时为 true', async () => {
+    const store = useFeatureFlag();
+    expect(store.flags.MENU_ITEM_ESB_API_DOC).toBe(false);
+    expect(store.isEnableEsbApiDoc).toBe(false);
+
+    getFeatureFlagsMock.mockResolvedValueOnce({
+      ...store.flags,
+      MENU_ITEM_ESB_API_DOC: true,
+      ENABLE_MULTI_TENANT_MODE: false,
+    });
+    await store.fetchFlags();
+    expect(store.isEnableEsbApiDoc).toBe(true);
+
+    getFeatureFlagsMock.mockResolvedValueOnce({
+      ...store.flags,
+      MENU_ITEM_ESB_API_DOC: true,
+      ENABLE_MULTI_TENANT_MODE: true,
+    });
+    await store.fetchFlags();
+    expect(store.isEnableEsbApiDoc).toBe(false);
+
+    getFeatureFlagsMock.mockResolvedValueOnce({
+      ...store.flags,
+      MENU_ITEM_ESB_API_DOC: false,
+      ENABLE_MULTI_TENANT_MODE: false,
+    });
+    await store.fetchFlags();
+    expect(store.isEnableEsbApiDoc).toBe(false);
+  });
+
   it('ensureLoaded 合并并发请求，只向服务端拉取一次', async () => {
     const store = useFeatureFlag();
     getFeatureFlagsMock.mockImplementationOnce(() => new Promise((resolve) => {

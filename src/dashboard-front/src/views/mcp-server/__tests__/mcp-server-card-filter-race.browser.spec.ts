@@ -204,4 +204,41 @@ describe('MCP Server 卡片列表筛选与滚动加载的请求时序', () => {
     expect(nextPageRequests.every(request => request.params.offset === refreshed.params.limit)).toBe(true);
     expect(nextPageRequests.every(request => request.params.status === '0')).toBe(true);
   });
+
+  it('筛选已停用无数据时点击清空搜索条件：状态页签回到全部并重新拉取', async () => {
+    const screen = await mountList();
+    await vi.waitFor(() => expect(pendingRequests).toHaveLength(1));
+    pendingRequests[0].resolve({
+      count: 0,
+      results: [],
+    });
+    await vi.waitFor(() => expect(screen.container.querySelector('.add-server-card')).toBeTruthy());
+
+    selectStatusTab(2);
+    await vi.waitFor(() => expect(pendingRequests).toHaveLength(2));
+    expect(pendingRequests[1].params.status).toBe('0');
+    pendingRequests[1].resolve({
+      count: 0,
+      results: [],
+    });
+
+    const clearButton = await vi.waitFor(() => {
+      const element = screen.container.querySelector<HTMLElement>('.search-empty-tips span');
+      expect(element).toBeTruthy();
+      return element as HTMLElement;
+    });
+    clearButton.click();
+
+    await vi.waitFor(() => expect(pendingRequests).toHaveLength(3));
+    expect(pendingRequests[2].params.status).toBeUndefined();
+    const statusTabs = screen.container.querySelectorAll<HTMLElement>('.mcp-server-tab')[0]
+      .querySelectorAll<HTMLElement>('.mcp-server-tab-item');
+    expect(statusTabs[0].classList.contains('is-active')).toBe(true);
+
+    pendingRequests[2].resolve({
+      count: 1,
+      results: createServers([9]),
+    });
+    await vi.waitFor(() => expect(getCardIds(screen.container)).toEqual(['9']));
+  });
 });

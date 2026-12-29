@@ -121,6 +121,64 @@ describe('AgentMarketHome 首屏列表请求', () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it('banner 高度变化后左右分栏高度同步收敛，不依赖估算的最大高度', async () => {
+    const bannerHeight = ref(120);
+    const fetcher = vi.fn(async () => ({
+      results: [],
+      count: 0,
+    }));
+
+    const Host = defineComponent({
+      setup() {
+        return () => h('div', {
+          class: 'default-header-view',
+          style: {
+            'height': '816px',
+            'overflow': 'auto',
+            '--ag-content-view-height': '816px',
+          },
+        }, h(AgentMarketHome, {
+          fetcher,
+          categories: [],
+          activeCategory: 'all',
+          allCount: 0,
+          bannerVisible: true,
+          filterKey: '',
+        }, {
+          banner: () => h('div', {
+            class: 'test-banner',
+            style: {
+              height: `${bannerHeight.value}px`,
+            },
+          }),
+        }));
+      },
+    });
+
+    await renderWithApp(Host, {
+      global: {
+        components: { BkLoading: Loading },
+        directives: { 'intersection-observer': vIntersectionObserver },
+      },
+    });
+
+    const categorize = () => document.querySelector<HTMLElement>('.agent-market-categorize')!;
+    const rightScroll = () => document.querySelector<HTMLElement>('.right-scroll')!;
+    await vi.waitFor(() => {
+      expect(rightScroll()).not.toBeNull();
+    });
+    const firstRightHeight = rightScroll().clientHeight;
+    expect(categorize().style.maxHeight).toBe('');
+    expect(firstRightHeight).toBeGreaterThan(0);
+
+    bannerHeight.value = 240;
+    await nextTick();
+    await vi.waitFor(() => {
+      expect(rightScroll().clientHeight).toBe(firstRightHeight - 120);
+    });
+    expect(categorize().clientHeight).toBeLessThanOrEqual(firstRightHeight - 120);
+  });
+
   it('关闭 banner 后只重载一次第一页', async () => {
     const calls: IFetcherParams[] = [];
     const fetcher = vi.fn(async ({ offset, limit }: IFetcherParams) => {

@@ -43,6 +43,24 @@ class CurrentGatewayDefault(GetGatewayFromContextMixin):
         return "%s()" % self.__class__.__name__
 
 
+class HealthCheckHTTPStatusesField(serializers.ListField):
+    def __init__(self):
+        super().__init__(
+            child=serializers.IntegerField(min_value=200, max_value=599),
+            required=False,
+            allow_null=True,
+            allow_empty=False,
+            help_text="HTTP 状态码列表，至少一个，范围为 200～599，不能重复",
+            error_messages={"empty": _("请至少填写一个 HTTP 状态码。")},
+        )
+
+    def to_internal_value(self, data):
+        statuses = super().to_internal_value(data)
+        if len(statuses) != len(set(statuses)):
+            raise serializers.ValidationError(_("HTTP 状态码不能重复。"))
+        return statuses
+
+
 class TimestampField(serializers.IntegerField):
     def to_internal_value(self, data):
         data = super().to_internal_value(data)

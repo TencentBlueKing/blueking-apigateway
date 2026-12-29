@@ -80,6 +80,7 @@ const route: RouteRecordRaw[] = [
           matchRoute: 'ResourceSetting',
           topMenu: 'home',
           showBackIcon: true,
+          hideHeaderBorder: true,
         },
       },
       {

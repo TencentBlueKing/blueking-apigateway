@@ -1,11 +1,12 @@
 // @generated from: test-bdd/cases/31-1.25回归/04-BK-CLI展示.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, pageApiGet, unwrapApiData } = require('../../runtime/helpers');
+const { BASE_URL, getFeatureFlags, pageApiGet, unwrapApiData } = require('../../runtime/helpers');
 
 test.describe('功能: 1.25 BK-CLI 展示', () => {
   test('场景: 切换功能概览快速开始与进阶用法', async ({ page }) => {
-    await page.goto(`${BASE_URL.replace(/\/$/, '')}/bk-cli`);
+    test.skip(!(await getFeatureFlags(page)).ENABLE_BK_CLI, 'ENABLE_BK_CLI 未启用');
+    await page.goto(`${BASE_URL.replace(/\/$/, '')}/agent/bk-cli`);
     await expect(page.getByRole('columnheader', { name: '能力描述', exact: true })).toBeVisible();
     await page.getByText('快速开始', { exact: true }).click();
     const quick = page.locator('.quick-start:visible');

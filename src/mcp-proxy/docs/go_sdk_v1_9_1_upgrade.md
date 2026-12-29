@@ -56,6 +56,14 @@ mcpServer:
 
 实测 mcp-go v1.10.0 需要先用同一客户端执行 `tools/list` 缓存工具定义，随后调用才能自动带上参数头。也可在初始化前固定为 `2025-11-25`。官方 Go SDK v1.9.1 在此场景下会刷新工具定义并重试一次。不要在业务层无条件重放写请求。
 
+### 提示词变更通知
+
+使用 `2026-07-28` 时，服务端根据发现时已注册的提示词（Prompt）声明能力。若当时没有提示词，服务端默认不声明 `prompts` 能力，官方 Go SDK v1.9.1 即使配置了 `PromptListChangedHandler` 也不会自动订阅。因此，从零新增第一个提示词时，已连接的客户端可能收不到通知。主动调用 `prompts/list` 仍能读取最新列表。如需后续通知，请重新连接，或重新发现能力并建立订阅。
+
+已有提示词时，配置了该回调的客户端通过独立的 POST 请求发起 `subscriptions/listen`，通知随该请求的 SSE 响应流返回。无状态 Streamable HTTP 的 GET 返回 `405` 不影响此订阅。`Connect` 返回时订阅可能尚未就绪，收到 `notifications/subscriptions/acknowledged` 且 `promptsListChanged=true` 后再依赖通知。重复同步相同配置不会触发通知。
+
+[通知回归测试](../pkg/infra/proxy/proxy_test.go) 使用本机 HTTP 验证新版协议的订阅和提示词增删改。旧版 `2025-11-25` 用例使用内存传输，只验证变更通知和去重，不能据此推断旧版无状态 HTTP 支持异步推送。
+
 ### 大响应读取失败时
 
 Proxy 读取后端 API 响应的上限仍为 **100 MiB**。官方 Go 客户端 v1.9.1 默认限制单个 SSE 事件为 **16 MiB**，也适用于 Streamable HTTP 的事件流。若大结果读取失败，先核对客户端事件大小限制，再按内存预算调整传输层的 `MaxEventSize`。该限制与服务端 40 MiB 请求上限相互独立。

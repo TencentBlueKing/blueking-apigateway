@@ -61,7 +61,7 @@ const handleTabChange = (tab: ITabKey) => {
   display: flex;
   padding: 0 24px;
   background-color: var(--ag-bg-surface);
-  box-shadow: 0 3px 4px rgb(64 112 203 / 5.88%);
+  box-shadow: var(--ag-shadow-header);
 
   :deep(.bk-tab) {
     .bk-tab-header {

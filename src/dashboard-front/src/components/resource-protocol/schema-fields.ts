@@ -41,6 +41,39 @@ export const BODY_PARAMETER_TYPES = [
   'object',
 ] as const;
 
+/** 嵌套参数表名称列的基础左内边距（px）。 */
+export const SCHEMA_NAME_BASE_INDENT = 12;
+
+/** 嵌套参数表每增加一层深度累加的缩进步长（px）。 */
+export const SCHEMA_NAME_INDENT_STEP = 18;
+
+/** 名称列中类型图标（24px）与右侧间距（8px）占用的总宽度（px）。 */
+const SCHEMA_TYPE_ICON_SPACE = 32;
+
+/** 名称列只读单元格右侧留白（px）。 */
+const SCHEMA_NAME_RIGHT_PADDING = 12;
+
+/** 为最深层字段预留的最小可读文本 / 输入框宽度（px）。 */
+export const SCHEMA_MIN_NAME_CONTENT_WIDTH = 180;
+
+/** 根据节点深度计算名称列内容区的左内边距（px）。 */
+export const getSchemaFieldIndent = (depth: number): number => {
+  return SCHEMA_NAME_BASE_INDENT + Math.max(0, depth) * SCHEMA_NAME_INDENT_STEP;
+};
+
+/** 根据最大嵌套深度计算名称列保底宽度（px），避免深层缩进挤压字段名与输入框。 */
+export const getSchemaNameColumnMinWidth = (
+  maxDepth: number,
+  baseWidth: number,
+): number => {
+  const requiredWidth = getSchemaFieldIndent(maxDepth)
+    + SCHEMA_TYPE_ICON_SPACE
+    + SCHEMA_MIN_NAME_CONTENT_WIDTH
+    + SCHEMA_NAME_RIGHT_PADDING;
+
+  return Math.max(baseWidth, requiredWidth);
+};
+
 /** 由表格结构列直接维护的 Schema 关键字，其余配置保留在字段 options 中编辑。 */
 export const STRUCTURAL_SCHEMA_KEYS = [
   'description',

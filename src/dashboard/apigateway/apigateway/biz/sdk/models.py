@@ -216,7 +216,7 @@ class PythonSDK(SDK):
             return ""
 
         helper = PipHelper(self.index_url)
-        return helper.install_command(self.name, self.version)
+        return helper.install_command(self.config.get("pypi_project_name", self.name), self.version)
 
     @property
     def is_uploaded_to_pypi(self) -> bool:

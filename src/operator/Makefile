@@ -68,6 +68,7 @@ lint:
 
 .PHONY: test
 test: ## Run tests.
+	bash tests/integration/runner_test.sh
 	$(GINKGO) --skip-package=vendor,tests/integration -ldflags="-s=false" -gcflags="-l" --cover --coverprofile cover.out ./...
 
 
@@ -89,4 +90,14 @@ integration: docker-build
 ifeq ($(DOCKER_COMPOSE),)
 	$(error "Neither 'docker compose' nor 'docker-compose' found. Please install Docker Compose.")
 endif
-	cd tests/integration && $(DOCKER_COMPOSE) down && $(DOCKER_COMPOSE) up -d --wait && $(GINKGO) -ldflags="-s=false" -gcflags="-l"; $(DOCKER_COMPOSE) down
+	cd tests/integration; \
+	export COMPOSE_PROJECT_NAME=operator-integration-$$$$ OPERATOR_IMAGE="$(IMG)"; \
+	cleanup() { \
+		status=$$?; \
+		down_status=0; \
+		$(DOCKER_COMPOSE) down || down_status=$$?; \
+		exit $$((status != 0 ? status : down_status)); \
+	}; \
+	trap cleanup EXIT; \
+	$(DOCKER_COMPOSE) up -d --wait; \
+	$(GINKGO) --fail-on-empty --require-suite -ldflags="-s=false" -gcflags="-l"

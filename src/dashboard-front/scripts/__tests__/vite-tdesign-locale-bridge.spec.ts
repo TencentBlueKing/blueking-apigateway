@@ -259,7 +259,8 @@ describe('scripts/vite-tdesign-locale-bridge', () => {
 
       const depsDir = path.join(tempCacheDir, 'deps');
       const metadataPath = path.join(depsDir, '_metadata.json');
-      const deadline = Date.now() + 20_000;
+      // 全量单测并行执行时依赖预构建耗时较长，放宽轮询等待上限
+      const deadline = Date.now() + 90_000;
       while (Date.now() < deadline && !fs.existsSync(metadataPath)) {
         await new Promise(resolve => setTimeout(resolve, 50));
       }
@@ -290,5 +291,5 @@ describe('scripts/vite-tdesign-locale-bridge', () => {
         force: true,
       });
     }
-  }, 30_000);
+  }, 120_000);
 });

@@ -17,8 +17,11 @@
  */
 
 <template>
-  <div class="pt-24px px-24px agent-market-home">
-    <div ref="bannerWrapperRef">
+  <div class="agent-market-home">
+    <div
+      ref="bannerWrapperRef"
+      class="banner-wrapper"
+    >
       <AgentMarketBanner
         :visible="bannerVisible"
         @update:visible="value => emit('update:bannerVisible', value)"
@@ -36,75 +39,81 @@
         :items="categories"
         :active-id="activeCategory"
         :all-count="allCount"
-        :max-height="categorizeMaxHeight"
+        :all-count-loading="allCountLoading"
         :searchable="categorySearchable"
         @change="value => emit('update:activeCategory', value)"
       />
 
       <div class="right flex-1">
-        <!-- 顶部操作栏：吸顶固定，不随卡片列表滚动 -->
+        <!-- 顶部操作栏固定在右栏顶部，不随卡片列表滚动 -->
         <div class="market-top-bar">
           <slot name="toolbar" />
         </div>
 
-        <!-- 卡片区域内容 -->
-        <BkLoading
-          :loading="isLoading && !isLoadMore"
-          :z-index="99"
-          color="#f5f7fb"
-          :class="[
-            { 'mt-100px': items.length < 1 && !isFirstLoad },
-            { 'min-h-200px': isLoading },
-          ]"
+        <!-- 右栏独立滚动区：与左侧分类栏各自滚动，间距保持稳定 -->
+        <div
+          ref="rightScrollRef"
+          class="right-scroll"
         >
-          <div
-            ref="listRef"
-            class="market-list"
+          <!-- 卡片区域内容 -->
+          <BkLoading
+            :loading="isLoading && !isLoadMore"
+            :z-index="99"
+            color="#f5f7fb"
+            :class="[
+              { 'mt-100px': items.length < 1 && !isFirstLoad && !isLoading },
+              { 'min-h-200px': isLoading },
+            ]"
           >
-            <template v-if="items.length < 1 && !isLoading">
-              <slot name="empty">
-                <AgTableEmpty
-                  background="#f5f7fa"
-                  :empty-type="loadError ? 'error' : emptyType"
-                  :description="emptyDescription"
-                  @clear-filter="emit('clear-filter')"
-                  @refresh="handleRetryFirstPage"
+            <div
+              ref="listRef"
+              class="market-list"
+            >
+              <template v-if="items.length < 1 && !isLoading">
+                <slot name="empty">
+                  <AgTableEmpty
+                    background="#f5f7fa"
+                    :empty-type="loadError ? 'error' : emptyType"
+                    :description="emptyDescription"
+                    @clear-filter="emit('clear-filter')"
+                    @refresh="handleRetryFirstPage"
+                  />
+                </slot>
+              </template>
+              <template v-else>
+                <slot
+                  v-for="item in items"
+                  :key="getItemKey(item)"
+                  name="card"
+                  :item="item"
                 />
-              </slot>
-            </template>
-            <template v-else>
-              <slot
-                v-for="item in items"
-                :key="getItemKey(item)"
-                name="card"
-                :item="item"
-              />
-            </template>
-          </div>
-        </BkLoading>
+              </template>
+            </div>
+          </BkLoading>
 
-        <!-- 翻页失败：保留已加载列表，提供显式重试入口，不把失败当成「没有更多数据」 -->
-        <div
-          v-if="loadFailed && items.length > 0"
-          class="flex items-center justify-center h-40px text-12px color-#63656e"
-        >
-          <span>{{ t('加载更多失败') }}</span>
-          <BkButton
-            text
-            theme="primary"
-            class="ml-8px"
-            @click="retryLoadMore"
+          <!-- 翻页失败：保留已加载列表，提供显式重试入口，不把失败当成「没有更多数据」 -->
+          <div
+            v-if="loadFailed && items.length > 0"
+            class="flex items-center justify-center h-40px text-12px color-#63656e"
           >
-            {{ t('重试') }}
-          </BkButton>
+            <span>{{ t('加载更多失败') }}</span>
+            <BkButton
+              text
+              theme="primary"
+              class="ml-8px"
+              @click="retryLoadMore"
+            >
+              {{ t('重试') }}
+            </BkButton>
+          </div>
+          <!-- 触底翻页触发器（已无更多数据时不再占位，避免底部留白却仍出现滚动条） -->
+          <div
+            v-else-if="!pagination.hasNoMore"
+            ref="bottomTriggerRef"
+            v-intersection-observer="onIntersectionObserver"
+            class="h-40px"
+          />
         </div>
-        <!-- 触底翻页触发器（已无更多数据时不再占位，避免底部留白却仍出现滚动条） -->
-        <div
-          v-else-if="!pagination.hasNoMore"
-          ref="bottomTriggerRef"
-          v-intersection-observer="onIntersectionObserver"
-          class="h-40px"
-        />
       </div>
     </div>
   </div>
@@ -127,12 +136,12 @@ const {
   categories,
   activeCategory,
   allCount,
+  allCountLoading = false,
   categorySearchable = false,
   bannerVisible,
   emptyType = 'empty',
   emptyDescription = '',
   filterKey = '',
-  scrollContainerSelector = '.default-header-view',
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
@@ -155,6 +164,7 @@ interface IProps {
   categories: ICategorizeItem[]
   activeCategory: string
   allCount: number | string
+  allCountLoading?: boolean
   categorySearchable?: boolean
   // banner 显隐
   bannerVisible: boolean
@@ -163,13 +173,12 @@ interface IProps {
   emptyDescription?: string
   // 筛选状态签名：变化时自动防抖重载第一页，页面无需各自 watch/debounce
   filterKey?: string
-  // 滚动容器选择器（不同布局可覆盖）
-  scrollContainerSelector?: string
 }
 
-// 顶部导航高度（bk-navigation-header 为 52px）
-const NAV_HEADER_HEIGHT = 52;
-// 卡片列表底部固定占位（main 的底部内边距），滚动到底时与视口底部保留 16px 间距
+// 右栏滚动容器缺失时的兜底：顶部导航高度与页面头部占位，正常路径直接量取容器真实位置
+const FALLBACK_CONTAINER_TOP = 52;
+const FALLBACK_VIEWPORT_OFFSET = 92;
+// 首屏卡片高度估算的底部额外预留，保证触底触发器落在首屏之外
 const LIST_BOTTOM_RESERVE = 16;
 // 卡片高度、卡片间距、每行卡片数（首屏未渲染时用默认值兜底）
 const CARD_HEIGHT = 238;
@@ -177,6 +186,7 @@ const CARD_GAP = 16;
 const CARDS_PER_ROW = 3;
 
 const bannerWrapperRef = useTemplateRef<HTMLDivElement>('bannerWrapperRef');
+const rightScrollRef = useTemplateRef<HTMLDivElement>('rightScrollRef');
 const listRef = useTemplateRef<HTMLDivElement>('listRef');
 const bottomTriggerRef = useTemplateRef<HTMLDivElement>('bottomTriggerRef');
 
@@ -198,18 +208,10 @@ const pagination = ref<IPagination & { hasNoMore?: boolean }>({
   hasNoMore: false,
 });
 
-// 分类面板最大高度：分类过多时自身滚动，避免把整页撑高后列表明明没溢出却出现滚动条
-// 132px = 通知栏占位 40 + 导航头部 52 + banner 上边距 24 + 底部预留 16
-// banner 显示时额外加上 banner 高度与 main 上内边距 24px（关闭 banner 后该内边距被移除）
-const categorizeMaxHeight = computed(() => {
-  const currentBannerHeight = bannerVisible ? (bannerWrapperRef.value?.offsetHeight ?? 0) : 0;
-  const mainPaddingTop = bannerVisible ? 24 : 0;
-  return `calc(100vh - ${132 + mainPaddingTop + currentBannerHeight}px)`;
-});
-
 const getItemKey = (item: T) => String(item[itemKey] ?? item.id ?? item.skill_id);
 
-const getScrollContainer = () => document.querySelector<HTMLElement>(scrollContainerSelector);
+// 卡片列表的实际滚动容器是右栏独立滚动区，而非外层页面容器
+const getScrollContainer = () => rightScrollRef.value;
 
 /**
  * 直接量取滚动容器与列表的真实位置，而不是用「视口高度 - 导航 - banner - 边距」估算：
@@ -218,8 +220,8 @@ const getScrollContainer = () => document.querySelector<HTMLElement>(scrollConta
  */
 const getListViewportHeight = () => {
   const container = getScrollContainer();
-  const containerTop = container?.getBoundingClientRect().top ?? NAV_HEADER_HEIGHT;
-  const containerHeight = container?.clientHeight || window.innerHeight - 92;
+  const containerTop = container?.getBoundingClientRect().top ?? FALLBACK_CONTAINER_TOP;
+  const containerHeight = container?.clientHeight || window.innerHeight - FALLBACK_VIEWPORT_OFFSET;
   const visibleHeight = Math.min(containerHeight, window.innerHeight - containerTop);
   const listEl = listRef.value;
 
@@ -230,7 +232,15 @@ const getListViewportHeight = () => {
 };
 
 // 卡片高度由内容决定（标题行数、标签等），写死常量会和真实渲染高度有偏差，导致行数被多算、列表被撑出滚动条
-const getCardHeight = () => listRef.value?.querySelector<HTMLElement>('.ag-mcp-card-wrapper')?.offsetHeight || CARD_HEIGHT;
+// 筛选重载时列表已清空，沿用上一次实测高度，避免退回兜底值导致首屏取数不足再补载下一页
+let lastMeasuredCardHeight = 0;
+const getCardHeight = () => {
+  const measuredHeight = listRef.value?.querySelector<HTMLElement>('.ag-mcp-card-wrapper')?.offsetHeight || 0;
+  if (measuredHeight > 0) {
+    lastMeasuredCardHeight = measuredHeight;
+  }
+  return lastMeasuredCardHeight || CARD_HEIGHT;
+};
 
 /**
  * 最大行数 = (可视高度 + 卡片间距) / (单卡片高度 + 卡片间距)
@@ -249,7 +259,7 @@ let requestSeq = 0;
 // 同一次操作就会发出「重载第一页 + 补载下一页」两条列表请求
 let skipAutoFillAfterReload = false;
 
-const getList = async () => {
+const getList = async ({ fromReload = false }: { fromReload?: boolean } = {}) => {
   const { hasNoMore = false, current = 1, limit = 0 } = pagination.value;
   // 并发保护：加载中或已无更多数据时直接返回，防止 IntersectionObserver 连续回调重复请求、重复拼接
   if (isLoading.value || hasNoMore) return;
@@ -298,10 +308,19 @@ const getList = async () => {
     if (seq === requestSeq) {
       isFirstLoad.value = false;
       isLoading.value = false;
-      // 追加一页后视口可能仍未填满（如关闭 banner 后），继续加载直到填满或无更多数据
+      // 追加一页后视口可能仍未填满，继续加载直到填满或无更多数据
       nextTick(() => {
+        // 卡片渲染完成后记录实测高度，供后续筛选重载（列表已清空）继续使用
+        getCardHeight();
         if (skipAutoFillAfterReload) return;
-        syncBottomTriggerArmedState();
+        if (fromReload) {
+          // 重载时列表布局尚未稳定，延后一拍再校准，保证切换筛选只重载第一页
+          scheduleAutoFillCheck();
+        }
+        else {
+          // 常规翻页追加后卡片已渲染完成，立即校准，避免每页额外等待防抖
+          syncBottomTriggerArmedState();
+        }
       });
     }
   }
@@ -336,6 +355,13 @@ const syncBottomTriggerArmedState = () => {
   }
 };
 
+// 列表渲染后卡片高度可能尚未稳定（字体/布局异步变化），立即判断触底会误以为首屏没填满而补载下一页；
+// 延后一拍再校准，保证切换筛选等操作只重载第一页
+const scheduleAutoFillCheck = debounce(() => {
+  if (isFirstLoad.value || isLoading.value) return;
+  syncBottomTriggerArmedState();
+}, 200);
+
 /**
  * 重置分页并重新拉取列表；进行中的请求会被作废，避免筛选变化被并发保护吞掉
  * @param options.clearItems 筛选条件变化时清空旧列表：旧结果已不属于当前条件，
@@ -347,6 +373,9 @@ const reload = async ({ clearItems = false, fillAfterLoad = true }: {
   clearItems?: boolean
   fillAfterLoad?: boolean
 } = {}) => {
+  // 取消上一次重载遗留的延迟校准，避免旧回调在新视口下误触发补载下一页
+  scheduleAutoFillCheck.cancel();
+  ensureListFillsViewport.cancel();
   const container = getScrollContainer();
   if (container && container.scrollTop > 0) {
     container.scrollTop = 0;
@@ -355,6 +384,8 @@ const reload = async ({ clearItems = false, fillAfterLoad = true }: {
   requestSeq += 1;
   isLoading.value = false;
   loadFailed.value = false;
+  // 重载期间列表尚未渲染，先禁用触底加载，等新列表渲染稳定后再校准
+  isBottomTriggerArmed.value = false;
   if (clearItems) {
     items.value = [];
     loadError.value = false;
@@ -366,14 +397,14 @@ const reload = async ({ clearItems = false, fillAfterLoad = true }: {
   });
   skipAutoFillAfterReload = !fillAfterLoad;
   try {
-    await getList();
+    await getList({ fromReload: true });
   }
   finally {
     nextTick(() => {
       skipAutoFillAfterReload = false;
       // 不补载时只校准触底触发器：用户继续滚动时仍会正常加载下一页
       if (fillAfterLoad) {
-        syncBottomTriggerArmedState();
+        scheduleAutoFillCheck();
       }
       else {
         isBottomTriggerArmed.value = !isBottomTriggerVisible();
@@ -485,6 +516,7 @@ onUnmounted(() => {
   handleResize.cancel();
   ensureListFillsViewport.cancel();
   reloadOnFilterChange.cancel();
+  scheduleAutoFillCheck.cancel();
   bannerObserver?.disconnect();
 });
 
@@ -492,25 +524,58 @@ defineExpose({ reload });
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+$view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+
 .agent-market-home {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+
+  // 分栏滚动：整页锁定在滚动视口内，左右两栏各自滚动，避免吸顶间距随滚动跳动
+  height: var(--ag-content-view-height, #{$view-height-fallback});
+  padding: 24px;
+  overflow: hidden;
+  isolation: isolate;
+
+  .banner-wrapper {
+    flex-shrink: 0;
+  }
 
   .main {
+    display: flex;
+    flex: 1;
+    gap: 16px;
     width: 100%;
-    padding: 24px 0 16px;
+    min-height: 0;
+    padding-top: 24px;
+
+    &.no-banner {
+      padding-top: 0;
+    }
 
     .right {
       position: relative;
       box-sizing: border-box;
+      display: flex;
+      flex: 1;
+      flex-direction: column;
       min-width: 0;
+      min-height: 0;
 
       .market-top-bar {
-        position: sticky;
-        top: 0;
-        z-index: 10;
-        padding: 24px 0 16px;
-        margin-top: -24px;
-        background-color: var(--ag-bg-page);
+        flex-shrink: 0;
+        padding-bottom: 16px;
+      }
+
+      .right-scroll {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+
+        @include custom-scrollbar;
       }
 
       .market-list {
@@ -523,10 +588,6 @@ defineExpose({ reload });
           width: calc(33.3333% - 10.6667px);
         }
       }
-    }
-
-    &.no-banner {
-      padding-top: 0;
     }
   }
 }

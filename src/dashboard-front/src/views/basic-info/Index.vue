@@ -92,15 +92,11 @@
                 </BkTag>
               </div>
             </div>
-            <div class="header-info-description">
-              <EditDesc
-                field="description"
-                width="100%"
-                :placeholder="t('请输入描述')"
-                :content="basicInfoData.description ?? ''"
-                :mode="canEditBasicInfo ? 'edit' : 'detail'"
-                @on-change="(e:Record<string, string>) => handleInfoChange(e)"
-              />
+            <div
+              class="header-info-description"
+              :title="basicInfoData.description || undefined"
+            >
+              {{ basicInfoData.description || '--' }}
             </div>
           </div>
           <div
@@ -171,6 +167,38 @@
           </div>
         </div>
       </section>
+
+      <BkAlert
+        v-if="basicInfoData.is_deprecated"
+        theme="warning"
+        class="deprecated-alert"
+      >
+        <div class="deprecated-alert-content">
+          <span class="deprecated-alert-label">{{ t('弃用说明') }}</span>
+          <span class="deprecated-alert-note">{{ basicInfoData.deprecated_note || '--' }}</span>
+          <div
+            v-if="canEditBasicInfo && basicInfoData.status"
+            class="deprecated-alert-actions"
+          >
+            <BkButton
+              theme="primary"
+              text
+              class="action-btn"
+              @click="() => handleDeprecatedClick('edit')"
+            >
+              {{ t('编辑说明') }}
+            </BkButton>
+            <BkButton
+              theme="primary"
+              text
+              class="action-btn"
+              @click="() => handleDeprecatedClick('undeprecated')"
+            >
+              {{ t('取消弃用标记') }}
+            </BkButton>
+          </div>
+        </div>
+      </BkAlert>
 
       <BkCollapse
         v-model="activeIndex"
@@ -264,15 +292,7 @@
                   {{ `${t('是否公开')}：` }}
                 </div>
                 <div class="value">
-                  <BkSwitcher
-                    v-if="canEditBasicInfo"
-                    v-model="basicInfoData.is_public"
-                    theme="primary"
-                    size="small"
-                    class="min-w-28px"
-                    @change="handleChangePublic"
-                  />
-                  <span v-else>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
+                  <span>{{ basicInfoData.is_public ? t('是') : t('否') }}</span>
                 </div>
               </div>
               <div class="info-panel-item">
@@ -326,14 +346,7 @@
                   {{ `${t('管理网关的应用列表')}：` }}
                 </div>
                 <div class="value w-[calc(100%-128px)]">
-                  <EditRelatedAppCodes
-                    field="related_app_codes"
-                    width="100%"
-                    :placeholder="t('请输入应用 ID，以回车键确认')"
-                    :content="basicInfoData.related_app_codes ?? []"
-                    :mode="canEditBasicInfo ? 'edit' : 'detail'"
-                    @on-submit="(e: Record<string, string[]>) => handleRelatedAppCodesChange(e)"
-                  />
+                  <span>{{ basicInfoData.related_app_codes?.join(', ') || '--' }}</span>
                 </div>
               </div>
             </div>
@@ -549,7 +562,7 @@
             <div class="info-panel-content">
               <img
                 class="process-img"
-                :src="ProgramProcess"
+                :src="programmableProcess"
                 :alt="t('可编程网关的流程图')"
                 width="1824"
                 height="446"
@@ -693,7 +706,7 @@
     <BkDialog
       width="540"
       :is-show="deprecatedDialog.isShow"
-      :title="t(`确认标记为弃用？`)"
+      :title="deprecatedDialog.isEdit ? t('编辑弃用说明') : t('确认标记为弃用？')"
       header-align="center"
       theme="primary"
       @closed="deprecatedDialog.isShow = false"
@@ -783,19 +796,16 @@ import {
   getGatewayDetail,
   getGuideDocs,
   patchGateway,
-  updateGateway,
   updateGatewayStatus,
 } from '@/services/source/gateway/gateway';
 import { AngleUpFill } from 'bkui-vue/lib/icon';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 import type { IGatewayUpdateInputSLZ } from '@/services/types/gateway/gateway.ts';
-import EditDesc from './components/EditDesc.vue';
 import { cloneDeep } from 'lodash-es';
 import MarkdownIt from 'markdown-it';
 import { highlightCode } from '@/utils/highlight';
-import ProgramProcess from '@/images/program-process.webp';
+import programmableProcess from '@/images/gateway/programmable-process.webp';
 import EditMember from './components/EditMember.vue';
-import EditRelatedAppCodes from './components/EditRelatedAppCodes.vue';
 import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgMarkdownViewer from '@/components/base/ag-markdown-viewer/Index.vue';
 import EditBasicInfoDialog from './components/EditBasicInfoDialog.vue';
@@ -942,6 +952,7 @@ const basicInfoDetailData = ref(cloneDeep(basicInfoData.value));
 const deprecatedFormRef = useTemplateRef<InstanceType<typeof import('bkui-vue')['Form']>>('deprecatedFormRef');
 const deprecatedDialog = ref({
   isShow: false,
+  isEdit: false,
   loading: false,
   formData: { deprecated_note: '' },
 });
@@ -1085,17 +1096,6 @@ const handleDeleteApigw = async () => {
   }
 };
 
-const handleChangePublic = async (value: boolean) => {
-  basicInfoData.value.is_public = value;
-  await patchGateway(apigwId.value, buildUpdatePayload(basicInfoData.value));
-  syncBasicInfo();
-  Message({
-    message: t('更新成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
 const handleChangeApigwStatus = async () => {
   const status = basicInfoData.value.status === 1 ? 0 : 1;
   try {
@@ -1121,15 +1121,25 @@ const handleChangeApigwStatus = async () => {
   }
 };
 
+const openDeprecatedDialog = (isEdit: boolean) => {
+  deprecatedDialog.value.isEdit = isEdit;
+  deprecatedDialog.value.isShow = true;
+  deprecatedDialog.value.formData.deprecated_note = isEdit
+    ? basicInfoData.value.deprecated_note ?? ''
+    : '';
+  setTimeout(() => {
+    deprecatedFormRef.value?.clearValidate();
+  }, 0);
+};
+
 const handleDeprecatedClick = (type: string) => {
   if (!basicInfoData.value.status) return;
 
   if (type === 'deprecated' && !basicInfoData.value.is_deprecated) {
-    deprecatedDialog.value.isShow = true;
-    deprecatedDialog.value.formData.deprecated_note = '';
-    setTimeout(() => {
-      deprecatedFormRef.value?.clearValidate();
-    }, 0);
+    openDeprecatedDialog(false);
+  }
+  else if (type === 'edit' && basicInfoData.value.is_deprecated) {
+    openDeprecatedDialog(true);
   }
   else if (type === 'undeprecated' && basicInfoData.value.is_deprecated) {
     popInfoBox({
@@ -1251,36 +1261,6 @@ const handleDownload = () => {
   downloadBlob(new Blob([public_key], { type: 'text/plain' }), `bk_apigw_public_key_${name}.pub`);
 };
 
-const handleInfoChange = async (payload: Record<string, string>) => {
-  const params = {
-    ...basicInfoData.value,
-    ...payload,
-  };
-  await patchGateway(apigwId.value, buildUpdatePayload(params));
-  basicInfoData.value = Object.assign(basicInfoData.value, params);
-  syncBasicInfo();
-  Message({
-    message: t('编辑成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
-const handleRelatedAppCodesChange = async (payload: Record<string, string[]>) => {
-  const params = {
-    ...basicInfoData.value,
-    ...payload,
-  };
-  await updateGateway(apigwId.value, buildUpdatePayload(params));
-  basicInfoData.value = Object.assign(basicInfoData.value, params);
-  syncBasicInfo();
-  Message({
-    message: t('编辑成功'),
-    theme: 'success',
-    width: 'auto',
-  });
-};
-
 onUnmounted(() => {
   isUnmounted = true;
 });
@@ -1392,6 +1372,11 @@ onUnmounted(() => {
       .header-info-description {
         margin-top: 12px;
         margin-bottom: 24px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 26px;
+        color: var(--ag-text-primary);
+        white-space: nowrap;
       }
 
       .header-info-button {
@@ -1422,6 +1407,52 @@ onUnmounted(() => {
             background-color: #f9fafd;
             border-color: var(--ag-border-color);
           }
+        }
+      }
+    }
+  }
+
+  .deprecated-alert {
+    margin-bottom: 24px;
+
+    :deep(.bk-alert-wraper) {
+      align-items: center;
+      padding: 10px 16px;
+    }
+
+    .deprecated-alert-content {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      line-height: 20px;
+    }
+
+    .deprecated-alert-label {
+      flex: none;
+      margin-right: 8px;
+      font-weight: 700;
+      color: var(--ag-text-primary);
+    }
+
+    .deprecated-alert-note {
+      flex: 1;
+      min-width: 0;
+      color: var(--ag-text-primary);
+      word-break: break-all;
+    }
+
+    .deprecated-alert-actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      margin-left: 12px;
+
+      .action-btn {
+        font-size: var(--ag-font-size-xs);
+
+        & + .action-btn {
+          margin-left: 16px;
         }
       }
     }
@@ -1483,6 +1514,16 @@ onUnmounted(() => {
         &.app-codes {
           max-width: 960px;
           overflow: hidden;
+
+          .value {
+            min-width: 0;
+
+            span {
+              overflow: hidden;
+              text-overflow: ellipsis;
+              white-space: nowrap;
+            }
+          }
         }
 
         .label {

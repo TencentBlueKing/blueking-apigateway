@@ -1,6 +1,6 @@
 ### 描述
 
-已申请权限列表
+查询目标应用已申请的资源权限。结果按网关名称、资源名称排序，不分页。
 
 
 ### 输入参数
@@ -9,8 +9,8 @@
 
 | 参数名称              | 参数类型    | 必选 | 描述                  |
 |-------------------|---------|----|---------------------|
-| target_app_code   | string  | 是  | 申请权限的应用，应与当前请求的应用一致 |
-| expire_days_range | int     | 否  | 过期时间范围               |
+| target_app_code   | string  | 是  | 待查询权限的目标应用编码，最长 32 个字符，以小写字母开头，仅支持小写字母、数字、下划线和连字符 |
+| expire_days_range | int     | 否  | 兼容参数，传入时必须为非负整数。当前仅校验取值，不按过期时间筛选 |
 
 
 ### 响应示例
@@ -50,9 +50,10 @@
 | name              | string | 资源名称 |
 | gateway_name      | string | 网关名称 |
 | gateway_display_name | string | 所属网关的展示名 |
-| gateway_id        | int    | 网关ID |
+| gateway_id        | int | 网关 ID，找不到对应网关时为 `null` |
 | description       | string | 资源描述 |
-| expires_in        | int    | 有效期  |
+| description_en    | string | 资源英文描述，未设置时可能为 `null` |
+| expires_in        | int | 剩余有效秒数，永久有效或无需权限时为 `null` |
 | permission_level  | string | 权限级别 |
 | permission_status | string | 权限状态 |
 | permission_action | string | 权限操作 |

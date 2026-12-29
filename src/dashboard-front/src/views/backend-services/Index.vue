@@ -88,7 +88,7 @@ const route = useRoute();
 const router = useRouter();
 const gatewayStore = useGateway();
 
-const addBackendServiceEl = useTemplateRef<InstanceType<typeof AddBackendService> & { show: () => void }>('addBackendServiceRef');
+const addBackendServiceEl = useTemplateRef<InstanceType<typeof AddBackendService> & { show: (targetId?: number) => Promise<void> }>('addBackendServiceRef');
 const backendServiceId = ref<number>();
 // 基础信息
 const baseInfo = ref({
@@ -281,7 +281,7 @@ const handleAdd = () => {
     description: '',
   });
   backendServiceId.value = undefined;
-  addBackendServiceEl.value?.show();
+  addBackendServiceEl.value?.show(0);
 };
 
 // 点击名称/编辑
@@ -291,7 +291,7 @@ const handleEdit = (row: IBackendListOutput) => {
     description: row.description,
   });
   backendServiceId.value = row.id;
-  addBackendServiceEl.value?.show();
+  addBackendServiceEl.value?.show(row.id);
 };
 
 // 点击关联的资源数

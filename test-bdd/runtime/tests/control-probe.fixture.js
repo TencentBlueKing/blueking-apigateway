@@ -1,9 +1,24 @@
 const { test, expect } = require('@playwright/test');
+const { test: bddTest } = require('../bdd-test');
 const {
   getActiveSideslider, selectDropdownOption, closeSlider,
   getAvailablePluginSelectionOption, openFirstResourcePluginPanel,
   clickConfirm,
 } = require('../helpers');
+
+bddTest('release notes are dismissed without closing business dialogs', async ({ page }) => {
+  await page.setContent(`
+    <div role="dialog">
+      <button class="bk-modal-close" onclick="this.parentElement.remove()">Cancel</button>
+      <button onclick="this.textContent='Saved'">Save</button>
+    </div>
+    <div class="bk-release-note-dialog" style="position:fixed;inset:0">
+      <button class="bk-modal-close" onclick="this.parentElement.remove()">Close release notes</button>
+    </div>`);
+  await page.getByRole('button', { name: 'Save' }).click({ timeout: 2000 });
+  await expect(page.getByRole('dialog')).toHaveText(/Saved/);
+  await expect(page.locator('.bk-release-note-dialog')).toHaveCount(0);
+});
 
 test('a visible drawer body is usable when its fixed-position parent has zero height', async ({ page }) => {
   await page.setContent('<div class="bk-sideslider" style="height:0"><div class="bk-modal-wrapper" style="position:fixed;top:0;right:0;width:300px;height:300px"><button>Save</button><button class="bk-sideslider-close" onclick="this.closest(\'.bk-sideslider\').remove()">Close</button></div></div>');
@@ -21,8 +36,8 @@ test('selection waits for the rendered option and ignores a hidden duplicate', a
   expect(await page.evaluate(() => window.selected)).toBe('default');
 });
 
-test('a hidden added label does not exclude an available plugin', async ({ page }) => {
-  await page.setContent('<div class="plugin-list"><div class="plugin"><span class="bindding-text" style="display:none">已添加</span><p class="plugin-name">CORS</p></div><div class="plugin disabled"><span class="bindding-text">已添加</span><p class="plugin-name">Used</p></div></div>');
+test('only unbound plugin cards can be selected', async ({ page }) => {
+  await page.setContent('<div class="plugin-list"><div class="plugin-card"><button class="plugin-name">CORS</button></div><div class="plugin-card is-bound"><span class="plugin-name">Used</span><span class="plugin-bound-label">已添加</span></div></div>');
   await expect(getAvailablePluginSelectionOption(page, 'CORS')).toBeVisible();
   await expect(getAvailablePluginSelectionOption(page, 'Used')).toHaveCount(0);
 });
@@ -45,6 +60,6 @@ test('confirmation waits for the dialog after asynchronous delete preparation', 
 });
 
 test('plugin choice matches the title rather than another plugin description', async ({ page }) => {
-  await page.setContent('<div class="plugin-list"><div class="plugin"><p class="plugin-name">Token</p><div>Header 转换说明</div></div><div class="plugin"><p class="plugin-name">Header 转换</p></div></div>');
+  await page.setContent('<div class="plugin-list"><div class="plugin-card"><p class="plugin-name">Token</p><div>Header 转换说明</div></div><div class="plugin-card"><p class="plugin-name">Header 转换</p></div></div>');
   await expect(getAvailablePluginSelectionOption(page, /Header.*转换/).locator('.plugin-name')).toHaveText('Header 转换');
 });

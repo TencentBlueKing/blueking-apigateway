@@ -90,6 +90,7 @@ const handleBack = () => {
 <style lang="scss" scoped>
 .resource-top-bar {
   position: absolute;
+  z-index: 2;
   box-sizing: border-box;
   display: flex;
   align-items: center;

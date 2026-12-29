@@ -93,6 +93,7 @@
   &.custom-height-navigation {
     :deep(.content-header) {
       border-bottom: none !important;
+      box-shadow: none !important;
     }
   }
 

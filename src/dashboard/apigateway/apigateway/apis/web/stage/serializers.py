@@ -50,7 +50,6 @@ from apigateway.core.constants import (
 )
 from apigateway.core.models import Backend, BackendConfig, Stage
 from apigateway.service.release import PublishValidator, ReleaseValidationError
-from apigateway.utils.version import is_version1_greater_than_version2
 
 logger = logging.getLogger(__name__)
 
@@ -165,13 +164,11 @@ class StageOutputSLZ(serializers.ModelSerializer):
         return validate_err_message
 
     def get_new_resource_version(self, obj):
-        new_resource_version = self.context["new_resource_version"]
-        stage_resource_version = self.get_resource_version(obj)["version"]
+        latest_resource_version = self.context["latest_resource_version"]
+        stage_resource_version_id = self.get_resource_version(obj)["id"]
 
-        if not stage_resource_version or is_version1_greater_than_version2(
-            new_resource_version, stage_resource_version
-        ):
-            return new_resource_version
+        if latest_resource_version is not None and latest_resource_version.id > stage_resource_version_id:
+            return latest_resource_version.version
 
         return ""
 

@@ -50,21 +50,6 @@
         <div class="feature-heading">
           <img
             class="feature-icon"
-            :src="coverageLogo"
-            alt=""
-          >
-          <div class="feature-title">
-            {{ t('覆盖面广') }}
-          </div>
-        </div>
-        <div class="feature-desc">
-          {{ t('覆盖 10+ 核心蓝鲸系统（配置平台、作业平台、蓝盾、蓝鲸监控等），一个工具打通所有蓝鲸能力') }}
-        </div>
-      </div>
-      <div class="feature-card">
-        <div class="feature-heading">
-          <img
-            class="feature-icon"
             :src="crossGatewayLogo"
             alt=""
           >
@@ -74,6 +59,21 @@
         </div>
         <div class="feature-desc">
           {{ t('天然支持跨网关 API 发现和调用。查主机、跑脚本、看告警，一个 CLI 打通多个系统') }}
+        </div>
+      </div>
+      <div class="feature-card">
+        <div class="feature-heading">
+          <img
+            class="feature-icon"
+            :src="skillLogo"
+            alt=""
+          >
+          <div class="feature-title">
+            Skill
+          </div>
+        </div>
+        <div class="feature-desc">
+          {{ t('内置蓝鲸核心系统 Agent Skill，支持检索与安装网关 Skill，让 Agent 开箱即用') }}
         </div>
       </div>
     </div>
@@ -113,22 +113,28 @@
         :label-height="42"
       >
         <BkTabPanel
-          name="overview"
+          :name="CLI_TAB_NAME.OVERVIEW"
           :label="t('功能概览')"
         >
           <FunctionOverview />
         </BkTabPanel>
         <BkTabPanel
-          name="quickstart"
+          :name="CLI_TAB_NAME.QUICKSTART"
           :label="t('快速开始')"
         >
           <QuickStart />
         </BkTabPanel>
         <BkTabPanel
-          name="advanced"
+          :name="CLI_TAB_NAME.ADVANCED"
           :label="t('进阶用法')"
         >
           <AdvancedUsage />
+        </BkTabPanel>
+        <BkTabPanel
+          :name="CLI_TAB_NAME.SKILL_GUIDE"
+          :label="t('Skill 使用指南')"
+        >
+          <SkillGuide @switch-tab="activeTab = $event" />
         </BkTabPanel>
       </BkTab>
     </div>
@@ -137,13 +143,15 @@
 
 <script setup lang="ts">
 import { openExternalLink } from '@/utils/safe-open';
+import { CLI_TAB_NAME, type CliTabName } from './constants';
 import AdvancedUsage from './components/AdvancedUsage.vue';
 import FunctionOverview from './components/FunctionOverview.vue';
 import QuickStart from './components/QuickStart.vue';
+import SkillGuide from './components/SkillGuide.vue';
 import agentLogo from '@/images/bk-cli/agent.png';
-import coverageLogo from '@/images/bk-cli/coverage.png';
 import crossGatewayLogo from '@/images/bk-cli/cross-gateway.png';
-import mainLogo from '@/images/bk-cli/main-logo.png';
+import mainLogo from '@/images/bk-cli/main-logo.webp';
+import skillLogo from '@/images/bk-cli/skill.png';
 import { useEnv } from '@/stores/useEnv';
 
 const { t } = useI18n();
@@ -151,7 +159,7 @@ const envStore = useEnv();
 
 const tabWrapperRef = useTemplateRef<HTMLElement>('tabWrapperRef');
 
-const activeTab = ref('overview');
+const activeTab = shallowRef<CliTabName>(CLI_TAB_NAME.OVERVIEW);
 
 const openDetailUrl = () => {
   openExternalLink(envStore.env.CLI.DETAIL_URL, '_blank');

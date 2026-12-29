@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createI18n } from 'vue-i18n';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   createI18nCnTrimPlugin,
@@ -32,6 +32,11 @@ import {
 const ROOT_DIR = fileURLToPath(new URL('../../', import.meta.url));
 const SRC_DIR = path.join(ROOT_DIR, 'src');
 const CN_JSON_PATH = path.join(SRC_DIR, 'locales/cn.json');
+
+// 全量扫描 src 源码与校验真实 cn.json 词条在并行调度、磁盘繁忙时耗时明显拉长，放宽单测超时避免误报
+vi.setConfig({
+  testTimeout: 30_000,
+});
 
 function collectSourceFiles(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

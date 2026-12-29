@@ -1,77 +1,46 @@
 // @generated from: test-bdd/cases/06-环境资源信息/01-环境资源信息.md
-// @generated-date: 2026-03-31
-
 const { test, expect } = require('../../runtime/bdd-test');
-const { waitForPageReady, reAuth, selectDropdown, getTableRowCount, navigateToGatewayPage, BASE_URL, getGatewayId } = require("../../runtime/helpers");
-
+const { pageApiGet, unwrapApiData, getActiveSideslider } = require('../../runtime/helpers');
+const { createOwnedStage, disposeOwnedStage, openOwnedStage } = require('../../runtime/stage-fixture');
 
 test.describe('功能: 环境资源信息 - 环境资源信息', () => {
+  test.setTimeout(120000);
+  let fixture, resource;
   test.beforeEach(async ({ page }) => {
-    await navigateToGatewayPage(page, getGatewayId(), '环境概览', '/stage/overview');
+    fixture = undefined;
+    fixture = await createOwnedStage(page, { published: true });
+    const version = unwrapApiData(await pageApiGet(page, `/gateways/${fixture.gatewayId}/resource-versions/${fixture.version.id}/`));
+    resource = version.resources[0];
+    expect(resource, 'The published snapshot must include a resource').toBeTruthy();
+    await openOwnedStage(page, fixture);
   });
+  test.afterEach(async ({ page }) => { await disposeOwnedStage(page, fixture); });
 
   test('场景: 查看环境资源列表', async ({ page }) => {
-    // 切换到详情模式
-    const detailTab = page.locator('text=详情模式').first();
-    if (await detailTab.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await detailTab.click();
-      await page.waitForTimeout(1500);
-    }
-
-    // 验证页面有内容（环境信息、版本信息等）
-    const content = page.locator('[class*="stage"], [class*="version"], .bk-table, table, [class*="overview"]').first();
-    const contentVisible = await content.isVisible({ timeout: 10000 }).catch(() => false);
-
-    if (contentVisible) {
-      await expect(content).toBeVisible();
-    } else {
-      // Verify at least we're on the right page
-      await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-    }
+    const row = page.getByRole('row').filter({ hasText: resource.name });
+    await expect(row).toContainText(resource.method);
+    await expect(row).toContainText(resource.path);
+    await expect(row).toContainText(resource.proxy.backend.name);
   });
 
   test('场景: 资源筛选', async ({ page }) => {
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // Switch to detail mode
-    const detailTab = page.locator('text=详情模式').first();
-    if (await detailTab.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await detailTab.click();
-      await page.waitForTimeout(1500);
-    }
-
-    // 搜索资源名称
-    const searchInput = page.locator('input[placeholder*="搜索"], input[placeholder*="名称"], input[placeholder*="资源"]').first();
-    if (await searchInput.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await searchInput.fill('test');
-      await page.waitForTimeout(1500);
-
-      const rows = await getTableRowCount(page);
-      expect(rows).toBeGreaterThanOrEqual(0);
-
-      await searchInput.clear();
-      await page.waitForTimeout(1500);
-    }
+    const search = page.getByPlaceholder('请输入后端服务、资源名称、前端请求路径搜索', { exact: true });
+    await search.fill(resource.name);
+    await expect(page.getByRole('row').filter({ hasText: resource.name })).toBeVisible();
+    await search.fill('bdd-no-such-resource-999999');
+    await expect(page.getByRole('row').filter({ hasText: resource.name })).toHaveCount(0);
+    await expect(page.getByText(/^(搜索结果为空|暂无数据)$/)).toBeVisible();
+    await search.clear();
+    await expect(page.getByRole('row').filter({ hasText: resource.name })).toBeVisible();
   });
 
   test('场景: 查看资源详情', async ({ page }) => {
-    await expect(page).toHaveURL(new RegExp('/' + getGatewayId() + '/'), { timeout: 5000 });
-
-    // Switch to detail mode
-    const detailTab = page.locator('text=详情模式').first();
-    if (await detailTab.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await detailTab.click();
-      await page.waitForTimeout(1500);
-    }
-
-    // 点击资源名称查看详情
-    const resourceLink = page.locator('table tbody tr a, .bk-table-body tr a, table tbody tr td').first();
-    if (await resourceLink.isVisible({ timeout: 5000 }).catch(() => false)) {
-      await resourceLink.click();
-      await page.waitForTimeout(800);
-
-      // 验证详情页面可见
-      await expect(page.locator('body')).toBeVisible();
-    }
+    const search = page.getByPlaceholder('请输入后端服务、资源名称、前端请求路径搜索', { exact: true });
+    await search.fill(resource.name);
+    await page.getByRole('row').filter({ hasText: resource.name }).getByRole('button', { name: '查看资源详情', exact: true }).click();
+    const slider = getActiveSideslider(page);
+    await expect(slider).toContainText(resource.name);
+    await expect(slider).toContainText(resource.path);
+    await expect(slider).toContainText(resource.method);
   });
 });

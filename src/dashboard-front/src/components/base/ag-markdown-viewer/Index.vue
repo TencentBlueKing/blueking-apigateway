@@ -32,7 +32,7 @@
 </template>
 
 <script lang="ts" setup>
-import { openExternalLink } from '@/utils/safe-open';
+import { isSafeDeepLinkUrl, openDeepLink, openExternalLink } from '@/utils/safe-open';
 import { t } from '@/locales';
 import { copy } from '@/utils/copy';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
@@ -60,6 +60,10 @@ useMarkdownTables(markdownRef);
  * 处理安装按钮点击事件
  */
 const handleInstall = () => {
+  if (isSafeDeepLinkUrl(installUrl)) {
+    openDeepLink(installUrl);
+    return;
+  }
   openExternalLink(installUrl, '_blank');
 };
 

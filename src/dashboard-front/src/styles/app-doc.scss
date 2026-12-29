@@ -166,6 +166,7 @@ $markdown-table-tooltip-edge: 8px;
       font-size: 13px;
       font-style: normal;
       color: var(--ag-text-regular);
+      word-break: break-all;
       border-bottom: 1px solid var(--ag-border-color);
     }
   }

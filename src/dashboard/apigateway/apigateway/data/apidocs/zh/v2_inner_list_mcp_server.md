@@ -1,8 +1,8 @@
 ### 描述
 
-获取全量的 MCPServer 列表（应用态接口）
+通过应用身份查询公开和非公开的 MCP Server。只返回服务、所属网关和环境均已启用的记录。
 
-按 MCPServer ID 或名称精确查询时，请使用 MCPServer lookup 接口。
+如需按 ID 或名称精确查询，请使用 `v2_inner_lookup_mcp_servers`。
 
 
 ### 输入参数

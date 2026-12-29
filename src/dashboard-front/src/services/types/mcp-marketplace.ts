@@ -14,6 +14,8 @@ export interface IMCPMarketplaceCategoriesGetQuery {
   keyword?: string
   /** 分类筛选，支持单个或多个分类名称，多个分类以逗号分隔 */
   categories?: string
+  /** 环境筛选，支持单个或多个环境名称，多个环境以逗号分隔 */
+  stage_names?: string
   /** 排序方式，默认 -updated_time */
   order_by?:
     | 'updated_time'
@@ -36,6 +38,8 @@ export interface IMCPMarketplaceServersGetQuery {
   keyword?: string
   /** 分类筛选，支持单个或多个分类名称，多个分类以逗号分隔 */
   categories?: string
+  /** 环境筛选，支持单个或多个环境名称，多个环境以逗号分隔 */
+  stage_names?: string
   /** 排序方式，默认 -updated_time */
   order_by?:
     | 'updated_time'
@@ -44,6 +48,16 @@ export interface IMCPMarketplaceServersGetQuery {
     | '-created_time'
     | 'name'
     | '-name'
+}
+
+/**
+ * GET /mcp-marketplace/stages/
+ */
+export interface IMCPMarketplaceStagesGetQuery {
+  /** MCPServer 筛选条件，支持模糊匹配 MCPServer 名称、标题、描述或标签 */
+  keyword?: string
+  /** 分类筛选，支持单个或多个分类名称，多个分类以逗号分隔 */
+  categories?: string
 }
 
 export interface IMarketplacePermissionApplyInput {
@@ -58,6 +72,12 @@ export interface IMCPServerCategoryOutput {
   display_name: string
   description: string
   sort_order: number
+  mcp_server_count: number
+}
+
+// /mcp-marketplace/stages/
+export interface IMCPServerStageOutput {
+  name: string
   mcp_server_count: number
 }
 

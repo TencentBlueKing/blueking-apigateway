@@ -90,7 +90,7 @@ const isUserRateLimit = computed(() => (plugin.code || plugin.type) === 'bk-reso
 const tableCols = computed<IColumn[]>(() => [
   {
     label: t('类别'),
-    align: 'right',
+    align: 'left',
     field: 'type',
     width: firstColWidth,
     index: 0,

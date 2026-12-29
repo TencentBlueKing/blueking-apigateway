@@ -9,8 +9,8 @@ const RUNTIME_ENV_FILE = path.join(__dirname, '.env');
 const STORAGE_STATE_FILE = path.join(__dirname, 'storage-state.json');
 const TABLE_ROW_SELECTOR = 'table tbody tr, .bk-table-body tr, .table-row';
 const GATEWAY_LIST_SELECTOR = '.table-list .table-item, .table-item, .gateway-card, .gateway-item, table tbody tr, [class*="gateway-card"]';
-const PLUGIN_BINDING_SELECTOR = '.binding-plugins .bk-collapse-item, .binding-plugins .bk-collapse-panel, .binding-plugins [class*="collapse-item"]';
-const PLUGIN_SELECTION_SELECTOR = '.plugin-list .plugin';
+const PLUGIN_BINDING_SELECTOR = '.binding-plugins .bk-collapse-item';
+const PLUGIN_SELECTION_SELECTOR = '.plugin-list .plugin-card';
 
 function readRuntimeState() {
   if (!fs.existsSync(RUNTIME_ENV_FILE)) {
@@ -142,14 +142,42 @@ async function getCsrfToken(page) {
   }).catch(() => '');
 }
 
+// Only a 401 signals an expired session. Never retry writes or follow login redirects.
+async function getSessionUsername(request) {
+  const url = new URL('/backend/accounts/userinfo/', BASE_URL).href;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) await new Promise(resolve => setTimeout(resolve, 500 * (attempt - 1)));
+    let response;
+    try {
+      response = await request.get(url, { timeout: 10000, maxRedirects: 0 });
+    } catch (error) {
+      const transient = /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|timeout .*exceeded/i.test(error.message);
+      if (!transient || attempt === maxAttempts) throw error;
+      continue;
+    }
+    const status = response.status();
+    if (status === 401) return null;
+    if ([502, 503, 504].includes(status) && attempt < maxAttempts) continue;
+    if (status !== 200) throw new Error(`Dashboard session check failed: HTTP ${status}`);
+    const { data } = await response.json();
+    if (typeof data?.username !== 'string' || !data.username.trim()) {
+      throw new Error('Dashboard session check failed: missing username');
+    }
+    return data.username;
+  }
+}
+
 async function hasAuthenticatedSession(page) {
   return await page.evaluate(async () => {
     try {
-      const resp = await fetch('/backend/accounts/userinfo/', { credentials: 'include' });
+      const resp = await fetch('/backend/accounts/userinfo/', { credentials: 'include', redirect: 'error' });
       const match = document.cookie.match(
         /(?:bkapigw_csrftoken_[^=]*|bk_apigw_dashboard_csrftoken|bk_csrftoken|csrftoken)=([^;]+)/
       );
-      return resp.ok && Boolean(match);
+      if (!resp.ok || !match) return false;
+      const { data } = await resp.json();
+      return typeof data?.username === 'string' && Boolean(data.username.trim());
     } catch {
       return false;
     }
@@ -241,7 +269,9 @@ async function login(page) {
       { name: 'bk_token', value: COOKIE, domain: '.' + domain, path: '/' },
     ]);
     await page.goto(BASE_URL);
-    await page.waitForTimeout(3000);
+    if (!await waitForAuthenticatedSession(page)) {
+      throw new Error('Cookie login failed — dashboard session or CSRF cookie not ready');
+    }
     return;
   }
 
@@ -428,6 +458,18 @@ async function assertNoHardFailure(page, context = '') {
 async function waitForPageReadyAndAssert(page, context = 'page ready') {
   await waitForPageReady(page);
   await assertNoHardFailure(page, context);
+}
+
+function getGatewaySearchInput(page) {
+  return page.getByPlaceholder('请输入网关展示名或 ID', { exact: true });
+}
+
+async function getFeatureFlags(page) {
+  const response = await page.request.get(new URL('/backend/settings/feature-flags/', BASE_URL).href);
+  if (!response.ok()) throw new Error(`Could not load dashboard feature flags: HTTP ${response.status()}`);
+  const { data } = await response.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid dashboard feature flags response');
+  return data;
 }
 
 async function waitForGatewayHomeReady(page) {
@@ -736,8 +778,7 @@ function getPluginSelectionOptionByText(page, text) {
 }
 
 function getAvailablePluginSelectionOption(page, preferredText = null) {
-  // Every tile contains an "已添加" label, hidden when it is available.
-  const options = getPluginSelectionOptions(page).filter({ hasNot: page.locator('.bindding-text:visible') });
+  const options = page.locator(`${PLUGIN_SELECTION_SELECTOR}:not(.is-bound):visible`);
   if (preferredText) {
     return options.filter({ has: page.locator('.plugin-name').filter({ hasText: preferredText }) }).first();
   }
@@ -885,10 +926,12 @@ function unwrapApiData(response) {
 }
 
 function unwrapApiResults(response) {
+  // A failed lookup must never count as proof of deletion or a legitimate empty list.
+  if (response?.ok === false) throw new Error(`Failed list response: HTTP ${response.status}`);
   const data = unwrapApiData(response);
   if (Array.isArray(data)) return data;
-  if (Array.isArray(data && data.results)) return data.results;
-  return [];
+  if (Array.isArray(data?.results)) return data.results;
+  throw new Error('Invalid list response: expected an array or a results array');
 }
 
 function defaultBackendConfig(host = 'httpbin.org') {
@@ -1027,11 +1070,15 @@ async function createTestResource(page, gatewayId, options = {}) {
 
 async function cleanupResourcesByName(page, gatewayId, names) {
   const nameSet = new Set([].concat(names || []).filter(Boolean));
-  if (nameSet.size === 0) return;
-
-  const resources = await listResources(page, gatewayId);
-  for (const resource of resources.filter(item => nameSet.has(item.name))) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resource.id}/`, null, { allowFailure: true });
+  const root = `/gateways/${gatewayId}/resources/`;
+  for (const name of nameSet) {
+    const findOwned = async () => unwrapApiResults(await pageApiGet(page, root, { name }))
+      .find(item => item.name === name);
+    const resource = await findOwned();
+    if (!resource) continue;
+    const response = await pageApiDelete(page, `${root}${resource.id}/`);
+    if (response.status !== 204) throw new Error(`Unexpected delete status for ${name}: ${response.status}`);
+    if (await findOwned()) throw new Error(`Resource ${name} still exists after deletion`);
   }
 }
 
@@ -1073,9 +1120,9 @@ async function createResourceDoc(page, gatewayId, resourceId, options = {}) {
 }
 
 async function cleanupResourceDocs(page, gatewayId, resourceId) {
-  const docs = unwrapApiResults(await pageApiGet(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/`, null, { allowFailure: true }));
+  const docs = unwrapApiResults(await pageApiGet(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/`));
   for (const doc of docs.filter(item => item.id)) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/${doc.id}/`, null, { allowFailure: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/resources/${resourceId}/docs/${doc.id}/`);
   }
 }
 
@@ -1103,7 +1150,8 @@ async function createGatewayPermission(page, gatewayId, options = {}) {
 }
 
 async function cleanupPermissionsByAppCode(page, gatewayId, bkAppCode) {
-  const permissions = await listGatewayPermissions(page, gatewayId, bkAppCode);
+  const permissions = (await listGatewayPermissions(page, gatewayId, bkAppCode))
+    .filter(item => item.bk_app_code === bkAppCode);
   const gatewayIds = permissions
     .filter(item => item.grant_dimension === 'api')
     .map(item => item.id);
@@ -1112,10 +1160,10 @@ async function cleanupPermissionsByAppCode(page, gatewayId, bkAppCode) {
     .map(item => item.id);
 
   if (gatewayIds.length > 0) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-gateway-permissions/delete/`, { ids: gatewayIds }, { allowFailure: true, query: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-gateway-permissions/delete/`, { ids: gatewayIds }, { query: true });
   }
   if (resourceIds.length > 0) {
-    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-resource-permissions/delete/`, { ids: resourceIds }, { allowFailure: true, query: true });
+    await pageApiDelete(page, `/gateways/${gatewayId}/permissions/app-resource-permissions/delete/`, { ids: resourceIds }, { query: true });
   }
 }
 
@@ -1249,6 +1297,8 @@ module.exports = {
   reAuth,
   waitForPageReady,
   waitForGatewayHomeReady,
+  getGatewaySearchInput,
+  getFeatureFlags,
   navigateToGatewayPage,
   openStageOverviewTab,
   navigateToStageOverviewTab,
@@ -1288,6 +1338,7 @@ module.exports = {
   pageApiDelete,
   unwrapApiData,
   unwrapApiResults,
+  defaultBackendConfig,
   listStages,
   listBackends,
   listResources,
@@ -1312,6 +1363,7 @@ module.exports = {
   cleanupByName,
   extractCsrfTokenFromCookieString,
   getCsrfToken,
+  getSessionUsername,
   hasAuthenticatedSession,
   waitForAuthenticatedSession,
   readRuntimeState,

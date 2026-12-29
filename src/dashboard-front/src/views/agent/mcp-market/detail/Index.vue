@@ -76,30 +76,39 @@
               <div
                 v-if="isEnabledOAuth"
                 v-bk-tooltips="t('已开启 OAuth2 公开客户端模式，用户通过浏览器授权即可使用')"
-                class="external-oauth-tag bg-#e1ecff cursor-pointer"
+                class="external-oauth-tag"
               >
                 <AgIcon
                   name="deqiu"
                   size="14"
                   color="#3a84ff"
                 />
+                <span>{{ t('OAuth2 公开客户端') }}</span>
               </div>
               <div
                 v-if="isEnablePersonalClient"
                 v-bk-tooltips="t('可用个人令牌调用该 MCP Server')"
-                class="external-oauth-tag bg-#e1ecff cursor-pointer"
+                class="external-oauth-tag"
               >
                 <AgIcon
                   name="key-fill"
                   size="14"
                   color="#3a84ff"
                 />
+                <span>{{ t('个人令牌') }}</span>
               </div>
             </div>
           </div>
 
           <div>
             <BkButton
+              v-if="hasAlternativeAuth"
+              @click="handleApplyPermission"
+            >
+              {{ t('申请应用权限') }}
+            </BkButton>
+            <BkButton
+              v-else
               theme="primary"
               @click="handleApplyPermission"
             >
@@ -107,13 +116,19 @@
             </BkButton>
           </div>
         </div>
+        <PermissionApplyAlert
+          v-if="hasAlternativeAuth"
+          class="mt-12px"
+          :oauth-enabled="isEnabledOAuth"
+          :personal-token-enabled="isEnablePersonalClient"
+        />
         <div class="info-content">
           <div class="info-column">
             <div class="info-item">
               <div class="label">
                 {{ t('访问地址') }}:
               </div>
-              <div class="w-full flex items-baseline value">
+              <div class="w-full flex items-center value">
                 <div
                   v-bk-tooltips="{
                     content: mcpDetails?.url ?? '',
@@ -178,7 +193,7 @@
               <div class="label">
                 {{ t('分类') }}:
               </div>
-              <div class="value flex flex-wrap gap-8px lh-22px">
+              <div class="value flex flex-wrap items-center gap-8px">
                 <template v-if="mcpDetails?.categories?.length">
                   <BkTag
                     v-for="category of mcpDetails?.categories"
@@ -189,7 +204,7 @@
                   </BkTag>
                 </template>
                 <template v-else>
-                  --
+                  <span class="muted">--</span>
                 </template>
               </div>
             </div>
@@ -197,10 +212,10 @@
               <div class="label">
                 {{ t('标签') }}:
               </div>
-              <div class="value lh-22px">
+              <div class="value flex items-center">
                 <div
                   v-if="mcpDetails?.labels?.length"
-                  class="flex flex-wrap gap-8px w-full"
+                  class="flex flex-wrap items-center gap-8px w-full"
                 >
                   <template
                     v-for="label of mcpDetails.labels"
@@ -215,7 +230,7 @@
                   </template>
                 </div>
                 <template v-else>
-                  --
+                  <span class="muted">--</span>
                 </template>
               </div>
             </div>
@@ -289,10 +304,7 @@
                   </div>
                 </template>
                 <div class="panel-content">
-                  <ServerPrompts
-                    :server="mcpServerInfo"
-                    page="market"
-                  />
+                  <ServerPrompts :server="mcpServerInfo" />
                 </div>
               </BkTabPanel>
               <BkTabPanel
@@ -344,6 +356,8 @@
       v-model:is-show="isShowApplyPermissionDialog"
       :mcp-id="Number(mcpId)"
       :mcp-name="mcpDetails?.title ?? ''"
+      :oauth-enabled="isEnabledOAuth"
+      :personal-token-enabled="isEnablePersonalClient"
     />
   </div>
 </template>
@@ -363,6 +377,7 @@ import ServerPrompts from '@/views/mcp-server/components/ServerPrompts.vue';
 import EditMember from '@/views/basic-info/components/EditMember.vue';
 import DefaultMdGuideSlider from '@/views/agent/mcp-market/components/DefaultMdGuideSlider.vue';
 import ApplyPermissionDialog from '@/views/agent/mcp-market/components/ApplyPermissionDialog.vue';
+import PermissionApplyAlert from '@/views/agent/mcp-market/components/PermissionApplyAlert.vue';
 import Guideline from '@/views/agent/mcp-market/components/GuideLine.vue';
 import TenantUserEditor from '@/components/user/tenant-user-editor/Index.vue';
 import McpAccessConfig from '@/components/mcp/mcp-access-config/Index.vue';
@@ -404,6 +419,7 @@ const isEnablePersonalClient = computed(
   () => featureFlagStore?.flags?.ENABLE_MCP_SERVER_OAUTH2_PERSONAL_CLIENT
     && mcpDetails.value?.oauth2_personal_client_enabled,
 );
+const hasAlternativeAuth = computed(() => Boolean(isEnabledOAuth.value || isEnablePersonalClient.value));
 const isShowConfig = computed(() => ['tools', 'guide'].includes(active.value) && mcpConfigList.value.length > 0);
 const mcpServerInfo = computed(() => (mcpDetails.value ?? {}) as unknown as MCPServerType);
 
@@ -412,7 +428,10 @@ const handleCopy = (str?: string) => {
 };
 
 const goBack = () => {
-  router.push({ name: 'McpMarket' });
+  router.push({
+    name: 'McpMarket',
+    query: route.query,
+  });
 };
 
 const getDetails = async () => {
@@ -467,14 +486,24 @@ watch(
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+$top-bar-height: 52px;
+$tab-min-height: 320px;
+$view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-header-height));
+
 .mcp-market-detail-wrapper {
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+
+  // 常规态占满滚动视口，各栏按剩余高度独立滚动；
+  // 视口过矮时由页签最小高度撑开，退化为页面整体滚动
+  height: var(--ag-content-view-height, #{$view-height-fallback});
 
   .top-bar {
-    position: sticky;
-    top: 0;
-    z-index: 999;
-    height: 52px;
+    flex-shrink: 0;
+    height: $top-bar-height;
     padding: 0 24px;
     background-color: var(--ag-bg-surface);
     box-shadow: var(--ag-shadow-header);
@@ -488,13 +517,17 @@ watch(
 
   .main {
     box-sizing: border-box;
-    padding: 0 24px;
-    margin: 24px auto;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    padding: 24px;
     background-color: var(--ag-bg-page);
 
     .base-info {
       box-sizing: border-box;
-      padding: 16px 16px 7px;
+      flex-shrink: 0;
+      padding: 16px;
       margin-bottom: 16px;
       background-color: var(--ag-bg-surface);
       border-radius: var(--ag-radius-sm);
@@ -517,8 +550,7 @@ watch(
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: 24px;
         align-items: start;
-        padding-top: 3px;
-        padding-left: 8px;
+        padding: 9px 0 0 24px;
 
         .info-column {
           display: grid;
@@ -530,51 +562,40 @@ watch(
 
         .info-item {
           display: contents;
-          font-size: var(--ag-font-size-base);
-          line-height: 22px;
-          color: var(--ag-text-secondary);
+          font-size: var(--ag-font-size-xs);
+          line-height: 32px;
+          color: var(--ag-text-primary);
 
           .label {
-            padding: 9px 0;
             margin-right: 8px;
+            color: var(--ag-text-muted);
             text-align: right;
           }
 
           .value {
             min-width: 0;
-            padding: 9px 0;
-            line-height: 22px;
+            min-height: 32px;
+            line-height: 32px;
 
             .icon {
               color: var(--ag-color-primary);
               cursor: pointer;
             }
-
-            :deep(.edit-content),
-            :deep(.member-item) {
-              line-height: 22px !important;
-            }
           }
         }
+
+        .muted {
+          color: var(--ag-text-muted);
+        }
       }
-    }
-
-    // 屏幕宽度小于1680px时，padding自动适配
-    @media (max-width: 1680px) {
-      padding: 0 calc(100vw / 24) 24px; // 小屏幕按比例缩放边距
-    }
-
-    // 极小屏幕强制最小边距，避免挤压
-    @media (max-width: 768px) {
-      padding: 0 24px 24px;
     }
   }
 
   .count {
-    padding: 2px 8px;
-    margin-left: 8px;
+    padding: 0 8px;
+    margin-left: 4px;
     font-size: var(--ag-font-size-xs);
-    line-height: 12px;
+    line-height: 18px;
     border-radius: var(--ag-radius-lg);
 
     &.is-active {
@@ -589,14 +610,36 @@ watch(
   }
 
   .tab-wrapper {
-    border-radius: 0 0 var(--ag-radius-sm) var(--ag-radius-sm);
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: $tab-min-height;
+    border-radius: var(--ag-radius-sm);
+
+    > .bk-resize-layout {
+      flex: 1;
+      min-height: 0;
+    }
 
     .mcp-tab {
       height: 100%;
+      min-height: 0;
+
+      :deep(.bk-tab-header) {
+        border-radius: var(--ag-radius-sm);
+
+        .bk-tab-header--active {
+          border-radius: var(--ag-radius-sm);
+        }
+      }
 
       :deep(.bk-tab-content) {
+        min-height: 0;
         padding: 0;
+        overflow-y: auto;
         background-color: var(--ag-bg-surface);
+
+        @include custom-scrollbar($horizontal: true);
 
         .panel-content {
           height: 100%;
@@ -604,8 +647,16 @@ watch(
       }
     }
 
+    // 右侧接入配置栏独立滚动，不带动整页（不影响 ServerTools 内部左侧工具列表）
+    :deep(.bk-resize-layout-right > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+      overflow-y: auto;
+
+      @include custom-scrollbar($horizontal: true);
+    }
+
     :deep(.bk-resize-layout-left) {
       height: 100%;
+      min-height: 0;
     }
 
     .bk-resize-layout-right {
@@ -636,21 +687,19 @@ watch(
   }
 
   :deep(.external-oauth-tag) {
-    position: relative;
     box-sizing: border-box;
+    display: inline-flex;
     flex-shrink: 0;
-    width: 18px;
+    gap: 4px;
+    align-items: center;
     height: 18px;
-    font-size: 0;
+    padding: 0 6px;
+    font-size: var(--ag-font-size-xs);
     line-height: 1;
+    color: #1768ef;
+    white-space: nowrap;
+    background-color: var(--ag-color-primary-light);
     border-radius: var(--ag-radius-sm);
-
-    .apigateway-icon {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-    }
   }
 }
 

@@ -72,7 +72,7 @@ const rowKeyTextMap: Record<string, string> = {
 const tableCols = ref<IColumn[]>([
   {
     label: t('键'),
-    align: 'right',
+    align: 'left',
     field: 'key',
     width: firstColWidth,
     index: 0,

@@ -8,7 +8,7 @@
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
 |---|---|---|---|
-| app_code | string | 是 | 应用编码，必须与当前请求应用一致 |
+| app_code | string | 是 | 要查询的目标应用编码，可与调用方应用不同 |
 
 #### 请求参数
 
@@ -54,6 +54,8 @@
 | data | object | 结果数据，包含 count 与 results |
 
 #### data.results
+
+告警未提供的 `gateway_name`、`stage`、`resource_id`、`resource_name`、`request_id` 和 `message` 字段可能为 `null`。
 
 | 参数名称 | 参数类型 | 描述 |
 |---|---|---|

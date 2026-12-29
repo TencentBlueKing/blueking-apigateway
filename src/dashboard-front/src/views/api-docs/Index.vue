@@ -19,10 +19,10 @@
 <template>
   <div
     class="docs-main"
-    :class="{ 'has-page-tabs': !featureFlagStore.isTenantMode }"
+    :class="{ 'has-page-tabs': featureFlagStore.isEnableEsbApiDoc }"
   >
     <header
-      v-if="!featureFlagStore.isTenantMode"
+      v-if="featureFlagStore.isEnableEsbApiDoc"
       class="page-tabs"
     >
       <nav class="tabs-group">
@@ -56,7 +56,12 @@
         />
         <div class="plugin-filter">
           <BkCheckbox v-model="filterData.show_plugin_gateway">
-            {{ t('展示插件网关') }}
+            <span
+              v-bk-tooltips="{ content: t('由蓝鲸应用插件自动创建的网关') }"
+              class="plugin-filter-tooltip"
+            >
+              {{ t('展示插件网关') }}
+            </span>
           </BkCheckbox>
         </div>
       </header>
@@ -69,7 +74,6 @@
           <AgTable
             ref="tableRef"
             cache-identifier="ApiDocs"
-            show-settings
             resizable
             default-row-size="large"
             :api-method="getTableData"
@@ -322,56 +326,62 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
               color={gatewayIconConfig.color}
             />
           </div>
-          <div
-            v-bk-tooltips={{
-              content: getGatewayFullName(row),
-              placement: 'top',
-              disabled: !row.isOverflow,
-              extCls: 'max-w-480px',
-            }}
-            class="min-w-0 cursor-pointer mr-4px"
-            onMouseenter={(e: MouseEvent) => tableRef.value?.handleCellEnter({
-              e,
-              row,
-            })}
-            onMouseleave={() => tableRef.value?.handleCellLeave({ row })}
-            onClick={() => gotoDetails(row)}
-          >
-            <div class="truncate color-#3a84ff font-bold">
-              { getGatewayDisplayName(row) }
+          <div class="flex flex-1 flex-nowrap items-start min-w-0">
+            <div
+              v-bk-tooltips={{
+                content: getGatewayFullName(row),
+                placement: 'top',
+                disabled: !row.isOverflow,
+                extCls: 'max-w-480px',
+              }}
+              class="min-w-0 cursor-pointer mr-4px"
+              onMouseenter={(e: MouseEvent) => tableRef.value?.handleCellEnter({
+                e,
+                row,
+              })}
+              onMouseleave={() => tableRef.value?.handleCellLeave({ row })}
+              onClick={() => gotoDetails(row)}
+            >
+              <div class="truncate color-#3a84ff font-bold">
+                { getGatewayDisplayName(row) }
+              </div>
+              {
+                hasDistinctDisplayName(row)
+                  ? <div class="truncate text-12px color-#979ba5 font-normal">{ row.name }</div>
+                  : ''
+              }
             </div>
             {
-              hasDistinctDisplayName(row)
-                ? <div class="truncate text-12px color-#979ba5 font-normal">{ row.name }</div>
+              row.is_official
+                ? (
+                  <bk-tag
+                    class="shrink-0"
+                    theme="success"
+                  >
+                    { t('官方') }
+                  </bk-tag>
+                )
+                : ''
+            }
+            {
+              row.is_deprecated
+                ? (
+                  <bk-tag
+                    class="shrink-0"
+                    v-bk-tooltips={{
+                      content: row.deprecated_note ?? '',
+                      placement: 'top',
+                      disabled: !row.deprecated_note,
+                      extCls: 'max-w-200px',
+                    }}
+                    theme="danger"
+                  >
+                    deprecated
+                  </bk-tag>
+                )
                 : ''
             }
           </div>
-          {
-            row.is_official
-              ? (
-                <bk-tag theme="success">
-                  { t('官方') }
-                </bk-tag>
-              )
-              : ''
-          }
-          {
-            row.is_deprecated
-              ? (
-                <bk-tag
-                  v-bk-tooltips={{
-                    content: row.deprecated_note ?? '',
-                    placement: 'top',
-                    disabled: !row.deprecated_note,
-                    extCls: 'max-w-200px',
-                  }}
-                  theme="danger"
-                >
-                  deprecated
-                </bk-tag>
-              )
-              : ''
-          }
         </div>
       );
     },
@@ -454,26 +464,6 @@ const columns = computed<ITableColumn<IDocsGatewaysListResponse>[]>(() => [
       },
     ] satisfies ITableColumn<IDocsGatewaysListResponse>[]
     : []),
-  {
-    colKey: 'is_plugin_gateway',
-    displayTitle: t('插件网关'),
-    width: 100,
-    title: () => {
-      return (
-        <div
-          v-bk-tooltips={{ content: t('由蓝鲸应用插件自动创建的网关') }}
-          class="underline decoration-dashed underline-offset-4"
-        >
-          {t('插件网关')}
-        </div>
-      );
-    },
-    cell: (_h, { row }) => (
-      <span class={row.is_plugin_gateway ? undefined : 'color-#c4c6cc'}>
-        {row.is_plugin_gateway ? t('是') : t('否')}
-      </span>
-    ),
-  },
   ...(featureFlagStore.isEnableGatewaySdk
     ? [
       {
@@ -539,19 +529,43 @@ const handleClearFilterKey = () => {
   };
 };
 
+// 控制组件系统列表加载状态与请求序号，防止开关异步刷新或卸载后旧响应覆盖状态
+let componentListRequestSeq = 0;
+let isComponentListLoaded = false;
+let isComponentListPending = false;
+
+const invalidateComponentSystemList = () => {
+  componentListRequestSeq += 1;
+  isComponentListLoaded = false;
+  isComponentListPending = false;
+};
+
 const fetchComponentSystemList = async () => {
+  if (isComponentListLoaded || isComponentListPending) {
+    return;
+  }
+  const requestSeq = ++componentListRequestSeq;
+  isComponentListPending = true;
   try {
     const systemList = await getComponentSystemList(board.value);
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     // esb 的 sdk 语言，目前只有 python
     const language = 'python';
     const sdkResponse = await getESBSDKList(board.value, { language });
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     const sdkList = (sdkResponse || []).map(sdk => ({
       ...sdk,
       language,
     }));
+    const nextBoards: IBoard[] = [];
+    const nextNavPanelNames: string[] = [];
     systemList.forEach((system) => {
       // 分类导航 ID 和 SDK 是页面展示数据，不属于接口响应。
-      componentSystemList.value.push({
+      nextBoards.push({
         ...system,
         categories: system.categories.map(category => ({
           ...category,
@@ -559,11 +573,24 @@ const fetchComponentSystemList = async () => {
         })),
         sdk: sdkList.find(sdk => sdk.board_label === system.board_label),
       });
-      navPanelNamesList.value.push(system.board);
+      nextNavPanelNames.push(system.board);
     });
+    componentSystemList.value = nextBoards;
+    navPanelNamesList.value = nextNavPanelNames;
+    isComponentListLoaded = true;
   }
   catch {
+    if (requestSeq !== componentListRequestSeq) {
+      return;
+    }
     componentSystemList.value = [];
+    navPanelNamesList.value = [];
+    isComponentListLoaded = false;
+  }
+  finally {
+    if (requestSeq === componentListRequestSeq) {
+      isComponentListPending = false;
+    }
   }
 };
 
@@ -595,22 +622,46 @@ const isActiveNavPanel = (panelName: string) => {
   return navPanelNamesList.value.includes(panelName);
 };
 
-onBeforeMount(() => {
-  const { params } = route;
-  // 如果是多租户模式，直接跳转到网关API文档
-  if (featureFlagStore.isTenantMode) {
-    curTab.value = 'gateway';
-    return;
-  }
-  // 记录返回到此页时选中的 tab
-  curTab.value = params.curTab === 'component' ? 'component' : 'gateway';
-});
+const isApiDocsRoute = computed(() => !route.name || route.name === 'ApiDocs');
 
-onMounted(async () => {
-  // 如果是多租户模式，不需要获取 esb 列表
-  if (!featureFlagStore.isTenantMode) {
-    await fetchComponentSystemList();
-  }
+watch(
+  [isApiDocsRoute, () => featureFlagStore.isEnableEsbApiDoc, () => route.params.curTab],
+  ([inDocsRoute, isEnableEsbApiDoc, routeCurTab]) => {
+    if (!inDocsRoute) {
+      invalidateComponentSystemList();
+      return;
+    }
+
+    // 未启用组件 API 文档时统一展示网关 API 文档、失效在途请求并同步修正旧组件列表链接
+    if (!isEnableEsbApiDoc) {
+      invalidateComponentSystemList();
+      if (curTab.value === 'component') {
+        isSdkDetailDialogShow.value = false;
+      }
+      componentSystemList.value = [];
+      navPanelNamesList.value = [];
+      curCategoryNavId.value = '';
+      isSdkInstructionSliderShow.value = false;
+      curTab.value = 'gateway';
+      if (routeCurTab === 'component') {
+        void router.replace({
+          name: 'ApiDocs',
+          params: { curTab: 'gateway' },
+          query: route.query,
+        });
+      }
+      return;
+    }
+
+    // 记录返回到此页或路由参数切换时选中的 tab，并按需加载组件系统列表和 SDK
+    curTab.value = routeCurTab === 'component' ? 'component' : 'gateway';
+    void fetchComponentSystemList();
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  invalidateComponentSystemList();
 });
 </script>
 
@@ -723,6 +774,11 @@ onMounted(async () => {
       line-height: 20px;
       color: var(--ag-text-regular);
     }
+
+    .plugin-filter-tooltip {
+      text-decoration: underline dashed;
+      text-underline-offset: 4px;
+    }
   }
 
   .content-of-apigw {
@@ -739,7 +795,8 @@ onMounted(async () => {
     .category-list {
       width: 1000px;
       height: calc(100vh - 152px);
-      overflow-y: scroll;
+      padding-right: 12px;
+      overflow-y: auto;
 
       &::-webkit-scrollbar {
         width: 6px;
@@ -788,24 +845,7 @@ onMounted(async () => {
         }
 
         .components-wrap {
-          max-height: calc(100vh - 200px);
           padding-bottom: 16px;
-          overflow-y: auto;
-
-          &::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-          }
-
-          &::-webkit-scrollbar-thumb {
-            background-color: var(--ag-border-color);
-            border-radius: 3px;
-          }
-
-          &::-webkit-scrollbar-track {
-            background-color: transparent;
-            border-radius: 3px;
-          }
 
           .component-group {
             margin-bottom: 16px;

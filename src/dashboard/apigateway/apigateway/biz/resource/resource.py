@@ -106,12 +106,12 @@ class ResourceHandler:
         if auth_types := condition.get("auth_type"):
             queryset = ResourceHandler._filter_by_auth_type(queryset, auth_types)
 
-        if condition.get("order_by"):
-            queryset = queryset.order_by(condition["order_by"])
-        else:
-            queryset = queryset.order_by("-updated_time")
+        order_by = condition.get("order_by")
+        if not order_by or order_by == "-id":
+            return queryset.order_by("-id")
 
-        return queryset
+        # 分页时用资源 ID 固定同值记录的顺序，避免跨页重复或遗漏。
+        return queryset.order_by(order_by, "-id")
 
     @staticmethod
     def _filter_by_auth_type(

@@ -50,7 +50,10 @@ export const useStaff = defineStore('useStaff', {
     async fetchStaffs(name?: string) {
       const envStore = useEnv();
 
-      if (this.fetching) return;
+      // 启用 bk-user-web 或未就绪组件 API 地址时不发起 ESB JSONP 请求，避免拼出相对路径 404
+      if (this.fetching || envStore.useBkUserWeb || !envStore.env.BK_COMPONENT_API_URL?.trim()) {
+        return;
+      }
 
       this.fetching = true;
       const params: Record<string, string> = {

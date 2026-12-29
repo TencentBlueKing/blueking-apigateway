@@ -82,7 +82,7 @@
 | status | int | 响应状态码 |
 | request_duration | int | 请求耗时，单位毫秒 |
 | backend_duration | int | 后端请求耗时，单位毫秒 |
-| llm_summary | object/null | LLM 调用摘要，模型代理请求返回摘要，其他请求为 null |
+| llm_summary | object | LLM 调用摘要，非模型代理请求返回 `null` |
 | code_name | string | 状态码名称 |
 | error | string | 错误信息 |
 | response_desc | string | 响应说明 |

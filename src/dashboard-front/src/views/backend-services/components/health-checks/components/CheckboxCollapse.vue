@@ -2,10 +2,7 @@
   <div class="checkbox-collapse">
     <div class="header">
       <div
-        v-bk-tooltips="{
-          content: disabledTips || t('当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查'),
-          disabled: !disabled,
-        }"
+        v-bk-tooltips="disabledTooltipOptions"
         class="prefix"
       >
         <BkCheckbox
@@ -15,30 +12,37 @@
         />
       </div>
       <div
-        class="title"
+        class="header-trigger"
+        :class="{ 'is-disabled': disabled }"
         @click="handleTitleClicked"
       >
-        <div class="name">
-          {{ name }}
+        <div class="title">
+          <div class="name">
+            {{ name }}
+          </div>
+          <div class="desc">
+            <BkOverflowTitle
+              resizeable
+              type="tips"
+            >
+              {{ desc }}
+            </BkOverflowTitle>
+          </div>
         </div>
-        <div class="desc">
-          <BkOverflowTitle
-            resizeable
-            type="tips"
-          >
-            {{ desc }}
-          </BkOverflowTitle>
+        <div
+          v-bk-tooltips="disabledTooltipOptions"
+          class="suffix transition-transform"
+          :class="{
+            '-rotate-90': collapsed,
+            'is-disabled': disabled,
+          }"
+          :aria-disabled="disabled"
+        >
+          <AgIcon
+            name="down-shape"
+            size="10"
+          />
         </div>
-      </div>
-      <div
-        class="suffix transition-transform"
-        :class="{ '-rotate-180': !collapsed }"
-      >
-        <AgIcon
-          name="down-shape"
-          color="#979BA5"
-          size="10"
-        />
       </div>
     </div>
     <div
@@ -71,6 +75,11 @@ const {
 } = defineProps<IProps>();
 
 const { t } = useI18n();
+
+const disabledTooltipOptions = computed(() => ({
+  content: disabledTips || t('当前只有一个后端服务地址，存在多个后端服务地址才可以配置健康检查'),
+  disabled: !disabled,
+}));
 
 watch(() => disabled, () => {
   if (disabled) {
@@ -112,11 +121,24 @@ const handleTitleClicked = () => {
       padding-right: 8px;
     }
 
+    .header-trigger {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      min-width: 0;
+      height: 100%;
+      cursor: pointer;
+
+      &.is-disabled {
+        cursor: not-allowed;
+      }
+    }
+
     .title {
       display: flex;
+      flex: 1;
       align-items: center;
-      width: calc(100% - 50px);
-      cursor: pointer;
+      min-width: 0;
 
       .name {
         flex-shrink: 0;
@@ -128,7 +150,8 @@ const handleTitleClicked = () => {
       }
 
       .desc {
-        width: calc(100% - 68px);
+        flex: 1;
+        min-width: 0;
         font-size: var(--ag-font-size-xs);
         line-height: 20px;
         color: var(--ag-text-secondary);
@@ -137,10 +160,17 @@ const handleTitleClicked = () => {
 
     .suffix {
       display: flex;
+      flex-shrink: 0;
       align-items: center;
       justify-content: center;
       padding: 8px;
       margin-left: auto;
+      color: var(--ag-text-muted);
+
+      &.is-disabled {
+        color: var(--ag-text-disabled);
+        cursor: not-allowed;
+      }
     }
   }
 

@@ -6,6 +6,7 @@ const {
   clickConfirm,
   pageApiGet,
   unwrapApiData,
+  unwrapApiResults,
   getActionButton,
   getActiveSideslider,
   getAvailablePluginSelectionOption,
@@ -63,7 +64,8 @@ const GENERIC_PLUGIN_CASES = [
   },
   {
     name: 'access-token-source',
-    optionPattern: /访问令牌|access.?token.*来源|token source/i,
+    optionPattern: /access[_ ]?token.*来源|访问令牌|token source/i,
+    optionalCode: 'bk-access-token-source',
     fillAdd: async (slider) => {
       await slider.locator('label, .bk-radio').filter({ hasText: /api_key/i }).first().click();
     },
@@ -175,7 +177,7 @@ const GENERIC_PLUGIN_CASES = [
     name: 'bk-user-restriction',
     optionPattern: /用户访问限制|用户限制|user-restriction|bk-user-restriction/i,
     fillAdd: async (slider) => {
-      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: /白名单|whitelist/i }).last();
+      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: '白名单' }).filter({ visible: true }).last();
       const addUserIcon = whitelistItem.locator('.icon-ag-plus-circle-shape, [name="plus-circle-shape"]').first();
       const messageInput = slider.locator('.bk-form-item').filter({ hasText: /message/i }).locator('input').first();
       await addUserIcon.click();
@@ -183,7 +185,7 @@ const GENERIC_PLUGIN_CASES = [
       await messageInput.fill('user restriction add');
     },
     fillEdit: async (slider) => {
-      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: /白名单|whitelist/i }).last();
+      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: '白名单' }).filter({ visible: true }).last();
       const messageInput = slider.locator('.bk-form-item').filter({ hasText: /message/i }).locator('input').first();
       await whitelistItem.locator('.bk-input input, input').first().fill('matrix-user-edit');
       await messageInput.fill('user restriction edit');
@@ -193,12 +195,12 @@ const GENERIC_PLUGIN_CASES = [
     name: 'bk-ip-restriction',
     optionPattern: /IP.*访问保护|IP限制|ip restriction|bk-ip-restriction/i,
     fillAdd: async (slider) => {
-      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: /白名单|whitelist/i }).last();
+      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: '白名单' }).filter({ visible: true }).last();
       const whitelistInput = whitelistItem.locator('textarea, .bk-textarea textarea').first();
       await whitelistInput.fill('# matrix add\n192.168.1.10\n192.168.1.11');
     },
     fillEdit: async (slider) => {
-      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: /白名单|whitelist/i }).last();
+      const whitelistItem = slider.locator('.bk-form-item').filter({ hasText: '白名单' }).filter({ visible: true }).last();
       const whitelistInput = whitelistItem.locator('textarea, .bk-textarea textarea').first();
       await whitelistInput.fill('# matrix edit\n10.10.10.10');
     },
@@ -219,17 +221,19 @@ const GENERIC_PLUGIN_CASES = [
     name: 'bk-header-rewrite',
     optionPattern: /header.*转换|请求头重写|header rewrite|bk-header-rewrite/i,
     fillAdd: async (slider) => {
-      const setSection = slider.locator('.form-set').first();
+      const setSection = slider.locator('.header-rewrite-form .bk-form-item').filter({
+        hasText: '设置',
+      });
       await setSection.locator('.icon-ag-plus-circle-shape').click();
-      const rowInputs = setSection.locator('.custom-plugin-form-item input');
-      await rowInputs.nth(0).fill('X-Matrix-Add');
-      await rowInputs.nth(1).fill('matrix-add');
+      await setSection.getByPlaceholder('键', { exact: true }).fill('X-Matrix-Add');
+      await setSection.getByPlaceholder('值', { exact: true }).fill('matrix-add');
     },
     fillEdit: async (slider) => {
-      const setSection = slider.locator('.form-set').first();
-      const rowInputs = setSection.locator('.custom-plugin-form-item input');
-      await rowInputs.nth(0).fill('X-Matrix-Edit');
-      await rowInputs.nth(1).fill('matrix-edit');
+      const setSection = slider.locator('.header-rewrite-form .bk-form-item').filter({
+        hasText: '设置',
+      });
+      await setSection.getByPlaceholder('键', { exact: true }).fill('X-Matrix-Edit');
+      await setSection.getByPlaceholder('值', { exact: true }).fill('matrix-edit');
     },
   },
 ];
@@ -270,7 +274,7 @@ async function runGenericPluginCrudCycle(page, pluginCase) {
   await addedItem.hover();
   await page.waitForTimeout(300);
 
-  const editIcon = addedItem.locator('.icon-edit, [class*="edit"], .bk-icon').first();
+  const editIcon = addedItem.locator('.icon-ag-edit-line');
   await expect(editIcon).toBeVisible({ timeout: 5000 });
   await editIcon.click();
   await page.waitForTimeout(800);
@@ -289,25 +293,24 @@ async function runGenericPluginCrudCycle(page, pluginCase) {
   await addedItem.hover();
   await page.waitForTimeout(300);
 
-  const deleteIcon = addedItem.locator('.icon-ag-delet, .icon-delete, [class*="delete"], .bk-icon').last();
+  const deleteIcon = addedItem.locator('.icon-ag-delet');
   await expect(deleteIcon).toBeVisible({ timeout: 5000 });
   await deleteIcon.click();
   await page.waitForTimeout(800);
 
   const [deleted] = await Promise.all([
     page.waitForResponse(r => r.url() === detailUrl && r.request().method() === 'DELETE'),
-    clickConfirm(page, /确定|确认|停用/).then(clicked => expect(clicked).toBe(true)),
+    clickConfirm(page, /^(删除|确定|确认|停用)$/).then(clicked => expect(clicked).toBe(true)),
   ]);
   expect(deleted.status(), await deleted.text()).toBe(204);
   await expect(bindingItems).toHaveCount(beforeCount, { timeout: 10000 });
 }
 
 
-async function fillCors(slider, origin) {
-  for (const [key, value] of [
-    ['allow_origins', origin], ['allow_methods', 'GET'],
-    ['allow_headers', 'X-BDD'], ['expose_headers', 'X-BDD'],
-  ]) await slider.locator(`.form-${key} input`).first().fill(value);
+async function fillCors(page, slider, origin) {
+  await slider.locator('.bk-form-item').filter({
+    has: page.getByText('allow_origins', { exact: true }),
+  }).locator('input').fill(origin);
 }
 
 async function addCors(page) {
@@ -317,7 +320,7 @@ async function addCors(page) {
     await option.click();
     const form = getActiveSideslider(page);
     await form.getByRole('button', { name: '下一步', exact: true }).click();
-    await fillCors(form, 'https://bdd-add.example.com');
+    await fillCors(page, form, 'https://bdd-add.example.com');
     const [response] = await Promise.all([
       page.waitForResponse(r => r.url().includes('/bk-cors/configs/') && r.request().method() === 'POST'),
       form.getByRole('button', { name: '确定', exact: true }).click(),
@@ -355,7 +358,7 @@ test.describe('功能: 资源配置 - 资源插件', () => {
     await item.hover();
     await item.locator('.icon-ag-edit-line').click();
     const form = getActiveSideslider(page);
-    await fillCors(form, 'https://bdd-edit.example.com');
+    await fillCors(page, form, 'https://bdd-edit.example.com');
     const [response] = await Promise.all([
       page.waitForResponse(r => r.url().includes('/bk-cors/configs/') && r.request().method() === 'PUT'),
       form.getByRole('button', { name: '确定', exact: true }).click(),
@@ -373,7 +376,7 @@ test.describe('功能: 资源配置 - 资源插件', () => {
     await item.locator('.icon-ag-delet').click();
     const [response] = await Promise.all([
       page.waitForResponse(r => r.url().includes('/bk-cors/configs/') && r.request().method() === 'DELETE'),
-      clickConfirm(page, /确定|确认|停用/).then(clicked => expect(clicked).toBe(true)),
+      clickConfirm(page, /^(删除|确定|确认|停用)$/).then(clicked => expect(clicked).toBe(true)),
     ]);
     expect(response.status(), await response.text()).toBe(204);
     await expect(getPluginBindingItemByText(page, CORS_PLUGIN_PATTERN)).toHaveCount(0);
@@ -381,6 +384,12 @@ test.describe('功能: 资源配置 - 资源插件', () => {
 
   for (const pluginCase of GENERIC_PLUGIN_CASES) {
     test(`场景: 通用插件增改删 - ${pluginCase.name}`, async ({ page }) => {
+      if (pluginCase.optionalCode) {
+        const catalog = unwrapApiResults(await pageApiGet(page, `/gateways/${getGatewayId()}/plugins/`, {
+          scope_type: 'resource', scope_id: resource.id, keyword: pluginCase.optionalCode,
+        }));
+        test.skip(!catalog.some(item => item.code === pluginCase.optionalCode), `资源插件目录未公开 ${pluginCase.optionalCode}`);
+      }
       await runGenericPluginCrudCycle(page, pluginCase);
     });
   }

@@ -13,3 +13,7 @@ get {
 headers {
   X-test-IP: 10.0.0.1
 }
+
+assert {
+  res.status: eq 200
+}

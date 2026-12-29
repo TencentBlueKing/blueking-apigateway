@@ -39,7 +39,7 @@ export interface IUseMarketQueryFilterResult {
 }
 
 /**
- * 市场页（当前为 Skill 市场，MCP 市场如后续接入同样适用）筛选条件与 URL query 的双向同步。
+ * 市场页（Skill 市场与 MCP 市场共用）筛选条件与 URL query 的双向同步。
  * 列表与详情是两条独立路由，从详情返回时列表页会重新挂载，
  * 只有把筛选条件写进 URL，返回后才能恢复关键词、分类与来源 tab（同时让地址可复制、可刷新还原）。
  * @param fields query 字段名到筛选字段描述（值、允许取值、是否防抖）的映射

@@ -1,6 +1,12 @@
 ### 描述
 
-获取 mcp_server 详情
+使用应用凭证按 ID 查询公开的 MCP Server，无需申请本接口的资源权限。可从 `v2_open_list_mcp_server` 获取 ID。MCP Server、所属网关和环境均须启用。
+
+原接口要求用户认证。现在无需提供用户凭证，即使携带网关管理员的凭证，查询非公开的 MCP Server 也会返回 404。
+
+如需查询自己管理的非公开 MCP Server，请申请 `v2_open_retrieve_user_mcp_server` 的资源权限，改用 `GET /api/v2/open/user/mcp-servers/{mcp_server_id}/`，并同时提供应用和用户凭证。
+
+安装时请使用与列表一致的 `install.prompt` 和 `install.headers`。本接口不再返回 `guideline`。需要完整使用指南时，请调用用户态详情接口。
 
 ### 输入参数
 
@@ -30,8 +36,11 @@
     "protocol_type": "sse",
     "oauth2_public_client_enabled": false,
     "oauth2_personal_client_enabled": false,
-    "url": "https://test.com/api/bk-apigateway/prod/api/v2/mcp-servers/test/sse",
-    "guideline": "## 使用指南\n...",
+    "url": "https://mcp.example.com/prod/api/v2/mcp-servers/test/sse/",
+    "install": {
+      "headers": {},
+      "prompt": "Do not install automatically. This server requires application credentials. Refer the user to https://apigateway.example.com/mcp-market-details/2/ for permissions and manual setup."
+    },
     "tools": [
       {
         "id": 1,
@@ -58,7 +67,7 @@
         "verified_app_required": true,
         "resource_perm_required": true,
         "allow_apply_permission": true,
-        "labels": ["标签1"]
+        "labels": [{"id": 2, "name": "标签1"}]
       }
     ],
     "prompts": [
@@ -98,16 +107,18 @@
 | id               | int      | mcp_server ID                                                |
 | name             | string   | mcp_server 名称                                              |
 | title            | string   | mcp_server 中文名/显示名称                                   |
-| description      | string   | mcp_server 描述                                              |
+| description      | string | MCP Server 描述，未设置时可能为 `null` |
 | is_public        | boolean  | mcp_server 是否公开                                          |
-| labels           | array    | mcp_server 标签                                              |
+| labels           | array    | MCP Server 标签名称列表，每项为字符串 |
 | categories       | array    | mcp_server 分类列表，每项包含 name（英文标识）和 display_name（显示名称） |
 | status           | int      | mcp_server 状态（0：已停用，1：启用中）                      |
 | protocol_type    | string   | MCP 协议类型（sse：SSE 协议，streamable_http：Streamable HTTP 协议） |
 | oauth2_public_client_enabled   | boolean  | 是否开启 OAuth2 公开客户端模式，开启后将会对 bk_app_code=public 的应用进行授权                                         |
 | oauth2_personal_client_enabled   | boolean  | 是否开启 OAuth2 个人客户端模式，开启后将会对 bk_app_code=personal 的应用进行授权                                         |
 | url              | string   | mcp_server 访问 URL，根据最低权限级别自适应返回普通 URL 或应用态 URL |
-| guideline        | string   | mcp_server 使用指南                                          |
+| install | object | 当前 MCP Server 的安装信息 |
+| install.headers | object | 安装所需的附加请求头，不含凭证，单租户模式下为 `{}` |
+| install.prompt | string | 根据协议和认证方式生成的英文安装指引 |
 | tools            | array    | mcp_server 工具列表                                          |
 | prompts          | array    | mcp_server Prompts 列表                                      |
 | prompts_count    | int      | mcp_server Prompts 数量                                      |
@@ -132,7 +143,7 @@
 | verified_app_required  | boolean  | 是否需要认证应用       |
 | resource_perm_required | boolean  | 是否验证应用访问资源的权限 |
 | allow_apply_permission | boolean  | 是否需要申请权限       |
-| labels                 | array    | 资源标签列表           |
+| labels                 | array    | 资源标签列表，每项包含标签 ID `id`（整数）和名称 `name`（字符串） |
 
 
 #### data.tools.schema

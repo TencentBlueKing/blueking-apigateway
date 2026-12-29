@@ -1,0 +1,4 @@
+interface:
+  display_name: "蓝鲸 API 网关独立验收"
+  short_description: "默认跳过与产品无关的 PR，支持专项验收、完整需求验收和增量复验"
+  default_prompt: "使用 $apigw-acceptance 判断本次蓝鲸 API 网关改动是否需要独立验收，需要时实测，否则出具免验简报。交付报告并按授权评论到目标 PR。"

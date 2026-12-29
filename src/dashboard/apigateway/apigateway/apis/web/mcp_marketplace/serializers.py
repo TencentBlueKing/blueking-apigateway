@@ -31,6 +31,7 @@ from apigateway.apps.mcp_server.constants import (
 from apigateway.biz.mcp_server import MCPServerHandler
 from apigateway.common.constants import LanguageCodeEnum
 from apigateway.common.django.translation import get_current_language_code
+from apigateway.utils.string import split_comma_separated_values
 
 
 class MCPServerCategoryOutputSLZ(serializers.Serializer):
@@ -61,12 +62,43 @@ class MCPServerCategoryOutputSLZ(serializers.Serializer):
         return category_stats.get(obj.id, 0)
 
 
+class MCPServerStageOutputSLZ(serializers.Serializer):
+    """MCPServer 环境输出序列化器"""
+
+    name = serializers.CharField(read_only=True, help_text="环境名称")
+    mcp_server_count = serializers.IntegerField(read_only=True, help_text="该环境下的 MCPServer 数量")
+
+    class Meta:
+        ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerStageOutputSLZ"
+
+
+class MCPMarketplaceStageListInputSLZ(serializers.Serializer):
+    """MCP 市场环境列表查询输入序列化器"""
+
+    keyword = serializers.CharField(
+        allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称、标题、描述或标签"
+    )
+    categories = serializers.CharField(
+        allow_blank=True, required=False, help_text="分类筛选，支持单个或多个分类名称，多个分类以逗号分隔"
+    )
+
+    class Meta:
+        ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPMarketplaceStageListInputSLZ"
+
+    def validate_categories(self, value: str) -> List[str]:
+        """解析分类参数，支持多个分类名称（逗号分隔）"""
+        return split_comma_separated_values(value, deduplicate=True)
+
+
 class MCPServerListInputSLZ(serializers.Serializer):
     keyword = serializers.CharField(
         allow_blank=True, required=False, help_text="MCPServer 筛选条件，支持模糊匹配 MCPServer 名称或描述"
     )
     categories = serializers.CharField(
         allow_blank=True, required=False, help_text="分类筛选，支持单个或多个分类名称，多个分类以逗号分隔"
+    )
+    stage_names = serializers.CharField(
+        allow_blank=True, required=False, help_text="环境筛选，支持单个或多个环境名称，多个环境以逗号分隔"
     )
     order_by = serializers.ChoiceField(
         choices=[
@@ -85,12 +117,13 @@ class MCPServerListInputSLZ(serializers.Serializer):
     class Meta:
         ref_name = "apigateway.apis.web.mcp_marketplace.serializers.MCPServerListInputSLZ"
 
-    def validate_categories(self, value):
+    def validate_categories(self, value: str) -> List[str]:
         """解析分类参数，支持多个分类名称（逗号分隔）"""
-        if not value:
-            return []
-        # 解析逗号分隔的分类名称，去除空白
-        return [cat.strip() for cat in value.split(",") if cat.strip()]
+        return split_comma_separated_values(value, deduplicate=True)
+
+    def validate_stage_names(self, value: str) -> List[str]:
+        """解析环境参数，支持多个环境名称（逗号分隔）"""
+        return split_comma_separated_values(value, deduplicate=True)
 
 
 class MCPMarketplaceServerAppPermissionApplyCreateInputSLZ(serializers.Serializer):

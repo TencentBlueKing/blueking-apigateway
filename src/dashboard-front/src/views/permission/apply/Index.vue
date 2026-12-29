@@ -745,13 +745,6 @@ const handleClearSelection = () => {
   }
 }
 
-:deep(.t-table__header) {
-  .t-table__ellipsis {
-    font-weight: 700 !important;
-    color: var(--ag-text-regular) !important;
-  }
-}
-
 :deep(.t-table__expanded-row) {
   .t-table__row-full-element {
     padding: 0;
@@ -760,7 +753,6 @@ const handleClearSelection = () => {
   td,
   th {
     height: 42px !important;
-    padding: 0 !important;
     cursor: default !important;
   }
 }

@@ -34,9 +34,11 @@
     <template #banner>
       <img
         :src="bannerImg"
-        alt="banner"
+        :alt="t('让网关接口，成为 Agent 可用的 Skill。平台和网关把接口按业务场景编排为标准 Agent Skill，可在市场浏览，也可通过 bk-cli 获取最新版本')"
         class="banner"
-        loading="lazy"
+        width="5248"
+        height="640"
+        decoding="async"
       >
     </template>
 
@@ -121,7 +123,12 @@
           </BkPopover>
           <span
             v-bk-tooltips="{ content: t('下载数') }"
-            class="meta-item mr-16px"
+            role="button"
+            tabindex="0"
+            class="meta-item download-trigger mr-16px"
+            @click.stop="handleDownload(item)"
+            @keydown.enter.stop.prevent="handleDownload(item)"
+            @keydown.space.stop.prevent="handleDownload(item)"
           >
             <i class="apigateway-icon icon-ag-download" />
             <span>{{ item.download_count }}</span>
@@ -142,7 +149,9 @@
 </template>
 
 <script lang="ts" setup>
+import { Message } from 'bkui-vue';
 import { debounce } from 'lodash-es';
+import { useStorage } from '@vueuse/core';
 import type { ITableEmptyType } from '@/types/common';
 import type { ICountAndResults } from '@/services/types/utils.ts';
 import type {
@@ -152,18 +161,20 @@ import type {
   SkillType,
 } from '@/services/types/skill';
 import {
+  downloadSkill,
   getSkillCounts,
   getSkillList,
   getSkillTags,
 } from '@/services/source/skill';
 import { locale, t } from '@/locales';
+import { getRequestErrorMessage } from '@/utils/error';
 import {
   SKILL_MARKET_SORT_LIST,
   SKILL_MARKET_SOURCE_TAB_LIST,
 } from '@/constants';
 import { skillToServerCard } from '@/types/skill';
-import skillBanner from '@/images/skill-banner.jpg';
-import skillBannerEn from '@/images/skill-banner-en.jpg';
+import skillBannerZh from '@/images/agent/skill-banner-zh.webp';
+import skillBannerEn from '@/images/agent/skill-banner-en.webp';
 import { getGatewayDisplayName, hasDistinctDisplayName } from '@/utils/gateway-name';
 import SkillInstallDialog from '@/views/agent/components/SkillInstallDialog.vue';
 import McpServerCard from '@/components/mcp/mcp-server-card/Index.vue';
@@ -184,11 +195,12 @@ interface IFetcherParams {
 
 const route = useRoute();
 const router = useRouter();
+// 关闭状态本地缓存，刷新或从详情返回后不再重新出现
+const bannerVisible = useStorage('agent-skill-market-banner-visible', true);
 
 const installDialogRef = useTemplateRef<InstanceType<typeof SkillInstallDialog>>('installDialogRef');
 
-const bannerVisible = ref(true);
-const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBanner : skillBannerEn));
+const bannerImg = computed(() => (locale.value === 'zh-cn' ? skillBannerZh : skillBannerEn));
 // 左侧分类面板的搜索只在本地过滤分类，不影响列表结果，因此不写入 URL
 const tagKeyword = ref('');
 const activeTag = ref('all');
@@ -343,6 +355,21 @@ const handleView = async (skill: IMarketSkillListItem) => {
   });
 };
 
+// 卡片上的下载数支持直接下载，免去复制安装提示词里长下载地址的步骤
+const handleDownload = async (skill: IMarketSkillListItem) => {
+  try {
+    await downloadSkill(skill.skill_id);
+    // 后端在下载接口里累加下载数，这里同步更新卡片，避免停留在旧值
+    skill.download_count += 1;
+  }
+  catch (error) {
+    Message({
+      theme: 'error',
+      message: await getRequestErrorMessage(error, t('系统错误')),
+    });
+  }
+};
+
 // 卡片直接打开安装说明弹窗，安装与 zip 下载都在弹窗内完成
 const handleInstall = (skill: IMarketSkillListItem) => {
   // 带上卡片名称，弹窗标题不用等详情接口就能展示完整
@@ -376,6 +403,7 @@ onUnmounted(() => {
 .banner {
   display: block;
   width: 100%;
+  height: auto;
 }
 
 .agent-market-home {
@@ -410,6 +438,14 @@ onUnmounted(() => {
 
     .apigateway-icon {
       font-size: var(--ag-font-size-base);
+    }
+
+    &.download-trigger {
+      cursor: pointer;
+
+      &:hover {
+        color: var(--ag-color-primary);
+      }
     }
   }
 }

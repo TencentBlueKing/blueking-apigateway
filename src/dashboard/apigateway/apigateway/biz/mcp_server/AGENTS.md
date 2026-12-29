@@ -12,9 +12,9 @@
   as `get_least_privileges_by_server()` by MCP Server ID.
 - For Inner permission lists, callers filter visibility and preload `gateway`
   before [get_permissions](permission.py). The latest ticket can appear alongside an
-  older handler. Preserve this [compatibility case](../../tests/biz/mcp_server/test_permission.py)
+  older handler. Preserve this [compatibility case](../../tests/integration/biz/mcp_server/test_permission.py)
   and the application, soft-delete and ITSM transitions.
 
-Cover [business tests](../../tests/biz/mcp_server/) and affected API and task
+Cover [business tests](../../tests/integration/biz/mcp_server/) and affected API and task
 callers, including servers sharing a Stage with different tools, version
 changes and permission cleanup.

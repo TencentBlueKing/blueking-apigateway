@@ -49,6 +49,9 @@ tests {
     "Loopback backend rejected on stage": (_context, assert, data) => {
       assert(data.error.message).to.include('localhost:8080');
     },
+    "Invalid health check HTTP statuses rejected on stage": (_context, assert, data) => {
+      assert(data.error.message).to.include('http_statuses');
+    },
     "Resource-only plugin rejected on stage": (_context, assert, data) => {
       assert(data.error.message).to.include('redirect');
       assert(data.error.message).to.include('stage');

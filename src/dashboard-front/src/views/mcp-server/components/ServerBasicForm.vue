@@ -179,12 +179,17 @@
       <BkRadio
         v-for="item of MCP_PROTOCOL_TYPE"
         :key="item.value"
+        v-bk-tooltips="{
+          disabled: item.value !== MCP_PROTOCOL_SSE || (isEditMode && formData.protocol_type === MCP_PROTOCOL_SSE),
+          content: t('SSE即将下线，建议使用Streamable HTTP')
+        }"
         :label="item.value"
+        :disabled="item.value === MCP_PROTOCOL_SSE && (!isEditMode || formData.protocol_type !== MCP_PROTOCOL_SSE)"
       >
         {{ item.label }}
       </BkRadio>
       <div class="text-14px color-#979ba5 lh-32px ml-8px">
-        ({{ t('不推荐，建议使用Streamable HTTP') }})
+        ({{ isEditMode ? t('不推荐，建议使用Streamable HTTP') : t('SSE即将下线，不支持新建，仅历史存量可选') }})
       </div>
     </BkRadioGroup>
     <div class="flex items-center bg-#f5f7fa h-32px text-12px pl-8px">
@@ -229,7 +234,7 @@
   </BkFormItem>
   <BkFormItem
     :label="t('是否返回原始响应')"
-    property="is_public"
+    property="raw_response_enabled"
     required
     class="mb-0!"
   >
@@ -250,7 +255,7 @@ import { Input, TagInput } from 'bkui-vue';
 import { InfoLine } from 'bkui-vue/lib/icon';
 import type { IMCPFormData, IMCPServerCategory } from '@/types/mcp-server';
 import type { IStageListItem } from '@/types/stage';
-import { MCP_PROTOCOL_TYPE } from '@/constants';
+import { MCP_PROTOCOL_SSE, MCP_PROTOCOL_TYPE } from '@/constants';
 import { useEnv } from '@/stores/useEnv';
 import { useGateway } from '@/stores/useGateway';
 import { copy } from '@/utils/copy';
@@ -313,7 +318,7 @@ const previewUrl = computed(() => {
     .replace('{resource_path}', 'api/v2/mcp-servers');
 
   const protocolType = formData.value.protocol_type;
-  const protocolUrl = ['sse'].includes(protocolType) ? `${protocolType}/` : 'mcp/';
+  const protocolUrl = protocolType === MCP_PROTOCOL_SSE ? `${protocolType}/` : 'mcp/';
 
   if (isEditMode) {
     const cleanedUrl = formData.value.url?.replace(/\/(mcp|sse)\/$/, '') ?? '';

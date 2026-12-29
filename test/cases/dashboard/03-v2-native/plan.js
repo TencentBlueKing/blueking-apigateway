@@ -6,7 +6,9 @@ const get = (path, label, input, check, save, settle) => add('GET', path, label,
 function add(method, path, label, input = () => ({}), check, save, settle, name) {
   const selected = name || names[method + ' ' + path];
   if (!selected) throw new Error('No native Bruno request for ' + method + ' ' + path);
-  steps.push({ name: selected, label, input, check, save, settle, method, path });
+  const step = { name: selected, label, input, check, save, settle, method, path };
+  steps.push(step);
+  return step;
 }
 
 const s = '/sync/gateways/{gateway_name}/';
@@ -25,9 +27,10 @@ function document(group, v, marker, resources) {
   return {
     openapi: '3.0.0',
     info: { title: g(v, group), version: '1.0.0' },
-    paths: Object.fromEntries(resources.map(([name, pub = true, authorized = false, oauth = {}, apply = authorized]) => ['/' + name, {
+    paths: Object.fromEntries(resources.map(([name, pub = true, authorized = false, oauth = {}, apply = authorized, tags]) => ['/' + name, {
       get: {
         operationId: name,
+        ...(tags && { tags }),
         description: name + ' ' + marker,
         parameters: [{ name: 'value_' + marker, in: 'query', required: false, schema: { type: 'string' } }],
         responses: { 200: { description: 'httpbin echo' } },
@@ -91,16 +94,48 @@ function status(group, statusValue, expected = 204, error) {
 function drop(group, expected = 204, error) {
   add('DELETE', i, 'Delete ' + group, v => ({ path: gateway(v, group), status: expected, error }));
 }
-function cleanup(group) {
+function cleanup(group, stages = ['prod']) {
   status(group, 0);
+  // The status update creates a history for each published stage synchronously.
+  // A pending publish or a second stage can take longer than DELETE's 45s budget.
+  if (stages.length) {
+    add('GET', '/backend/gateways/{gateway_id}/releases/histories/', 'Confirm ' + group + ' disable reports',
+      v => ({ path: { gateway_id: v.gateways[group] }, web: true }), undefined, undefined, response => {
+        if (response.status !== 200) throw new Error('Release history returned HTTP ' + response.status);
+        const rows = response.data.data.results;
+        let complete = true;
+        for (const stage of stages) {
+          const latest = rows.filter(row => row.stage.name === stage).sort((a, b) => b.id - a.id)[0];
+          if (latest?.source !== 'gateway_disable') throw new Error('Missing disable for ' + group + '/' + stage);
+          if (['doing', 'pending'].includes(latest.status)) complete = false;
+          else if (latest.status !== 'success') throw new Error('Disable ' + group + '/' + stage + ': ' + latest.status);
+        }
+        return complete;
+      }, 'native-disable-history').fullMode = 'compose';
+  }
+  // After the last report even the last route must be gone on the first request.
+  if (stages.length > 1) {
+    for (const target of stages) {
+      const check = dataplane(group, target, 'echo', '', 404);
+      check.fullMode = 'compose';
+      check.settle = undefined;
+    }
+  }
   drop(group);
 }
 function dataplane(group, stageName, resource, marker, status = 200, caller = 'anonymous', error, save, settle) {
   const expectedRoute = data => data && typeof data.url === 'string' && data.url.endsWith('/anything/' + marker + '/' + resource);
-  get('/api/{gateway_name}/{stage_name}/{resource_name}', 'Call ' + group + '/' + stageName + '/' + resource + ' as ' + caller, v => ({
+  return get('/api/{gateway_name}/{stage_name}/{resource_name}', 'Call ' + group + '/' + stageName + '/' + resource + ' as ' + caller, v => ({
     path: { ...gateway(v, group), stage_name: stageName, resource_name: resource }, status, caller, error,
   }), { name: "Echo the requested resource version", context: { status, expectedRoute } }, save,
-  settle || (r => r.status === status && (status !== 200 || expectedRoute(r.data))));
+  settle || (r => {
+    if (r.status === 404) return status === 404;
+    if (r.status !== 200) return true; // Assert unexpected responses immediately.
+    if (r.data?.method !== 'GET' || !r.data.url?.endsWith('/' + resource)) {
+      throw new Error('Unexpected response for ' + group + '/' + stageName + '/' + resource);
+    }
+    return status === 200 && expectedRoute(r.data);
+  }));
 }
 function projection(group, stageName, marker, published) {
   const path = o + 'released/stages/{stage_name}/resources/';
@@ -125,6 +160,7 @@ function projection(group, stageName, marker, published) {
 create('release');
 require('./integrations.js').early({ add, get });
 
+const releaseStart = steps.length;
 create('release');
 add('POST', s + 'related-apps/', 'Link the managing application', (v, e) => ({
   path: gateway(v, 'release'), body: { related_app_codes: [e('bk_app_code')] }, status: 201,
@@ -135,6 +171,13 @@ add('POST', s + 'stages/', 'Reject a loopback backend on a stage', (v, e) => {
   body.backends[0].config.hosts[0].host = 'http://localhost:8080';
   return { path: gateway(v, 'release'), body, status: 400 };
 }, { name: 'Loopback backend rejected on stage' });
+for (const statuses of [[], [199], [200, 200]]) {
+  add('POST', s + 'stages/', 'Reject health check HTTP statuses ' + JSON.stringify(statuses), (v, e) => {
+    const body = stageBody('test', e);
+    body.backends[0].config.checks = { active: { healthy: { http_statuses: statuses } } };
+    return { path: gateway(v, 'release'), body, status: 400 };
+  }, { name: 'Invalid health check HTTP statuses rejected on stage' });
+}
 add('POST', s + 'stages/', 'Reject a resource-only plugin on a stage', (v, e) => ({
   path: gateway(v, 'release'),
   body: { ...stageBody('test', e), plugin_configs: [{ type: 'redirect', yaml: 'uri: /echo' }] },
@@ -211,6 +254,7 @@ dataplane('release', 'test', 'echo', 'v1');
 dataplane('release', 'test', 'removed', 'v1');
 projection('release', 'test', 'v1', ['echo', 'removed']);
 projection('release', 'prod', 'v1', ['echo', 'removed']);
+const releaseSteps = steps.slice(releaseStart);
 
 configure('private', 'private', [['echo']]);
 create('private', () => ({ is_public: false }));
@@ -256,6 +300,40 @@ add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Parse exact lo
 add('POST', '/open/tools/time/parse_datetime_str_to_timestamp/', 'Reject malformed datetime', () => ({
   body: { datetime: 'invalid-date' }, status: 400, error: 'INVALID_ARGUMENT',
 }));
+const checkSkill = '/open/skills/declaration/check/';
+const declaration = `name: demo-check
+display_name: List tasks
+description: List tasks
+tags: [demo]
+version: "1.0.0"
+changelog: {date: 2026-12-03, content: Initial release}
+orchestration:
+  description: List tasks
+  inputs: {}
+  outputs:
+    tasks:
+      type: array<object>
+      description: Tasks
+      value: \${{ steps.list.outputs.data }}
+  steps:
+    - id: list
+      uses: demo/list_tasks@prod
+      description: List tasks
+  guide: {not_for: none, constraints: none, errors: none, example: none}
+`;
+add('POST', checkSkill, 'Accept a valid Skill declaration', () => ({ body: { declaration } }),
+  { name: 'Valid Skill declaration' });
+add('POST', checkSkill, 'Report all invalid Skill declaration fields', () => ({
+  body: { declaration: declaration.replace('1.0.0', '1.0').replace('demo/list_tasks@prod', 'invalid') },
+  status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Skill declaration errors', context: { fields: ['version', 'orchestration.steps[0].uses'] } });
+add('POST', checkSkill, 'Reject malformed Skill YAML', () => ({
+  body: { declaration: 'name: [invalid' }, status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Skill declaration errors', context: { fields: [null] } });
+add('POST', checkSkill, 'Require the declaration parameter', () => ({
+  body: {}, status: 400, error: 'INVALID_ARGUMENT',
+}), { name: 'Missing declaration parameter' });
+
 const creator = 'p_bk-apigateway-skill-creator';
 get('/open/skills/', 'Skill search finds the built-in Skill Creator', () => ({
   query: { keyword: 'bk-apigateway-skill-creator', type: 'platform' },
@@ -331,7 +409,10 @@ syncRouteChange(s + 'resources/', 'Reject migration to an occupied route', 'get'
   { name: 'Occupied route rejects migration' }, 400);
 syncRouteChange(v1ResourceSync, 'V1 route migration preserves resource identity', 'put', '/path_parameter_legacy',
   { name: 'V1 route change and resource ID' });
-for (const group of ['draft', 'private', 'foreign', 'release']) cleanup(group);
+cleanup('draft', []);
+cleanup('private');
+cleanup('foreign', []);
+cleanup('release', ['prod', 'test']);
 
 const permissionDoc = [['echo', true, true], ['second', true, true], ['ready']];
 function resourceIDs(group, key, wanted) {
@@ -340,8 +421,17 @@ function resourceIDs(group, key, wanted) {
   }), { name: "Read resource IDs for perm", context: { namesOf, wanted } },
     (data, v) => { v[key] = Object.fromEntries(data.map(item => [item.name, item.id])); });
 }
-function permissionCall(resource, granted, caller = 'test') {
-  dataplane('perm', 'prod', resource, 'permission', granted ? 200 : 403, caller, granted ? undefined : 'APP_NO_PERMISSION');
+function permissionCall(resource, granted, caller = 'test', changed = false) {
+  // Only a stale result from the previous grant may be retried. Unexpected
+  // errors, wrong routes and checks without a preceding change must fail now.
+  const settled = r => {
+    if (!changed) return true;
+    if (granted) return !(r.status === 403 && (r.data?.error?.code || r.data?.code_name) === 'APP_NO_PERMISSION');
+    return !(r.status === 200 && r.data?.method === 'GET' && r.data?.url?.endsWith('/anything/permission/' + resource));
+  };
+  const step = dataplane('perm', 'prod', resource, 'permission', granted ? 200 : 403, caller,
+    granted ? undefined : 'APP_NO_PERMISSION', undefined, settled);
+  if (changed) step.timeout = 'v2_permission_timeout_ms';
 }
 function activePermission(group, dimension, resources, source = 'ordinary', revoke = false, statusCode, error) {
   const path = s + 'permissions/' + (revoke ? 'revoke/' : 'grant/');
@@ -414,7 +504,7 @@ openApply('resource', 'applied');
 openApply('resource', null, 400, 'INVALID_ARGUMENT');
 approveAPI('perm', 'resource');
 innerRecord('applied', 'approved');
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 permissionCall('second', false);
 currentPermissions('resource', 'Open reports the selected app and resource', { name: "Open reports the selected app and resource", context: { requiredApp, g } }, (data, v) => { v.selectedPermission = data; v.initialExpiry = data.results[0].expires; });
 get('/open/gateways/-/permissions/', 'Platform-selected permission matches app-facing query', (v, e) => ({
@@ -434,26 +524,26 @@ get('/inner/gateways/permissions/app-permissions/', 'Inner lists the grant on th
 activePermission('perm', 'resource', ['second']);
 activePermission('perm', 'resource', ['echo'], 'control');
 listSyncPermission('perm', 'resource', 'Sync lists both owned resource grants', { name: "Sync lists both owned resource grants" });
-permissionCall('second', true);
+permissionCall('second', true, 'test', true);
 permissionCall('echo', true, 'admin');
 activePermission('perm', 'resource', ['echo'], 'ordinary', true);
 listSyncPermission('perm', 'resource', 'Selective revoke leaves only second', { name: "Selective revoke leaves only second" });
-permissionCall('echo', false);
+permissionCall('echo', false, 'test', true);
 permissionCall('second', true);
 permissionCall('echo', true, 'admin');
 activePermission('perm', 'resource', null, 'ordinary', true, 400, 'INVALID_ARGUMENT');
 listSyncPermission('perm', 'resource', 'Invalid revoke leaves the other grant', { name: "Invalid revoke leaves the other grant" });
 activePermission('perm', 'gateway', null);
 listSyncPermission('perm', 'gateway', 'Sync returns the gateway-level grant', { name: "Sync returns the gateway-level grant" });
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 activePermission('perm', 'gateway', null, 'ordinary', true);
 listSyncPermission('perm', 'gateway', 'No gateway grants after revocation', { name: "No gateway grants after revocation" });
-permissionCall('echo', false);
+permissionCall('echo', false, 'test', true);
 permissionCall('echo', true, 'admin');
 openApply('gateway', 'whole');
 approveAPI('perm', 'api');
 innerRecord('whole', 'approved', { name: "API application whole is approved details" });
-permissionCall('echo', true);
+permissionCall('echo', true, 'test', true);
 add('POST', anyRecords + '{record_id}/cancel/', 'Approved historical record cannot be canceled', (v, e) => ({
   status: 404, error: 'NOT_FOUND', path: { record_id: v.whole },
   body: { target_app_code: requiredApp(e), operated_by: e('v2_maintainer', 'admin') },
@@ -502,10 +592,10 @@ listRecords('Delete removes only the selected application', { name: "Delete remo
 listSyncPermission('records', 'resource', 'Canceled application leaves no resource grant', { name: "Canceled application leaves no resource grant" });
 cleanup('records');
 
-const mcpDoc = [['echo', true, true, {}, false], ['ready']];
+const mcpDoc = [['echo', true, true, {}, false, ['bruno-tool']], ['ready']];
 const openMcp = '/open/mcp-servers/';
 const innerMcp = '/inner/mcp-server/permissions/';
-const serverName = (v, group, short) => g(v, group) + '-prod-' + short;
+const serverName = (v, group, short, stageName = 'prod') => g(v, group) + '-' + stageName + '-' + short;
 const serverKey = (group, short) => group + '_' + short;
 function rememberServer(group, short, v, data) {
   v[serverKey(group, short)] = data;
@@ -514,20 +604,21 @@ function server(v, group = 'mcp', short = 'http') {
   return v[serverKey(group, short)];
 }
 
-function syncMcp(group, short, changes = () => ({}), active = true) {
+function syncMcp(group, short, changes = () => ({}), active = true, stageName = 'prod') {
+  const stageServerName = (v, targetGroup, targetShort) => serverName(v, targetGroup, targetShort, stageName);
   add('POST', s + 'stages/{stage_name}/mcp-servers/', 'Sync MCP ' + group + '/' + short, (v, e) => ({
-    path: { ...gateway(v, group), stage_name: 'prod' },
+    path: { ...gateway(v, group), stage_name: stageName },
     body: { mcp_servers: [{
       name: short, description: 'MCP Bruno regression', title: 'E2E ' + short, resource_names: ['echo'],
       tool_names: ['echo_alias'], is_public: true, status: active ? 1 : 0, protocol_type: 'streamable_http',
       target_app_codes: [e('bk_app_code')], raw_response_enabled: true, ...changes(v, e),
     }] },
-  }), { name: "MCP sync result and identity", context: { serverName, group, short, active, server } }, (data, v) => {
+  }), { name: "MCP sync result and identity", context: { serverName: stageServerName, group, short, active, server } }, (data, v) => {
     if (data[0].id || !server(v, group, short)) rememberServer(group, short, v, data[0]);
   });
   get('/inner/mcp-servers/-/lookup/', 'Read visible MCP ' + group + '/' + short, v => ({
-    query: { names: serverName(v, group, short) },
-  }), { name: "MCP lookup visibility and identity", context: { active, serverName, group, short, server } }, active ? (data, v) => rememberServer(group, short, v, data[0]) : undefined,
+    query: { names: stageServerName(v, group, short) },
+  }), { name: "MCP lookup visibility and identity", context: { active, serverName: stageServerName, group, short, server } }, active ? (data, v) => rememberServer(group, short, v, data[0]) : undefined,
   active ? r => r.status === 200 && r.data.data.length === 1 : undefined);
 }
 function envelope(body, id) {
@@ -577,6 +668,9 @@ for (const surface of ['inner', 'open']) {
     query: { keyword: g(v, 'mcp'), limit: 1, order_by: 'id' },
   }), { name: "inner MCP list pagination", context: { server } });
 }
+get(openMcp, 'Filter out non-official MCP servers', v => ({
+  query: { keyword: server(v).name, is_official: true }, caller: 'test',
+}), { name: "Official filter excludes the uncategorized MCP server" });
 add('POST', openMcp + 'batch-query/', 'Batch query projects the same MCP service', v => ({
   body: { names: [server(v).name], fields: 'id,name,title' },
 }), { name: "Batch query projects the same MCP service", context: { server } });
@@ -584,16 +678,33 @@ add('POST', openMcp + 'batch-query/', 'Missing MCP server returns no batch resul
   body: { names: [server(v).name + '-missing'] },
 }), { name: "Missing MCP server returns no batch result" });
 get(openMcp + 'categories/', 'Active MCP categories are sorted and unique', () => ({}), { name: "Active MCP categories are sorted and unique", context: { namesOf } }, (data, v) => { v.category = data[0].name; });
-syncMcp('mcp', 'http', v => ({ category_names: [v.category] }));
+syncMcp('mcp', 'http', v => ({ category_names: [v.category], labels: ['bruno-server'] }));
 get(openMcp, 'Filter MCP by its synced category', v => ({
-  query: { keyword: g(v, 'mcp'), category: v.category },
+  query: { keyword: g(v, 'mcp'), category: v.category }, caller: 'test',
 }), { name: "Filter MCP by its synced category", context: { server } });
 get(openMcp + '{mcp_server_id}/', 'MCP detail includes public alias and v1 schema', v => ({
-  path: { mcp_server_id: server(v).id }, caller: 'user',
+  path: { mcp_server_id: server(v).id }, caller: 'test',
 }), { name: "MCP detail includes public alias and v1 schema", context: { server } });
-get('/open/user/mcp-servers/', 'User identity sees the published MCP server',
-  v => ({ query: { keyword: g(v, 'mcp') }, caller: 'user' }),
-  { name: "User identity sees the published MCP server", context: { server } });
+get(openMcp, 'Public MCP list still requires app credentials', () => ({
+  caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
+get(openMcp + '{mcp_server_id}/', 'Public MCP detail still requires app credentials', v => ({
+  path: { mcp_server_id: server(v).id }, caller: 'anonymous', status: 400, error: 'INVALID_ARGS',
+}));
+
+function userMcpDetail(short, isPublic) {
+  get('/open/user/mcp-servers/', 'List user-visible MCP ' + short, v => ({
+    query: { keyword: server(v, 'mcp', short).name, is_public: isPublic, is_official: short === 'private' ? false : undefined },
+    caller: 'user',
+  }), { name: "User sees the selected MCP server", context: { server, short } }, (data, v) => {
+    v.userMcpId = data.results[0].id;
+    v.userMcpInstall = data.results[0].install;
+  });
+  get('/open/user/mcp-servers/{mcp_server_id}/', 'Retrieve user-visible MCP ' + short, v => ({
+    path: { mcp_server_id: v.userMcpId }, caller: 'user',
+  }), { name: "User MCP detail matches the listed server", context: { isPublic } });
+}
+userMcpDetail('http', true);
 
 for (const caller of ['admin', 'user']) {
   mcpCall('mcp', caller, 'v1');
@@ -671,6 +782,36 @@ version('mcp', '1.1.0');
 publish('mcp', '1.1.0', ['prod']);
 mcpCall('mcp', 'admin', 'v2', true);
 rpc('mcp', 'unknown tool', 'tools/call', 'v2', 'admin', null, { tool: 'missing_tool' });
+stage('mcp', 'stag');
+publish('mcp', '1.1.0', ['stag']);
+syncMcp('mcp', 'staghttp', () => ({ title: 'E2E staghttp' }), true, 'stag');
+const marketplaceMcp = '/backend/mcp-marketplace/';
+get(marketplaceMcp + 'stages/', 'MCP marketplace stages list active counts and sort order', v => ({
+  query: { keyword: g(v, 'mcp') }, web: true,
+}), { name: "MCP marketplace stages count active servers and sort deterministically", context: { byName } });
+get(marketplaceMcp + 'stages/', 'MCP marketplace stages keep zero-count stages when filtered by category', v => ({
+  query: { keyword: g(v, 'mcp'), categories: v.category }, web: true,
+}), { name: "MCP marketplace stages preserve zero-count stages under category filter", context: { byName } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers filter by single stage', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'stag', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers filter by single stage", context: { server } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers filter by comma-separated stages', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'prod,stag', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers filter by multiple stages", context: { server } });
+get(marketplaceMcp + 'servers/', 'MCP marketplace servers return empty list for unknown stage', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'nonexistent-e2e-stage', limit: 100 }, web: true,
+}), { name: "MCP marketplace servers return empty for unknown stage" });
+get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect prod stage count', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'prod' }, web: true,
+}), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 1 } });
+get(marketplaceMcp + 'categories/', 'MCP marketplace categories reflect stag stage count', v => ({
+  query: { keyword: g(v, 'mcp'), stage_names: 'stag' }, web: true,
+}), { name: "MCP marketplace category counts respond to stage filter", context: { byName, expectedCount: 0 } });
+syncMcp('mcp', 'private', () => ({ is_public: false, labels: ['bruno-server'] }));
+userMcpDetail('private', false);
+get(openMcp + '{mcp_server_id}/', 'App cannot retrieve a private MCP server', v => ({
+  path: { mcp_server_id: v.userMcpId }, caller: 'test', status: 404,
+}));
 
 // Use an independent server so the manual approval above cannot satisfy the grant check
 syncMcp('mcp', 'auto', () => ({ target_app_codes: [] }));
@@ -702,7 +843,7 @@ get(openMcp + '{mcp_server_id}/permissions/', 'Auto-approval grants the applying
   path: { mcp_server_id: autoServer(v).id }, query: { limit: 100 },
 }), { name: "MCP grant also visible from server permissions", context: { requiredApp } });
 toggleAutoApproval(false);
-cleanup('mcp');
+cleanup('mcp', ['prod', 'stag']);
 
 configure('mcpr', 'v1', mcpDoc);
 dataplane('mcpr', 'prod', 'ready', 'v1');
@@ -784,8 +925,17 @@ get('/backend/gateways/{gateway_id}/', 'Dashboard shows disabled status', v => (
 }), { name: "Dashboard shows disabled status" });
 webMcpStatus(0);
 dataplane('admin', 'prod', 'echo', 'admin', 404);
+add('POST', s + 'stages/{stage_name}/mcp-servers/', 'Reject MCP sync while the gateway is disabled', v => ({
+  path: { ...gateway(v, 'admin'), stage_name: 'prod' },
+  body: { mcp_servers: [{ name: 'during-disable', description: 'Disabled gateway fixture', status: 1,
+    resource_names: ['echo'], is_public: true }] },
+  status: 400, error: 'FAILED_PRECONDITION',
+}));
 status('admin', 1);
 dataplane('admin', 'prod', 'echo', 'admin');
+get('/inner/mcp-servers/-/lookup/', 'Rejected MCP sync remains absent after the gateway is enabled', v => ({
+  query: { names: serverName(v, 'admin', 'during-disable', 'prod') },
+}), { name: "Missing MCP lookup returns no result" });
 cleanup('admin');
 get(i, 'Deleted gateway is no longer readable', v => ({ path: gateway(v, 'admin'), status: 404 }));
 get('/inner/gateways/-/lookup/', 'Deleted gateway is absent from lookup', v => ({
@@ -848,6 +998,9 @@ scope('app_only', ['echo']);
 scope('app_delegated', ['echo', 'public', 'personal']);
 oauthLookup(true);
 syncMcp('oauth', 'scope', () => ({ tool_names: ['echo'], oauth2_public_client_enabled: true, oauth2_personal_client_enabled: true }));
+get(openMcp, 'MCP install supports browser authorization and personal tokens', v => ({
+  query: { keyword: server(v, 'oauth', 'scope').name },
+}), { name: "MCP install supports both credentials", context: { server } });
 for (const mode of ['public', 'personal', 'app_delegated']) scope(mode, ['scope'], 'mcp-servers');
 scope('app_only', [], 'mcp-servers', 400);
 create('oauth', () => ({ oauth2_app_enabled: false }));
@@ -863,7 +1016,9 @@ get('/open/.well-known/oauth-protected-resource', 'OAuth protected-resource meta
 get('/open/.well-known/oauth-protected-resource', 'Reject invalid OAuth resource URI', () => ({
   query: { resource: 'invalid' }, caller: 'anonymous', status: 400,
 }));
-cleanup('oauth');
+cleanup('oauth', ['prod', 'test']);
 
 require('./integrations.js').late({ add, get, configure, create, stage, sync, version, publish, drop, cleanup, dataplane, gateway, g });
-module.exports = { steps };
+const clusterSteps = steps.filter(step => step.fullMode !== 'compose');
+const composeSteps = steps.filter(step => step.fullMode !== 'cluster');
+module.exports = { steps: clusterSteps, composeSteps, releaseSteps };

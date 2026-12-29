@@ -15,13 +15,6 @@ export interface IDocsEsbBoardsSdksLatestReadQuery {
   language: 'unknown' | 'python' | 'golang' | 'java'
 }
 
-// GET /docs/esb/boards/{board}/sdks/usage-example/
-export interface IDocsEsbBoardsSdksUsageExampleReadQuery {
-  language: 'unknown' | 'python' | 'golang' | 'java'
-  system_name: string
-  component_name: string
-}
-
 // GET /docs/esb/boards/{board}/systems/
 export interface IDocsEsbBoardsSystemsListQuery {
   limit?: number
@@ -64,11 +57,6 @@ export interface IDocsEsbBoardsSdksLatestReadResponse {
   sdk_version_number: string
   sdk_download_url: string
   sdk_install_command: string
-}
-
-// /docs/esb/boards/{board}/sdks/usage-example/
-export interface IDocsEsbBoardsSdksUsageExampleReadResponse {
-  content: string
 }
 
 // /docs/esb/boards/{board}/systems/

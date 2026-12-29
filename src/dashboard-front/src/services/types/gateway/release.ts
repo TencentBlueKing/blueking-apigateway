@@ -139,3 +139,18 @@ export interface IReleaseResourceSchemaOutput {
   parameter_schema: NonNullable<IDocsOpenAPISchema['parameters']>
   response_schema: NonNullable<IDocsOpenAPISchema['responses']>
 }
+
+/**
+ * GET /gateways/{gateway_id}/releases/stages/{stage_id}/resources/{resource_id}/doc/
+ */
+export interface IReleaseResourceDocOutput {
+  type: string
+  content: string
+  method: string
+  resource_url: string
+  auth_content: string
+  body_content: string
+  updated_time: string
+  is_deprecated: boolean
+  deprecated_note: string
+}

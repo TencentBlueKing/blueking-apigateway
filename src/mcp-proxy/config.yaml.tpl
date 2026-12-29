@@ -63,7 +63,7 @@ metric:
 
 ## config for mcp server
 mcpServer:
-  interval: 60
+  interval: 60s
   # Set to false to disable MCP 2026-07-28 for Streamable HTTP. Restart MCP Proxy to apply changes.
   enableProtocol20260728: true
   ## The BK_API_URL_TMPL environment variable takes priority when set.

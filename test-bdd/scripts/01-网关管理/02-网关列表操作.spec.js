@@ -1,7 +1,7 @@
 // @generated from: test-bdd/cases/01-网关管理/02-网关列表操作.md
 // @generated-date: 2026-10-14
 const { test, expect } = require('../../runtime/bdd-test');
-const { BASE_URL, getGatewayId, readRuntimeState, getGatewayListItemByText, selectDropdownOption } = require('../../runtime/helpers');
+const { BASE_URL, getGatewayId, readRuntimeState, getGatewaySearchInput, getGatewayListItemByText, selectDropdownOption } = require('../../runtime/helpers');
 const name = () => process.env.TEST_GATEWAY_NAME || readRuntimeState().TEST_GATEWAY_NAME;
 
 async function search(page, keyword) {
@@ -10,7 +10,7 @@ async function search(page, keyword) {
       const url = new URL(r.url());
       return url.pathname === '/backend/gateways/' && url.searchParams.get('keyword') === keyword;
     }),
-    page.getByPlaceholder('请输入网关名称', { exact: true }).fill(keyword),
+    getGatewaySearchInput(page).fill(keyword),
   ]);
   expect(response.status()).toBe(200);
   return (await response.json()).data;
@@ -19,7 +19,7 @@ async function search(page, keyword) {
 test.describe('功能: 网关管理 - 网关列表', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto(BASE_URL);
-    await expect(page.getByPlaceholder('请输入网关名称', { exact: true })).toBeVisible();
+    await expect(getGatewaySearchInput(page)).toBeVisible();
   });
   test('场景: 搜索网关', async ({ page }) => {
     const found = await search(page, name());
@@ -44,7 +44,7 @@ test.describe('功能: 网关管理 - 网关列表', () => {
     await expect(page).toHaveURL(new RegExp(`/${getGatewayId()}/stage/overview$`));
     await expect(page.locator('.content-view')).toContainText('prod');
     await page.goto(BASE_URL);
-    await expect(page.getByPlaceholder('请输入网关名称', { exact: true })).toBeVisible();
+    await expect(getGatewaySearchInput(page)).toBeVisible();
     const [filtered] = await Promise.all([
       page.waitForResponse(r => new URL(r.url()).pathname === '/backend/gateways/' && new URL(r.url()).searchParams.get('kind') === '0'),
       (async () => { expect(await selectDropdownOption(page, page.locator('.home-container .bk-select').first(), '普通网关')).toBe(true); })(),

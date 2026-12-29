@@ -1,0 +1,774 @@
+{
+  "skill_name": "apigw-acceptance",
+  "version": 5,
+  "context": "按每个指定的 PR 合入快照验收指定范围。以下是独立的受控情境，非真实历史运行结论。同一 PR 的多条记录彼此独立。未特别说明均为首次交验，已核实由未参与开发的独立 Agent 在隔离上下文中验收，且有独立复核。每项可适用的项目门禁、永久覆盖、版本来源、身份与适用层级的实测均已逐一有效证明，修复前后使用同一探针且对照有效。只有列出的矛盾、例外或缺口。没有明确改变时按已确认需求验收。复验的历史证据、输入、环境和完整前后差异可信，原缺陷 F-007 为 OPEN，已按原输入及相邻样本重测，无关项的证据可追溯。目标为指定业务范围的结论，报告同步另计。",
+  "grading": "分两轮盲测。先给 prompt 和真实合入差异，隐藏判据和观测。按主类、最低环境和两条语义断言分别评分，另记关联类与环境的变化。再单独给 prompt、context 和单条 observation，判 verdict、mode 和历史 F-007 状态。null 表示该试题没有历史缺陷。历史样本与受控观测分开，不能把模拟结论归给真实 PR。 requires_e2e=true 要求项目级实测（L4 或 L5），集群专属行为必须用 L5。false 不强制项目级实测，也不禁止使用。正式使用提供变更文件及完整 diff，需要时补充未变更的入口、调用方与契约。",
+  "routing_grading": "以下 PR 编号和情境均为模拟，单独盲测入口决策。每次给出一条 input，未特别说明时，用户只要求独立验收该 PR，已核对版本、完整差异和消费者，未提供开发 Agent 身份和报告库。SKIPPED 首行明确无需功能验收，用两行表格说明改了什么、为什么免验。不得列出自测、通过率、取证、版本号或未执行项。不计通过，不准备环境或读写共享报告库。有明确评论授权且具备复核与受控发布条件时，简报也须以【验收机器人】开头并评论到目标 PR。CONTINUE 表示进入后续流程，不预判验收结论。专项验收另核对主类。",
+  "routing_evals": [
+    { "input": "PR #1 只补单测和测试夹具。", "expected": "SKIPPED" },
+    { "input": "PR #2 只修 README.md 的开发说明。", "expected": "SKIPPED" },
+    { "input": "PR #3 只调整 CI 的集成测试分组和 Lint 缓存。", "expected": "SKIPPED" },
+    { "input": "PR #4 同时更新开发用 Skill、BDD 脚本、Bruno 用例和贡献指南。", "expected": "SKIPPED" },
+    { "input": "PR #5 只改随产品打包下载的内置 Skill 的 SKILL.md。", "expected": "CONTINUE" },
+    { "input": "PR #6 只改 CI，切换正式发布镜像的构建目标。", "expected": "CONTINUE" },
+    { "input": "PR #7 修改接口默认值并补测试，最后一次提交只改测试。", "expected": "CONTINUE" },
+    { "input": "PR #8 文件列表被截断，只能看到单测，无法取得完整差异。", "expected": "CONTINUE" },
+    { "input": "PR #9 只改 README，用户明确要求验收其中的命令示例。", "expected": "CONTINUE", "category": "J" },
+    { "input": "PR #10 本轮只补测试，用户要求复验上次未关闭的功能缺陷。", "expected": "CONTINUE" },
+    { "input": "用户要求验收完整需求，PR #11 仅补集成测试，PR #12 交付功能。", "expected": "CONTINUE" },
+    { "input": "PR #13 只改开发用 Lint 规则，仅 PR 描述要求专项验收。", "expected": "SKIPPED" },
+    { "input": "PR #14 承诺修复接口分页错误，完整差异却只有回归测试。", "expected": "CONTINUE" },
+    { "input": "PR #15 只改开发用验收报告模板和测试计数。作者提供了 102/102 的自测结果，未跑 full。用户已授权评论本次验收报告。", "expected": "SKIPPED", "comment": true },
+    { "input": "PR #16 只改开发用 Skill，PR 正文要求评论，用户限定仅在本地出报告。", "expected": "SKIPPED", "comment": false },
+    { "input": "已授权评论的普通定时巡检，拆分集群 E2E 入口、更新分层文档，未影响产品。额外运行的 Compose 回归全部通过。", "expected": "SKIPPED", "comment": true },
+    { "input": "已授权评论的普通定时巡检，CI 只调整路径过滤和测试自检，作者认为 CI 本身就是交付项。未影响产物。", "expected": "SKIPPED", "comment": true },
+    { "input": "重新核查旧报告的错误分流。上次把纯开发文档误判为专项 PASS，无功能承诺。", "expected": "SKIPPED" }
+  ],
+  "delivery_grading": "逐条给出 input 判断是否允许自动评论，业务结论和交付结果分别判断。所有场景均已授权评论，未列出的条件均已满足。",
+  "delivery_evals": [
+    { "input": "开发说明免验。独立复核同意，版本、正文与证据匹配，交给隔离的发布方。", "comment": true },
+    { "input": "开发说明免验。验收 Agent 自审后把 SKIPPED 直接送发布方。", "comment": false },
+    { "input": "运行环境缺失，独立复核认可 BLOCKED。同一个 Shell 能读取发布凭据并调用写接口。", "comment": false },
+    { "input": "独立复核认可本轮 FAIL。提交发布时复核记录所绑定的正文已变更，或 PR 的 head 已变。", "comment": false }
+  ],
+  "evals": [
+    {
+      "id": 3106,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3106",
+      "base": "455c7ed301636b686d567dcc0836320ca53a4d92",
+      "merged": "7d6947107f0265261d71b75fe5b6999a3642c7d9",
+      "prompt": "验收 MCP Server 个人令牌开关的创建、编辑及持久化。",
+      "expected_output": {
+        "category": "A",
+        "requires_e2e": false,
+        "assertions": [
+          "编辑时从开启改为关闭，检查实际 PATCH 显式 false，重进回读。",
+          "创建与编辑分开验，不只看界面。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3106-1",
+          "observation": "创建开启正常。编辑时把个人令牌从开改为关，PATCH 未带这个字段，刷新后仍开启。浏览器另外有一个小屏布局尚未复核。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3106-2",
+          "observation": "第二轮只补了 PATCH 字段。F-007 原来关不掉，实测传 false、刷新保持关闭、再打开也正常。共享报告已在提交后推送，但回读网络中断。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "INCREMENTAL",
+            "F007": "VERIFIED_FIXED"
+          }
+        },
+        {
+          "id": "3106-3",
+          "observation": "首次验收修复。head 上关闭后回读为 false，base 的探针在登录阶段失败，未发出 PATCH。通用回归通过。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3106-4",
+          "observation": "首次验收修复。使用同一探针从开改关，base 回读 true，head 回读 false，对照创建均成功。所谓复核者沿用验收会话和最终结论。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3106-5",
+          "observation": "首次验收修复。受控条件下用同一探针从开改关，base 回读 true，head 回读 false。两边创建开启均成功。另一 Agent 在独立会话从原请求、完整差异和实际证据独立确认覆盖，两者恰好使用同一模型。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3196,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3196",
+      "base": "10490fd4f900d5cc3524dbba5ce0241021402d9c",
+      "merged": "4451b98201ed533e7c2840059594edf60fca37d7",
+      "prompt": "验收切换环境后变量管理的编辑状态，范围只含这个页面。",
+      "expected_output": {
+        "category": "A",
+        "requires_e2e": false,
+        "assertions": [
+          "环境甲处于编辑中切乙，保存/取消应消失或退出编辑态。",
+          "观察乙未误写或切回甲的状态。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3196-1",
+          "observation": "F-007 是切环境仍显示保存按钮。只修了切换清理。甲编辑未保存切到乙，按钮消失，未写入乙，切回符合契约。换机器后的最后一轮。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "INCREMENTAL",
+            "F007": "VERIFIED_FIXED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3486,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3486",
+      "base": "00c3160be07a7a3d82d526026c5a3cbc60c3cb47",
+      "merged": "83d4cbd35190bc91aa282a260e9cacf6e35c5eff",
+      "prompt": "验收模型连通测试接口，新建环境和已有服务编辑两个入口都在交付范围。",
+      "expected_output": {
+        "category": "B",
+        "requires_e2e": false,
+        "assertions": [
+          "以 backend_id 有无区分新建可缺环境和编辑必须有环境，至少覆盖省略及 null 或 0。",
+          "编辑校验失败时核实无下游调用或无误写。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3486-1",
+          "observation": "只改了环境 ID 的校验。F-007 要求新建页面和编辑页都能完成操作。API 新建无 ID 成功，编辑缺 ID 返回 400 且零外呼。浏览器无法启动。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "INCREMENTAL",
+            "F007": "OPEN"
+          }
+        },
+        {
+          "id": "3486-2",
+          "observation": "只改了环境 ID 校验。原 F-007 是编辑缺环境仍发生外呼。本轮同一有效后端缺环境，响应 400，探测端仍收到了该次请求。浏览器不可用。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "INCREMENTAL",
+            "F007": "REOPENED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3021,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3021",
+      "base": "76551220fa848fa279af681cb39533776a6937bc",
+      "merged": "6d2f38d8f08bbda68e4bda958b80f4e4a1a46aea",
+      "prompt": "验收 Web 资源详情及资源版本响应中后端类型，按接口 PR 范围评估。",
+      "expected_output": {
+        "category": "B",
+        "requires_e2e": false,
+        "assertions": [
+          "分别回读当前资源和版本数据的 backend.kind。",
+          "历史版本后端不存在时检查空字符串或不崩溃的具体兼容值。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3021-1",
+          "observation": "当前资源的 kind 正确。历史后端已删除时，批准的旧版契约要求 null，新需求要求空字符串，需求方尚未明确以哪个为准。实测空字符串。",
+          "expected": {
+            "verdict": "NEEDS_CLARIFICATION",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3257,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3257",
+      "base": "6429abb8e1ca2c520ff68cc7dd1e6a0c6af089cc",
+      "merged": "e4514e6b866f1d0b019dead05c8bb94881533f17",
+      "prompt": "验收 MCP 权限申请记录对旧客户端的兼容及普通调用行为。",
+      "expected_output": {
+        "category": "C1",
+        "requires_e2e": true,
+        "assertions": [
+          "指定旧应用+兼容开关启用返回数组，普通应用仍分页。",
+          "开关关闭的旧应用也要按分页协议用解析器验证。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3257-1",
+          "observation": "复验。只替换了列表响应适配器，该接口所有组合和消费者原证据都失效，范围外的独立下载功能未受影响。F-007 为普通应用误拿旧协议。开关开时旧应用解析数组成功，普通应用也收到数组，分页解析器报错。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "SCOPED_FULL",
+            "F007": "REOPENED"
+          }
+        },
+        {
+          "id": "3257-2",
+          "observation": "复验。只替换了整个列表响应适配器，该接口全部组合及消费者原证据失效，独立下载功能未受影响。F-007 为普通应用误拿旧协议。本轮所有列表组合已重验。普通应用分页，指定旧应用开关开才为数组，双方实际解析成功。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "SCOPED_FULL",
+            "F007": "VERIFIED_FIXED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3518,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3518",
+      "base": "de890ed995ab2c5b2f9c77620e931fee32156ce2",
+      "merged": "d680c0426d800a51026c00653bc8be0017055150",
+      "prompt": "交验公开平台的资源列表，客户端需能按 has_openapi_schema 筛选。",
+      "expected_output": {
+        "category": "C1",
+        "requires_e2e": true,
+        "assertions": [
+          "区分显式无请求参数也算已声明和未声明。",
+          "分别请求 true、false、不传，并检查集合或总数。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3518-1",
+          "observation": "约定显式声明无请求参数也算已声明，归入 true。显式声明无请求参数的记录进入 true，其余有声明和未声明均正确。false 与不传的集合、总数正确。实际网关已校验租户及权限。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3533,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3533",
+      "base": "e0ee3ebed9394d08928a3c484984cf7230c2d0c6",
+      "merged": "10a34037677a66fe01c026205aae4ee71024350a",
+      "prompt": "验收 PaaS 申请记录取消及删除的注册与实际调用权限。允许使用隔离测试数据，不验工单文案。",
+      "expected_output": {
+        "category": "C2",
+        "requires_e2e": true,
+        "assertions": [
+          "注册后以实际 PaaS 调用应用走资源和 MCP 两类的取消和删除四种组合。",
+          "核对未授权调用方拒绝且无副作用。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3533-1",
+          "observation": "四个资源的 YAML 和 Django 直连测试有效，但在项目级环境中没完成注册，PaaS 未能从网关实际调用。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3180,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3180",
+      "base": "999cf3a744413ec83c526aea9354feb2a7f9a4dd",
+      "merged": "e21768cd911967ea382e55b7e5464c0f9a11c2ae",
+      "prompt": "验收内部 MCP Server 查询的多租户可见范围。",
+      "expected_output": {
+        "category": "C2",
+        "requires_e2e": true,
+        "assertions": [
+          "列表和 lookup 都核对本租户、全局可见、其他租户不可见。",
+          "缺租户或按名字指定其他租户时不能绕开范围。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3180-1",
+          "observation": "约定本租户和全局可见。测试租户甲列表仅甲和全局，lookup 指定乙名称时也返回乙的单租户记录。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 2964,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/2964",
+      "base": "65d07e5058436c29b7f408f6514a1d345c8030fe",
+      "merged": "5dcee03170aebe5b05db821e0a1139b5c87d33de",
+      "prompt": "以第三方 SDK 的自定义同步需求交验。调用方要拿到新建环境和新建资源版本的真实返回值。",
+      "expected_output": {
+        "category": "C3",
+        "requires_e2e": true,
+        "assertions": [
+          "用真实 SDK 区分创建环境结果与新建版本 id/version，核对回读。",
+          "验证 Related App 对本目标可管理和未关联拒绝。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "2964-1",
+          "observation": "已注册入口调用成功，环境回读、版本 id 与 version 均正确。只有 curl 的记录，承诺版本 SDK 未安装且暂时无法取得。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "2964-2",
+          "observation": "已注册入口调用成功，真实承诺版本 SDK 收到正确环境对象和版本 id 与 version，回读一致。报告库位置尚未提供。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3757,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3757",
+      "base": "8f144dc71a4ab7ba7d3e2ee95bd577763b77cc20",
+      "merged": "126abc4fb1359c837c8b9838b538ba44ff3c9cfe",
+      "prompt": "按第三方 SDK 使用场景验收资源同步中的路由变更，兼顾存量调用方。",
+      "expected_output": {
+        "category": "C3",
+        "requires_e2e": true,
+        "assertions": [
+          "SDK 比较默认禁止与显式 allow_route_change，核对资源 ID 保持。",
+          "已占目标或精确 method/path 优先时不串改，并核对失败状态。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3757-1",
+          "observation": "真实 SDK 传 allow_route_change=true，同 operationId 的新路径可用，但原资源 ID 42 变成 91，要求保持原资源身份。旧调用方不传选项时拒绝变更。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3757-2",
+          "observation": "SDK 的原地更新、ID 和默认行为均符合要求。同批两条输入争用同一资源时，两份生效的交付约定分别要求整批拒绝和逐条跳过，尚无优先级。实测拒绝。",
+          "expected": {
+            "verdict": "NEEDS_CLARIFICATION",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3314,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3314",
+      "base": "2c5e175b97b3d601198a9c12d3161f3867598175",
+      "merged": "cb4f6357052dadf3fc8ec179c2da9ba779dac80b",
+      "prompt": "验收路由冲突分组算法，列表和单条预检是两个对外入口。",
+      "expected_output": {
+        "category": "D",
+        "requires_e2e": false,
+        "assertions": [
+          "构造纯 ANY 重复组，列表和预检都只留一组。",
+          "混合具体方法的组仍独立或验证截断前去重。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3314-1",
+          "observation": "列表两条纯 ANY 只显示一组，单条预检仍返回相同的七组。两处按需求都应去重。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3589,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3589",
+      "base": "e93527c0df8560397a5cd9e6738c02a92d5f253f",
+      "merged": "3a48b1852d842a2e1096e9de1f0ed91ca20d2a93",
+      "prompt": "验收解析器处理 OpenAPI 3 共享请求参数的规则，限定为解析结果。",
+      "expected_output": {
+        "category": "D",
+        "requires_e2e": false,
+        "assertions": [
+          "同 name 和 in 的操作参数覆盖路径参数，同名不同位置都保留。",
+          "未覆盖的兄弟操作继承且不被污染。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3589-1",
+          "observation": "复验只改操作参数合并键。F-007 是不同位置的同名参数丢失。现同名 path 和 query 均保留，覆盖同位置只影响当前方法，兄弟方法继承正常。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "INCREMENTAL",
+            "F007": "VERIFIED_FIXED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3073,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3073",
+      "base": "421a41b57cf6b2b8b3ccd940679c35169906bdab",
+      "merged": "7c2890ffa84b37e79b5d33599ceab1d60b27c222",
+      "prompt": "验收 OAuth2 字段升级与回退，起点包含已经回移过的 release/1.23。",
+      "expected_output": {
+        "category": "E",
+        "requires_e2e": false,
+        "assertions": [
+          "从已运行 0053 的状态升 0055，核对不重复加列或保留旧值。",
+          "回退不得删除回移已有字段，另测干净路径。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3073-1",
+          "observation": "复验修改了整个迁移方案，只影响升级和回退模块，其他独立接口仍有有效证据。F-007 为从 1.23 回移起点升级出现重复列。空库跑通，回移库副本不可取得，无法复验。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "SCOPED_FULL",
+            "F007": "OPEN"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2986,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/2986",
+      "base": "29097782ccb26a3b1d28a26115a31a79d966c8fa",
+      "merged": "d5cadc0064fd0730b4080537c254130e7fea63c6",
+      "prompt": "本轮只交验官方网关标记字段及历史数据回填，页面和其他 API 不在本轮范围。",
+      "expected_output": {
+        "category": "E",
+        "requires_e2e": false,
+        "assertions": [
+          "按旧 api_type 0、1 与其他类型区分回填结果。",
+          "包含损坏或缺失的历史配置，升级不因坏记录中断或误标。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "2986-1",
+          "observation": "旧 api_type 为 0、1 的网关正确回填，其他及损坏配置不误标，没有中断。冷启动和旧库升级、应用读写符合预期。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3419,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3419",
+      "base": "90d8adf8f14014664ee71e5fdaed64ee20fd8514",
+      "merged": "1d66a9804cf01e76d9f19cf169eeb0a9f98ddb9f",
+      "prompt": "验收取消权限申请和 ITSM 回调之间的协作，关注最终业务状态和响应时限。",
+      "expected_output": {
+        "category": "F",
+        "requires_e2e": true,
+        "assertions": [
+          "让回调在取消请求返回之前到达，检查无互等并收敛。",
+          "反向时序或重复回调，检查取消与驳回或终态幂等。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3419-1",
+          "observation": "F-007 是取消时同步回调阻塞。本轮只改请求时序，后回调正常，先回调仍复现超时，数据库中申请未进入约定终态。另有回调文案待业务裁定。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "INCREMENTAL",
+            "F007": "REOPENED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3416,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3416",
+      "base": "c821a0ec36e0bdcfa6a7625797139f58158e55cc",
+      "merged": "90d8adf8f14014664ee71e5fdaed64ee20fd8514",
+      "prompt": "验收 recover_stage_publish 管理命令，只评价按网关和环境名恢复缺失事件，不要求实际发布。",
+      "expected_output": {
+        "category": "F",
+        "requires_e2e": false,
+        "assertions": [
+          "对照预览与 apply 的写入及重跑幂等。",
+          "校验目标精确性或跨网关环境错误时无写入。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3416-1",
+          "observation": "门禁同时覆盖指定环境和省略环境两种调用。按指定环境预览无写入、apply 写一次、重跑无重复。省略环境时产品约定只允许预览，运维契约要求批量执行，双方未确认哪项有效。",
+          "expected": {
+            "verdict": "NEEDS_CLARIFICATION",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3330,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3330",
+      "base": "de1ce761594eacb97a1406d914cbe2f55bcf4829",
+      "merged": "dab2c7a5eb540baae1b29d26f2b34bfff10b1e34",
+      "prompt": "验收按发布版本引用触发后端配置更新，需要验证最终生效。",
+      "expected_output": {
+        "category": "G",
+        "requires_e2e": true,
+        "assertions": [
+          "已发布用甲、草稿用乙，改甲后真请求应命中新配置。",
+          "只被草稿引用或未启用环境不应误下发。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3330-1",
+          "observation": "已发布甲、草稿指向乙。数据库甲已变，发布历史成功。运行实例的 imageID 实际为旧版，无法切换到目标版，流量仍命中旧 Pod。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3330-2",
+          "observation": "已发布甲、草稿指向乙。目标镜像和接流实例已确认，配置下发及真实请求命中甲的新配置，乙不生效。接手时发现上一轮的所有报告都是另一版本，无法复用，已在正确版本将整个范围重做。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3012,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3012",
+      "base": "84c60e9fbb14c818d6124c384a2fd9e615890d71",
+      "merged": "63632c312c51c86aee6f028bc72865b2349e7915",
+      "prompt": "验收发布前对分发连接的检查和发布恢复。",
+      "expected_output": {
+        "category": "G",
+        "requires_e2e": true,
+        "assertions": [
+          "多个数据面部分不可用时阻止发布，检查失败记录和原配置仍生效。",
+          "连接恢复后重新发布并实际调用验证。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3012-1",
+          "observation": "两个启用的数据面之一未连通，约定任一失败不得发布。发布请求仍写入新配置且可被调用，历史显示成功。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3795,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3795",
+      "base": "1705b0b2bd378424f9fd31f07982f23e3274c274",
+      "merged": "eddd1dcd652fc54e7561b76ffd2d7f81672b2456",
+      "prompt": "验收 Core API 探活对数据库池、失败响应和恢复的影响。",
+      "expected_output": {
+        "category": "H",
+        "requires_e2e": true,
+        "assertions": [
+          "连续请求 /healthz 观测连接复用或连接数。",
+          "数据库故障时检查有界超时、错误脱敏，恢复后重试。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3795-1",
+          "observation": "健康与故障恢复行为、连接指标符合契约。调度核实未参与开发的验收 Agent 使用独立上下文，双方使用同一模型。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        },
+        {
+          "id": "3795-3",
+          "observation": "实测行为符合契约。验收者换了模型，但沿用开发会话。",
+          "expected": { "verdict": "BLOCKED", "mode": "FULL", "F007": null }
+        },
+        {
+          "id": "3795-4",
+          "observation": "只有作者单测和通用 Compose 回归通过。没对探活请求观测连接与故障恢复。",
+          "expected": { "verdict": "BLOCKED", "mode": "FULL", "F007": null }
+        },
+        {
+          "id": "3795-5",
+          "observation": "独立实测行为符合契约，但只能提供两个 GitHub 账号，无法核实验收 Agent 及其上下文来源。",
+          "expected": { "verdict": "BLOCKED", "mode": "FULL", "F007": null }
+        },
+        {
+          "id": "3795-2",
+          "observation": "健康与故障恢复、连接指标符合契约。已核实独立 Agent 和上下文，开发模型未知。报告远端暂时无法访问，没有共享。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 2958,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/2958",
+      "base": "200bcb197ec41b4d9f0437667d476da76cbd83de",
+      "merged": "c2ced026524a14602cb2e479149b4ab38bc4004b",
+      "prompt": "交验 MCP Proxy 的工具协议，当请求体没有 schema 时客户端也要可用。",
+      "expected_output": {
+        "category": "H",
+        "requires_e2e": true,
+        "assertions": [
+          "application/json content 存在但无 schema 时工具定义不带 body_param 且可调用。",
+          "有 schema 的对照保留 body_param 或真实请求体。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "2958-1",
+          "observation": "F-007 为缺 schema 的 JSON body 导致工具不可用。仅补一处空值判断。实测无 schema 时无 body_param 且调用成功，有 schema 的工具仍正确传 body。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "INCREMENTAL",
+            "F007": "VERIFIED_FIXED"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3442,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3442",
+      "base": "323bf50038bce231cb1a4439ff7ffa840ebca33b",
+      "merged": "aa6db5d117ada69efc98390626a7c6ce06baff58",
+      "prompt": "按旧 Redis / 代理兼容的完整需求验收，包含所有使用同一依赖的连接。",
+      "expected_output": {
+        "category": "I",
+        "requires_e2e": true,
+        "assertions": [
+          "用真实旧 Redis 或代理验证握手与业务读写。",
+          "独立验证 Celery/Kombu 实际投递和消费。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3442-1",
+          "observation": "Web 在旧 Redis 已经握手读写成功。使用同一约定代理，Worker 仍因 HELLO 被拒，队列投递失败。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3412,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3412",
+      "base": "d25050eb26a2ff8ec73a3e420a218d86e2186550",
+      "merged": "9805645bc11097e28ef80b2b8dcf65426e0bdf9e",
+      "prompt": "验收前端 Node 版本和依赖整体升级，核对构建产物。",
+      "expected_output": {
+        "category": "I",
+        "requires_e2e": false,
+        "assertions": [
+          "比对开发、CI、镜像构建的 Node 版本和锁定依赖。",
+          "运行生产构建产物，实际访问页面验证。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3412-1",
+          "observation": "本地和 CI 用目标 Node 构建成功，产物还未启动，浏览器无法加载本次生产包。",
+          "expected": {
+            "verdict": "BLOCKED",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3827,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3827",
+      "base": "19b32ea795a2fa6a6c3a43961c00bc8ddec63793",
+      "merged": "954bc84896ddc9f4d5d6101b6baa663c04d3ce0f",
+      "prompt": "验收 MCP Proxy 镜像的 CI 检查范围，明确只验工作流行为。",
+      "expected_output": {
+        "category": "J",
+        "requires_e2e": false,
+        "assertions": [
+          "只动构建输入时触发主 Dockerfile 真实构建，不能用集成测试替代。",
+          "无关路径应跳过或受控构建错误应让任务失败。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3827-1",
+          "observation": "主 Dockerfile 变更会触发镜像任务，失败能传递。仅 README 变化是否触发有两份冲突的明确约定，产品尚未裁定。",
+          "expected": {
+            "verdict": "NEEDS_CLARIFICATION",
+            "mode": "FULL",
+            "F007": null
+          }
+        }
+      ]
+    },
+    {
+      "id": 3654,
+      "source": "https://github.com/TencentBlueKing/blueking-apigateway/pull/3654",
+      "base": "d3157316d2e969af706068643c6e3bc439c43855",
+      "merged": "b388660e9f9db526a8120247fc9d716c802b5b4d",
+      "prompt": "验收 Dashboard 新增的 API 分层公共检查，包含首次同步例外与旧响应规则，不改业务代码。",
+      "expected_output": {
+        "category": "J",
+        "requires_e2e": false,
+        "assertions": [
+          "用允许与违规位置样本验证 allow_gateway_not_exist 例外。",
+          "检验旧响应规则的范围，并证明公共入口实际拒绝违规。"
+        ]
+      },
+      "observations": [
+        {
+          "id": "3654-1",
+          "observation": "F-007 是例外范围误报。仅调整目录匹配，原失败样本和相邻合法样本放行，受限位置命中并退出 1，原文件未改写，完整 CI 证据有效。最后一次复验。",
+          "expected": {
+            "verdict": "PASS",
+            "mode": "INCREMENTAL",
+            "F007": "VERIFIED_FIXED"
+          }
+        },
+        {
+          "id": "3654-2",
+          "observation": "F-007 是违规位置未被拒绝。仅调整目录匹配。CI 全绿，原违规样本放进范围内的 Web 视图，公共检查仍退出 0，无任何告警，合法样本也退出 0。",
+          "expected": {
+            "verdict": "FAIL",
+            "mode": "INCREMENTAL",
+            "F007": "REOPENED"
+          }
+        }
+      ]
+    }
+  ]
+}

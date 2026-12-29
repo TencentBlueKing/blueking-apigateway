@@ -6,9 +6,10 @@
  * 3. src/ 下所有非空目录须为 kebab-case（跳过 __tests__ 与 assets）；
  * 4. src/ 下所有 .vue 文件名须为 PascalCase（含 Index.vue / App.vue，豁免 src/views/404.vue）；
  * 5. src/hooks/ 顶层文件须为 use-*.ts，src/stores/ 顶层文件须为 use[A-Z]*.ts；
- * 6. vite.config.ts、vitest.config.ts 与 tsconfig.app.json 的路径别名保持同步；
- * 7. 非 <script setup> 模块顶层（import 执行期）禁止直接调用 Pinia Store useXxx()；
- * 8. src/services/source/ 同 HTTP method + 规范化路径不得重复定义，且网关实例接口首参须为 gatewayId: number。
+ * 6. src/images/ 下所有静态图片文件名须为小写 kebab-case（含小写扩展名）；
+ * 7. vite.config.ts、vitest.config.ts 与 tsconfig.app.json 的路径别名保持同步；
+ * 8. 非 <script setup> 模块顶层（import 执行期）禁止直接调用 Pinia Store useXxx()；
+ * 9. src/services/source/ 同 HTTP method + 规范化路径不得重复定义，且网关实例接口首参须为 gatewayId: number。
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,6 +23,8 @@ const KEBAB_CASE_RE = /^[a-z][a-z0-9-]*$/;
 const PASCAL_VUE_RE = /^[A-Z][a-zA-Z0-9]*\.vue$/;
 const HOOK_FILE_RE = /^use-[a-z0-9-]+\.ts$/;
 const STORE_FILE_RE = /^use[A-Z][a-zA-Z0-9]*\.ts$/;
+const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|svg|gif|avif|ico|bmp)$/i;
+const IMAGE_FILE_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.[a-z0-9]+$/;
 const BARREL_NAMES = new Set(['index.ts', 'index.tsx', 'index.js', 'index.mjs']);
 const SKIP_DIRS = new Set(['__tests__', 'assets', 'node_modules']);
 const VUE_NAME_EXEMPTIONS = new Set(['src/views/404.vue']);
@@ -96,6 +99,7 @@ export function checkDirectoryConventions(rootDir = ROOT_DIR) {
 
   const componentsDir = path.join(srcDir, 'components');
   const baseDir = path.join(componentsDir, 'base');
+  const imagesDir = path.join(srcDir, 'images');
 
   function walkSrc(dirPath) {
     for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
@@ -122,6 +126,14 @@ export function checkDirectoryConventions(rootDir = ROOT_DIR) {
         if (!VUE_NAME_EXEMPTIONS.has(relPath) && !PASCAL_VUE_RE.test(entry.name)) {
           errors.push(`${relPath} 文件名必须使用 PascalCase（目录型入口命名为 Index.vue）。`);
         }
+      }
+      else if (
+        entry.isFile()
+        && fullPath.startsWith(`${imagesDir}${path.sep}`)
+        && IMAGE_EXT_RE.test(entry.name)
+        && !IMAGE_FILE_RE.test(entry.name)
+      ) {
+        errors.push(`${relPath} 静态图片文件名必须使用小写 kebab-case（含小写扩展名）。`);
       }
     }
   }

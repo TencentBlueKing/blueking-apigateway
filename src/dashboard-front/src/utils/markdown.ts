@@ -39,14 +39,43 @@ interface ICreateMarkdownRendererOptions {
   withHeadingIds?: boolean
   // 是否为代码块包裹复制按钮（默认开启；编辑器实时预览场景可传 false 关闭）
   withCopyButton?: boolean
+  // 是否渲染链接（默认开启；禁用后链接仅保留文本，不输出可点击的 a 标签）
+  withLink?: boolean
 }
+
+/**
+ * 按浏览器实际 HTML 解析结果展开 a 元素并保留子节点，避免字符串级子串删除
+ * 破坏属性字面量或与相邻内容重新拼接出链接
+ */
+const unwrapAnchorElements = (root: ParentNode) => {
+  // 嵌套 template 的内容不在当前遍历范围内，需递归展开
+  root.querySelectorAll('template').forEach(template => unwrapAnchorElements(template.content));
+  root.querySelectorAll('a').forEach((anchor) => {
+    const parent = anchor.parentNode;
+    if (!parent) return;
+    while (anchor.firstChild) {
+      parent.insertBefore(anchor.firstChild, anchor);
+    }
+    parent.removeChild(anchor);
+  });
+};
+
+const stripAnchorElements = (html: string) => {
+  // template 解析片段级 HTML，可保留 td/tr 等片段标签并按浏览器规则修正非法嵌套
+  const template = document.createElement('template');
+  // eslint-disable-next-line no-restricted-syntax -- 在惰性 template 片段中解析 HTML 结构，结果仍交由 v-bk-xss-html 过滤
+  template.innerHTML = html;
+  unwrapAnchorElements(template.content);
+  return template.innerHTML;
+};
 
 /**
  * 创建统一的 Markdown 渲染器
  * - 默认为代码块包裹复制按钮（可通过 withCopyButton: false 关闭）
- * - 非页内锚点链接默认在新窗口打开
+ * - 非页内锚点链接默认在新窗口打开（可通过 withLink: false 关闭）
  */
 export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions) {
+  const withLink = options?.withLink !== false;
   const md = new MarkdownIt({
     linkify: false,
     html: true,
@@ -102,36 +131,41 @@ export function createMarkdownRenderer(options?: ICreateMarkdownRendererOptions)
     `</div>${defaultTdClose(tokens, idx, options, env, self)}`
   );
 
-  // 链接：非页内锚点默认在新窗口打开
-  const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
-    return self.renderToken(tokens, idx, options);
-  };
-  md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
-    const token = tokens[idx];
-    const href = String(token.attrGet('href') ?? '').trim();
-    if (!href.startsWith('#')) {
-      const targetIndex = token.attrIndex('target');
-      if (targetIndex < 0) {
-        token.attrPush(['target', '_blank']);
+  // 链接：默认非页内锚点在新窗口打开；withLink 为 false 时由结果 HTML 的 DOM 解析阶段统一展开 a
+  if (withLink) {
+    const defaultLinkOpen = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {
+      return self.renderToken(tokens, idx, options);
+    };
+    md.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+      const token = tokens[idx];
+      const href = String(token.attrGet('href') ?? '').trim();
+      if (!href.startsWith('#')) {
+        const targetIndex = token.attrIndex('target');
+        if (targetIndex < 0) {
+          token.attrPush(['target', '_blank']);
+        }
+        else {
+          token.attrs![targetIndex][1] = '_blank';
+        }
+        const relIndex = token.attrIndex('rel');
+        if (relIndex < 0) {
+          token.attrPush(['rel', 'noopener noreferrer']);
+        }
+        else {
+          token.attrs![relIndex][1] = 'noopener noreferrer';
+        }
       }
-      else {
-        token.attrs![targetIndex][1] = '_blank';
-      }
-      const relIndex = token.attrIndex('rel');
-      if (relIndex < 0) {
-        token.attrPush(['rel', 'noopener noreferrer']);
-      }
-      else {
-        token.attrs![relIndex][1] = 'noopener noreferrer';
-      }
-    }
-    return defaultLinkOpen(tokens, idx, options, env, self);
-  };
+      return defaultLinkOpen(tokens, idx, options, env, self);
+    };
+  }
 
   const renderMarkdown = (content = ''): IRenderedMarkdown => {
     const renderEnv: IMarkdownRenderEnv = { headings: [] };
+    const html = md.render(content, renderEnv);
     return {
-      html: md.render(content, renderEnv),
+      // 关闭链接时按浏览器实际 HTML 解析结果展开所有 a 元素并保留子节点，
+      // 避免字符串级删除误伤属性字面量或与相邻片段重新拼出链接
+      html: withLink ? html : stripAnchorElements(html),
       headings: renderEnv.headings,
     };
   };

@@ -149,6 +149,7 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
   - Composable 返回包含 `ref` 的普通对象（禁止直接 `return reactive(...)`），对外只读状态用 `readonly()` 包装，复用型入参使用 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`，内部监听器/定时器/请求在 `onUnmounted` / `onScopeDispose` 中清理。
   - 多层级 `provide`/`inject` 必须使用强类型 `InjectionKey<IXxxContext>`，对外暴露 `readonly` 状态与变更方法。
 - **路由模块**：在视图目录新建 `routes.ts`（或 `route.ts`），默认导出 `getXxxRoutes(): RouteRecordRaw[]`（参考 [agent/routes.ts](../src/views/agent/routes.ts)），在 [src/router/index.ts](../src/router/index.ts) 注册；页面入口命名为大写 `Index.vue`。
+- **静态图片**：统一存放于 `src/images/`（全局复用图置根目录，成组业务专属图按模块归入一级 `kebab-case` 子目录，如 `agent/`、`bk-cli/`、`gateway/`）；文件名强制小写 `kebab-case` 且扩展名小写（由 `pnpm check:conventions` 校验），多语言变体显式使用 `-zh` / `-en`，版本变体用语义后缀（如 `-te` / `-default`）取代数字编号；优先采用 WebP 或精简 SVG，组件内 `import` 变量名统一 `camelCase`。
 - **国际化**：中文展示文本直接作为 key，同步维护 [cn.json](../src/locales/cn.json) 与 [en.json](../src/locales/en.json)，详细写法与静态约束见[国际化与静态词条约定](#国际化与静态词条约定)。
 
 ### 国际化与静态词条约定
@@ -188,6 +189,7 @@ function getMethodLabel(method: 'personal' | 'oauth', translate: (key: string) =
 - **脚本 / 回调**（文档链接、工单/授权页、`router.resolve(...).href`）：统一调用 `openExternalLink(url, target?)`，勿裸调 `window.open`。
 - **`<BkLink target="_blank">`**（BKUI 3.0 未声明 `rel` prop）：保留 `:href` 与 `target="_blank"`，并加 `@click.prevent="openExternalLink(url)"` 接管。
 - **原生 `<a target="_blank">`** 与 **Markdown 渲染 `<a>`**：显式补 `rel="noopener noreferrer"`（动态链接先经 `isSafeExternalUrl` 校验或改走 `openExternalLink`；Markdown DOM 后处理参考 [ag-markdown-viewer/Index.vue](../src/components/base/ag-markdown-viewer/Index.vue)）。
+- **客户端深链**（如 Cursor 一键安装 `cursor://anysphere.cursor-deeplink/mcp/install`）：走 `isSafeDeepLinkUrl(url)` / `openDeepLink(url)`，通过临时 `<a>` 触发以避免 `window.open` 留下空白标签页；不要将自定义协议加入全局外链白名单。
 - **单测断言**：spy `window.open` 校验 `openExternalLink` 时，预期参数为 `(url, target, 'noopener,noreferrer')`。
 
 ```vue

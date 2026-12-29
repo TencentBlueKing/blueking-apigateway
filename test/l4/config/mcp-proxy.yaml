@@ -1,0 +1,26 @@
+server:
+  host: 0.0.0.0
+  port: 8889
+
+databases:
+  - id: apigateway
+    host: mysql
+    port: 3306
+    user: bk_apigateway
+    password: l4-only-mysql
+    name: bk_apigateway
+    maxOpenConns: 10
+    maxIdleConns: 3
+    connMaxLifetimeSecond: 600
+
+mcpServer:
+  interval: 1s
+  cryptoNonce: q76rE8srRuYM
+
+logger:
+  default: &log
+    level: warn
+    writer: os
+    settings: {name: stdout}
+  api: *log
+  audit: *log

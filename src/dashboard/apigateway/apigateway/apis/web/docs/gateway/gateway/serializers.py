@@ -72,3 +72,12 @@ class GatewayOutputSLZ(serializers.Serializer):
 
     def get_sdks(self, obj):
         return self.context["gateway_sdks"].get(obj.id, [])
+
+
+class GatewayRetrieveOutputSLZ(GatewayOutputSLZ):
+    oauth2_app_enabled = serializers.BooleanField(
+        read_only=True, help_text="是否开启 OAuth 应用通道，true 表示蓝鲸认证 V2，false 表示蓝鲸认证 V1"
+    )
+
+    class Meta(GatewayOutputSLZ.Meta):
+        ref_name = "apigateway.apis.web.docs.gateway.gateway.serializers.GatewayRetrieveOutputSLZ"

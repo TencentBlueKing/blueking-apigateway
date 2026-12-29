@@ -3,10 +3,14 @@ name: core-api ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/core-api/**']
+    paths: &ci-paths
+      - .github/workflows/core-api.yml
+      - src/core-api/**
+      - '!src/core-api/**/AGENTS.md'
+      - '!src/core-api/README.md'
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/core-api/**']
+    paths: *ci-paths
 
 jobs:
   build:

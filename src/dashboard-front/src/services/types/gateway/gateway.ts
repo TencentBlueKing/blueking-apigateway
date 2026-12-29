@@ -11,7 +11,7 @@ export interface IGatewaysListQuery {
   /** 网关类型 */
   kind?: string | number
   /** 排序方式 */
-  ordering?: string
+  order_by?: '-updated_time' | 'updated_time' | '-created_time' | 'created_time' | 'name' | '-name'
 }
 
 /** /gateways/check-name-available/ [GET] */

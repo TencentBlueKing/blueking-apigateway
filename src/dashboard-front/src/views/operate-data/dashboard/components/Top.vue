@@ -239,6 +239,7 @@ defineExpose({ reset });
 <style lang="scss" scoped>
 .top-bar {
   position: absolute;
+  z-index: 2;
   box-sizing: border-box;
   display: flex;
   align-items: center;

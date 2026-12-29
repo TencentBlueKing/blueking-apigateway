@@ -32,7 +32,7 @@ from apigateway.common.tenant.request import get_user_tenant_id
 from apigateway.core.constants import PLUGIN_GATEWAY_PREFIX
 from apigateway.utils.responses import OKJsonResponse
 
-from .serializers import GatewayOutputSLZ, GatewayQueryInputSLZ
+from .serializers import GatewayOutputSLZ, GatewayQueryInputSLZ, GatewayRetrieveOutputSLZ
 
 
 @method_decorator(
@@ -104,7 +104,7 @@ class GatewayListApi(generics.ListAPIView):
     name="get",
     decorator=extend_schema(
         description="获取网关详情，仅显示公开的、已发布的网关",
-        responses={status.HTTP_200_OK: GatewayOutputSLZ},
+        responses={status.HTTP_200_OK: GatewayRetrieveOutputSLZ},
         tags=["WebAPI.Docs.Gateway"],
     ),
 )
@@ -112,7 +112,7 @@ class GatewayRetrieveApi(GatewayDocsPermissionMixin, generics.RetrieveAPIView):
     def retrieve(self, request, gateway_name: str, *args, **kwargs):
         """根据网关名称，获取网关详情"""
         gateway_administrators = GatewayMember.objects.list_gateway_administrators(request.gateway.id)
-        slz = GatewayOutputSLZ(
+        slz = GatewayRetrieveOutputSLZ(
             request.gateway,
             context={
                 "gateway_administrators": {request.gateway.id: gateway_administrators},

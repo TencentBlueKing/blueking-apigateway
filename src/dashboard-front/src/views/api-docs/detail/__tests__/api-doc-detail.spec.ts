@@ -47,6 +47,7 @@ import type {
   IDocsEsbBoardsSystemsReadResponse,
 } from '@/services/types/docs/esb';
 import { useEnv } from '@/stores/useEnv';
+import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import getAPIDocsRoutes from '../../route';
 import ApiDocDetail from '../Index.vue';
 
@@ -101,7 +102,10 @@ const createDeferred = <T>(): IDeferred<T> => {
   };
 };
 
-const createGatewayDetail = (name = 'demo-gw'): IDocsGatewaysReadResponse => ({
+const createGatewayDetail = (
+  name = 'demo-gw',
+  overrides: Partial<IDocsGatewaysReadResponse> = {},
+): IDocsGatewaysReadResponse => ({
   id: 1,
   name,
   display_name: `展示名-${name}`,
@@ -121,8 +125,10 @@ const createGatewayDetail = (name = 'demo-gw'): IDocsGatewaysReadResponse => ({
   is_plugin_gateway: false,
   is_deprecated: false,
   deprecated_note: '',
+  oauth2_app_enabled: false,
   api_url: null,
   sdks: [],
+  ...overrides,
 });
 
 const createStage = (id: number, name: string): IDocsGatewaysStagesListResponse => ({
@@ -136,6 +142,7 @@ const createGatewayResource = (
   name: string,
   method = 'GET',
   path = `/${name}`,
+  overrides: Partial<IDocsGatewaysResourcesListResponse> = {},
 ): IDocsGatewaysResourcesListResponse => ({
   id,
   name,
@@ -145,10 +152,13 @@ const createGatewayResource = (
   verified_user_required: false,
   verified_app_required: true,
   resource_perm_required: true,
+  oauth2_public_client_enabled: false,
+  oauth2_personal_client_enabled: false,
   allow_apply_permission: true,
   labels: [],
   is_deprecated: false,
   deprecated_note: '',
+  ...overrides,
 });
 
 const createGatewayDoc = ({
@@ -227,12 +237,21 @@ const createBoardSystems = (): IDocsEsbBoardsSystemsListResponse[] => ([{
   }],
 }]);
 
+interface IMountApiDocDetailOptions {
+  enableEsbApiDoc?: boolean
+  isTenantMode?: boolean
+}
+
 const mountApiDocDetail = async (
   initialLocation: Parameters<ReturnType<typeof createRouter>['push']>[0],
+  options: IMountApiDocDetailOptions = {},
 ) => {
   const pinia = createPinia();
   const envStore = useEnv(pinia);
   envStore.env.BK_API_RESOURCE_URL_TMPL = 'https://fallback.example.com/{api_name}/{stage_name}/{resource_path}';
+  const featureFlagStore = useFeatureFlag(pinia);
+  featureFlagStore.flags.MENU_ITEM_ESB_API_DOC = options.enableEsbApiDoc ?? false;
+  featureFlagStore.flags.ENABLE_MULTI_TENANT_MODE = options.isTenantMode ?? false;
 
   const router = createRouter({
     history: createMemoryHistory(),
@@ -308,8 +327,14 @@ const mountApiDocDetail = async (
             </select>
           `,
         },
+        BkPopover: {
+          template: '<span data-test="bk-popover"><slot /><span data-test="bk-popover-content"><slot name="content" /></span></span>',
+        },
         BkSideslider: { template: '<div><slot /></div>' },
-        BkTag: { template: '<span><slot /></span>' },
+        BkTag: {
+          props: ['theme', 'size'],
+          template: '<span data-test="bk-tag" :data-theme="theme" :data-size="size"><slot /></span>',
+        },
       },
     },
   });
@@ -319,7 +344,20 @@ const mountApiDocDetail = async (
   return {
     wrapper,
     router,
+    featureFlagStore,
     getMainContent: () => wrapper.find('.content-wrap'),
+    getBasicCells: () => wrapper.findAll('.res-basics .basic-cell').map((item) => {
+      const clone = item.element.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll('[aria-hidden="true"], [data-test="bk-popover-content"]').forEach(node => node.remove());
+      return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    }),
+    getBasicTags: () => wrapper.findAll('.res-basics [data-test="bk-tag"]')
+      .filter(item => !item.element.closest('[aria-hidden="true"]') && !item.element.closest('[data-test="bk-popover-content"]'))
+      .map(item => ({
+        text: item.text().trim(),
+        theme: item.attributes('data-theme'),
+        size: item.attributes('data-size'),
+      })),
     isDocLoading: () => wrapper.find('.main-content-wrap').attributes('data-loading') === 'true',
     getMethodText: () => wrapper.find('.method-badge').text().trim(),
     getResourceUrlText: () => wrapper.find('.url-text').text().trim(),
@@ -915,7 +953,7 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     });
 
     // 从组件文档首页卡片入口进入（不带 componentName，默认加载首个组件 API）
-    const defaultEntryPage = await mountApiDocDetail('/api-docs/component/default/CC');
+    const defaultEntryPage = await mountApiDocDetail('/api-docs/component/default/CC', { enableEsbApiDoc: true });
     expect(getSystemAPIList).toHaveBeenCalledTimes(1);
     expect(getSystemComponentDoc).toHaveBeenCalledTimes(1);
     expect(getSystemComponentDoc).toHaveBeenCalledWith('default', 'CC', 'search_host');
@@ -926,7 +964,7 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
     vi.mocked(getSystemComponentDoc).mockClear();
 
     // 从组件搜索器入口打开 CC 下的 search_host
-    const page = await mountApiDocDetail('/api-docs/component/default/CC/search_host');
+    const page = await mountApiDocDetail('/api-docs/component/default/CC/search_host', { enableEsbApiDoc: true });
 
     expect(getDocsStageList).not.toHaveBeenCalled();
     expect(getDocsResourceList).not.toHaveBeenCalled();
@@ -1095,5 +1133,310 @@ describe('ApiDocDetail 路由切换与请求竞态控制', () => {
       body: '卸载后晚到正文',
     }));
     await flushPromises();
+  });
+
+  it('V2 认证网关在文档中心按新版本认证展示认证类型、用户认证方式、校验应用权限与网关认证协议', async () => {
+    vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v2-gw', { oauth2_app_enabled: true }));
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'user_all', 'GET', '/user-all', {
+        verified_user_required: true,
+        verified_app_required: true,
+        resource_perm_required: true,
+        allow_apply_permission: true,
+        oauth2_personal_client_enabled: true,
+        oauth2_public_client_enabled: true,
+      }),
+      createGatewayResource(2, 'user_personal_only', 'GET', '/user-personal', {
+        verified_user_required: true,
+        verified_app_required: false,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+        oauth2_personal_client_enabled: true,
+        oauth2_public_client_enabled: false,
+      }),
+      createGatewayResource(3, 'app_only_no_perm', 'POST', '/app-only', {
+        verified_user_required: false,
+        verified_app_required: true,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+      }),
+      createGatewayResource(4, 'no_auth', 'GET', '/public', {
+        verified_user_required: false,
+        verified_app_required: false,
+        resource_perm_required: false,
+        allow_apply_permission: false,
+      }),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockImplementation(async (_gw, resourceName) => createGatewayDoc({
+      method: 'GET',
+      resourceUrl: `https://api.example.com/v2-gw/prod/${resourceName}`,
+      heading: '描述',
+      body: resourceName,
+    }));
+
+    const page = await mountApiDocDetail('/api-docs/gateway/v2-gw?stage=prod');
+
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 用户认证',
+      '用户认证方式： 个人令牌公开客户端OAuth2 授权',
+      '校验应用权限： 是（允许申请权限）',
+    ]);
+    expect(page.getBasicTags()).toEqual([
+      {
+        text: '用户认证',
+        theme: 'success',
+        size: undefined,
+      },
+      {
+        text: '个人令牌',
+        theme: undefined,
+        size: undefined,
+      },
+      {
+        text: '公开客户端',
+        theme: undefined,
+        size: undefined,
+      },
+      {
+        text: 'OAuth2 授权',
+        theme: undefined,
+        size: undefined,
+      },
+    ]);
+
+    await page.clickResource('user_personal_only');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 用户认证',
+      '用户认证方式： 个人令牌',
+    ]);
+
+    await page.clickResource('app_only_no_perm');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 应用认证',
+      '校验应用权限： 否',
+    ]);
+
+    await page.clickResource('no_auth');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '认证类型： 不认证',
+    ]);
+  });
+
+  it('用户认证方式单行放不下时应以 +N 形式折叠展示并在气泡中列出隐藏项', async () => {
+    const resizeCallbacks: ResizeObserverCallback[] = [];
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    class MockResizeObserver {
+      callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+        resizeCallbacks.push(callback);
+      }
+
+      observe() {
+      }
+
+      unobserve() {
+      }
+
+      disconnect() {
+      }
+    }
+    vi.stubGlobal('ResizeObserver', MockResizeObserver);
+
+    try {
+      vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v2-gw', { oauth2_app_enabled: true }));
+      vi.mocked(getDocsResourceList).mockResolvedValue([
+        createGatewayResource(1, 'user_all', 'GET', '/user-all', {
+          verified_user_required: true,
+          verified_app_required: true,
+          resource_perm_required: true,
+          allow_apply_permission: true,
+          oauth2_personal_client_enabled: true,
+          oauth2_public_client_enabled: true,
+        }),
+      ]);
+      vi.mocked(getDocsResourceDoc).mockResolvedValue(createGatewayDoc({
+        method: 'GET',
+        resourceUrl: 'https://api.example.com/v2-gw/prod/user_all',
+        heading: '描述',
+        body: 'user_all',
+      }));
+
+      const page = await mountApiDocDetail('/api-docs/gateway/v2-gw?stage=prod');
+      const rootEl = page.wrapper.element as HTMLElement;
+      const container = page.wrapper.get('.auth-method-tags').element as HTMLElement;
+      const measureTags = Array.from(rootEl.querySelectorAll<HTMLElement>('[data-measure-tag]'));
+      const measureMore = rootEl.querySelector<HTMLElement>('[data-measure-more]')!;
+
+      const widths = [68, 80, 96];
+      measureTags.forEach((node, index) => {
+        vi.spyOn(node, 'getBoundingClientRect').mockReturnValue({ width: widths[index] } as DOMRect);
+      });
+      vi.spyOn(measureMore, 'getBoundingClientRect').mockReturnValue({ width: 36 } as DOMRect);
+      Object.defineProperty(container, 'clientWidth', {
+        configurable: true,
+        value: 200,
+      });
+
+      resizeCallbacks.forEach(cb => cb([], {} as ResizeObserver));
+      await flushPromises();
+
+      expect(page.getBasicTags().map(tag => tag.text)).toEqual(['用户认证', '个人令牌', '公开客户端', '+1']);
+      expect(page.wrapper.get('[data-test="bk-popover-content"]').text().trim()).toBe('OAuth2 授权');
+
+      // 极窄容器放不下「首项 + +N」时，仅保留 +3 入口，避免裁切隐藏项气泡
+      Object.defineProperty(container, 'clientWidth', {
+        configurable: true,
+        value: 50,
+      });
+      resizeCallbacks.forEach(cb => cb([], {} as ResizeObserver));
+      await flushPromises();
+
+      expect(page.getBasicTags().map(tag => tag.text)).toEqual(['用户认证', '+3']);
+      expect(page.wrapper.get('[data-test="bk-popover-content"]').text().trim()).toBe('个人令牌公开客户端OAuth2 授权');
+    }
+    finally {
+      vi.stubGlobal('ResizeObserver', OriginalResizeObserver);
+    }
+  });
+
+  it('V1 认证网关在文档中心保持展示旧版应用认证与用户认证字段', async () => {
+    vi.mocked(getDocsGatewayDetail).mockResolvedValue(createGatewayDetail('v1-gw', { oauth2_app_enabled: false }));
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'legacy_api', 'POST', '/legacy', {
+        verified_user_required: false,
+        verified_app_required: true,
+        resource_perm_required: true,
+        allow_apply_permission: false,
+      }),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockResolvedValue(createGatewayDoc({
+      method: 'POST',
+      resourceUrl: 'https://api.example.com/v1-gw/prod/legacy',
+      heading: '描述',
+      body: 'legacy',
+    }));
+
+    const page = await mountApiDocDetail('/api-docs/gateway/v1-gw?stage=prod');
+    expect(page.getBasicCells()).toEqual([
+      '更新时间： 2026-12-11 10:00:00',
+      '应用认证： 是',
+      '校验应用权限： 是（只能主动授权）',
+      '用户认证： 否',
+    ]);
+    expect(page.getBasicTags()).toEqual([]);
+  });
+
+  it('未启用组件 API 文档或处于多租户模式时，直链访问组件详情应重定向至网关文档列表且不发起任何请求', async () => {
+    const disabledPage = await mountApiDocDetail('/api-docs/component/default/CC/search_host', {
+      enableEsbApiDoc: false,
+      isTenantMode: false,
+    });
+    expect(disabledPage.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(disabledPage.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+    expect(getDocsGatewayDetail).not.toHaveBeenCalled();
+    expect(getDocsStageList).not.toHaveBeenCalled();
+    expect(getDocsResourceList).not.toHaveBeenCalled();
+    expect(getDocsResourceDoc).not.toHaveBeenCalled();
+    disabledPage.wrapper.unmount();
+
+    // 多租户模式下即使 MENU_ITEM_ESB_API_DOC 为 true 也应拦截
+    const tenantPage = await mountApiDocDetail('/api-docs/component/default/CC', {
+      enableEsbApiDoc: true,
+      isTenantMode: true,
+    });
+    expect(tenantPage.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(tenantPage.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+    expect(getDocsGatewayDetail).not.toHaveBeenCalled();
+  });
+
+  it('未启用组件 API 文档时，从网关详情切换至组件详情应取消在途请求、复位加载态并重定向至网关列表', async () => {
+    const pendingDoc = createDeferred<IDocsGatewaysResourcesDocReadResponse>();
+    vi.mocked(getDocsResourceList).mockResolvedValue([
+      createGatewayResource(1, 'prod_api', 'GET', '/prod'),
+      createGatewayResource(2, 'slow_api', 'POST', '/slow'),
+    ]);
+    vi.mocked(getDocsResourceDoc).mockImplementation((_gw, resourceName) => {
+      if (resourceName === 'slow_api') {
+        return pendingDoc.promise;
+      }
+      return Promise.resolve(createGatewayDoc({
+        method: 'GET',
+        resourceUrl: `https://api.example.com/demo-gw/prod/${resourceName}`,
+        heading: `${resourceName} 章节`,
+        body: `${resourceName} 正文`,
+      }));
+    });
+
+    const page = await mountApiDocDetail('/api-docs/gateway/demo-gw?stage=prod', {
+      enableEsbApiDoc: false,
+      isTenantMode: false,
+    });
+    await page.clickResource('slow_api');
+    expect(page.isDocLoading()).toBe(true);
+
+    // 路由参数切换到组件详情：应立即取消旧请求、复位 loading 并跳回网关文档列表
+    await page.router.push('/api-docs/component/default/CC');
+    await flushPromises();
+
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(page.router.currentRoute.value.params.curTab).toBe('gateway');
+    expect(getComponentSystemDetail).not.toHaveBeenCalled();
+    expect(getComponentSystemList).not.toHaveBeenCalled();
+    expect(getESBSDKDetail).not.toHaveBeenCalled();
+    expect(getSystemAPIList).not.toHaveBeenCalled();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
+
+    // 过期网关响应晚到不得污染状态
+    pendingDoc.resolve(createGatewayDoc({
+      method: 'POST',
+      resourceUrl: 'https://api.example.com/demo-gw/prod/slow-stale',
+      heading: '过期章节',
+      body: '过期正文',
+    }));
+    await flushPromises();
+    expect(page.getMarkdownText()).not.toContain('过期正文');
+  });
+
+  it('组件详情页请求在途时开关由 true 异步刷新为 false，应失效在途请求、复位加载态并重定向至网关列表', async () => {
+    const pendingApiList = createDeferred<IDocsEsbBoardsSystemsComponentsListResponse[]>();
+    vi.mocked(getComponentSystemDetail).mockResolvedValue(createComponentSystemDetail('CC'));
+    vi.mocked(getESBSDKDetail).mockResolvedValue(createEsbSdk());
+    vi.mocked(getComponentSystemList).mockResolvedValue(createBoardSystems());
+    vi.mocked(getSystemAPIList).mockReturnValueOnce(pendingApiList.promise);
+
+    const page = await mountApiDocDetail('/api-docs/component/default/CC', {
+      enableEsbApiDoc: true,
+      isTenantMode: false,
+    });
+    expect(page.isDocLoading()).toBe(true);
+
+    // 模拟异步刷新 flags 关闭 ESB 组件文档
+    page.featureFlagStore.flags.MENU_ITEM_ESB_API_DOC = false;
+    await flushPromises();
+
+    expect(page.isDocLoading()).toBe(false);
+    expect(page.router.currentRoute.value.name).toBe('ApiDocs');
+    expect(page.router.currentRoute.value.params.curTab).toBe('gateway');
+
+    // 在途组件列表晚到后应被丢弃，不再请求组件文档正文
+    pendingApiList.resolve([createComponentApi(101, 'search_host')]);
+    await flushPromises();
+    expect(getSystemComponentDoc).not.toHaveBeenCalled();
   });
 });

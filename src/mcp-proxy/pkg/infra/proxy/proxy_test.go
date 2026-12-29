@@ -206,7 +206,7 @@ var _ = Describe("MCPProxy", func() {
 				name:    name,
 				rwLock:  &sync.RWMutex{},
 				tools:   make(map[string]struct{}),
-				prompts: make(map[string]struct{}),
+				prompts: make(map[string]*PromptConfig),
 			}
 		}
 
@@ -263,7 +263,7 @@ var _ = Describe("MCPProxy", func() {
 				name:    name,
 				rwLock:  &sync.RWMutex{},
 				tools:   make(map[string]struct{}),
-				prompts: make(map[string]struct{}),
+				prompts: make(map[string]*PromptConfig),
 			}
 		}
 
@@ -585,7 +585,7 @@ var _ = Describe("MCPProxy", func() {
 				StreamableHTTPHandler: nil, // No Streamable HTTP handler
 				rwLock:                &sync.RWMutex{},
 				tools:                 make(map[string]struct{}),
-				prompts:               make(map[string]struct{}),
+				prompts:               make(map[string]*PromptConfig),
 			}
 			proxy.AddMCPServer("sse-server", sseServer)
 
@@ -1372,6 +1372,159 @@ var _ = Describe("MCPProxy", func() {
 			Expect(func() {
 				proxy.UpdateMCPServerPrompts("non-existent", prompts)
 			}).NotTo(Panic())
+		})
+	})
+
+	Describe("configured prompt notifications", func() {
+		It("only notifies 2025-11-25 in-memory clients when a configured prompt changes", func(ctx SpecContext) {
+			proxy := NewMCPProxy("", "", false)
+			server := NewMCPServer(mcp.NewServer(&mcp.Implementation{Name: "test-server"}, nil),
+				nil, nil, "test-server", 1, false)
+			proxy.AddMCPServer("test-server", server)
+
+			callCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			DeferCleanup(cancel)
+			serverTransport, clientTransport := mcp.NewInMemoryTransports()
+			serverSession, err := server.Server.Connect(callCtx, serverTransport, nil)
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = serverSession.Close() })
+			notifications := make(chan struct{}, 8)
+			client := mcp.NewClient(&mcp.Implementation{Name: "test-client"}, &mcp.ClientOptions{
+				PromptListChangedHandler: func(_ context.Context, _ *mcp.PromptListChangedRequest) {
+					notifications <- struct{}{}
+				},
+			})
+			// Test legacy push notifications. The 2026-07-28 protocol requires an active subscription.
+			session, err := client.Connect(callCtx, clientTransport, &mcp.ClientSessionOptions{ProtocolVersion: "2025-11-25"})
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = session.Close() })
+
+			initial := PromptConfig{Name: "greeting", Description: "Greeting", Content: "Hello"}
+			proxy.RegisterPromptsToMCPServer("test-server", []*PromptConfig{&initial})
+			Eventually(notifications).Should(Receive())
+
+			unchanged := initial
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Consistently(notifications, 100*time.Millisecond).ShouldNot(Receive())
+
+			superseded := PromptConfig{Name: "greeting", Content: "Superseded"}
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&superseded, &unchanged})
+			Consistently(notifications, 100*time.Millisecond).ShouldNot(Receive())
+
+			unchanged.Content = "Welcome"
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			result, err := session.GetPrompt(callCtx, &mcp.GetPromptParams{Name: "greeting"})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Description).To(Equal("Greeting"))
+			Expect(result.Messages).To(HaveLen(1))
+			Expect(result.Messages[0].Content).To(Equal(&mcp.TextContent{Text: "Welcome"}))
+
+			unchanged.Description = "Updated greeting"
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			list, err := session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Updated greeting"))
+
+			direct, handler := genPromptAndHandler(&PromptConfig{Name: "greeting", Description: "Direct replacement"})
+			server.AddPrompt(direct, handler)
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Direct replacement"))
+
+			proxy.UpdateMCPServerPrompts("test-server", []*PromptConfig{&unchanged})
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(HaveLen(1))
+			Expect(list.Prompts[0].Description).To(Equal("Updated greeting"))
+
+			proxy.UpdateMCPServerPrompts("test-server", nil)
+			Eventually(notifications).Should(Receive())
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(BeEmpty())
+		})
+
+		It("notifies 2026-07-28 subscribers only when a configured prompt changes", func(ctx SpecContext) {
+			const serverName = "test-server"
+			const protocolVersion = "2026-07-28"
+			proxy := NewMCPProxy("", "", true)
+			Expect(proxy.AddMCPServerFromConfigs([]*MCPServerConfig{{
+				Name:         serverName,
+				ProtocolType: constant.MCPServerProtocolTypeStreamableHTTP,
+			}})).To(Succeed())
+			initial := PromptConfig{Name: "greeting", Description: "Greeting", Content: "Hello"}
+			proxy.RegisterPromptsToMCPServer(serverName, []*PromptConfig{&initial})
+			router := gin.New()
+			router.GET("/:name/mcp", proxy.StreamableHTTPHandler())
+			router.POST("/:name/mcp", proxy.StreamableHTTPHandler())
+			httpServer := httptest.NewServer(router)
+			DeferCleanup(httpServer.Close)
+
+			acknowledgments := make(chan *mcp.SubscriptionsAcknowledgedParams, 1)
+			notifications := make(chan any, 8)
+			client := mcp.NewClient(&mcp.Implementation{Name: "test-client"}, &mcp.ClientOptions{
+				PromptListChangedHandler: func(_ context.Context, req *mcp.PromptListChangedRequest) {
+					notifications <- req.Params.Meta[mcp.MetaKeySubscriptionID]
+				},
+			})
+			client.AddReceivingMiddleware(func(next mcp.MethodHandler) mcp.MethodHandler {
+				return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+					if method == "notifications/subscriptions/acknowledged" {
+						acknowledgments <- req.(*mcp.ClientRequest[*mcp.SubscriptionsAcknowledgedParams]).Params
+					}
+					return next(ctx, method, req)
+				}
+			})
+			callCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			DeferCleanup(cancel)
+			session, err := client.Connect(callCtx, &mcp.StreamableClientTransport{
+				Endpoint: httpServer.URL + "/" + serverName + "/mcp",
+			}, &mcp.ClientSessionOptions{ProtocolVersion: protocolVersion})
+			Expect(err).NotTo(HaveOccurred())
+			DeferCleanup(func() { _ = session.Close() })
+			Expect(session.InitializeResult().ProtocolVersion).To(Equal(protocolVersion))
+
+			Expect(session.ID()).To(BeEmpty())
+			// Connect returns before the asynchronous subscriptions/listen request is acknowledged.
+			var ack *mcp.SubscriptionsAcknowledgedParams
+			Eventually(acknowledgments).Should(Receive(&ack))
+			Expect(ack.Notifications.PromptsListChanged).To(BeTrue())
+			subscriptionID := ack.Meta[mcp.MetaKeySubscriptionID]
+			Expect(subscriptionID).NotTo(BeNil())
+
+			second := PromptConfig{Name: "farewell", Content: "Goodbye"}
+			proxy.UpdateMCPServerPrompts(serverName, []*PromptConfig{&initial, &second})
+			Eventually(notifications).Should(Receive(Equal(subscriptionID)))
+			list, err := session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(ConsistOf(
+				HaveField("Name", initial.Name), HaveField("Name", second.Name),
+			))
+
+			updated := second
+			updated.Content = "See you"
+			proxy.UpdateMCPServerPrompts(serverName, []*PromptConfig{&initial, &updated})
+			Eventually(notifications).Should(Receive(Equal(subscriptionID)))
+			result, err := session.GetPrompt(callCtx, &mcp.GetPromptParams{Name: second.Name})
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result.Messages).To(HaveLen(1))
+			Expect(result.Messages[0].Content).To(Equal(&mcp.TextContent{Text: updated.Content}))
+
+			sameConfig := updated
+			proxy.UpdateMCPServerPrompts(serverName, []*PromptConfig{&initial, &sameConfig})
+			Consistently(notifications, 100*time.Millisecond).ShouldNot(Receive())
+
+			proxy.UpdateMCPServerPrompts(serverName, []*PromptConfig{&initial})
+			Eventually(notifications).Should(Receive(Equal(subscriptionID)))
+			list, err = session.ListPrompts(callCtx, nil)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(list.Prompts).To(ConsistOf(HaveField("Name", initial.Name)))
 		})
 	})
 

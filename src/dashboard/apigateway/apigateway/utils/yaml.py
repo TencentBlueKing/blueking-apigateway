@@ -78,7 +78,8 @@ _yaml.representer.add_representer(str, _force_quoted_string_representer)
 
 
 def yaml_loads(content):
-    return _yaml.load(content)
+    # The parser retains stream and document state. Concurrent releases must never share it.
+    return YAML().load(content)
 
 
 def _multiline_string_representer(dumper, data):

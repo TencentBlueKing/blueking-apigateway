@@ -3,10 +3,18 @@ name: dashboard-front ci
 on:
   push:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
+    paths: &ci-paths
+      - .github/workflows/dashboard-front.yml
+      - src/dashboard-front/**
+      - '!src/dashboard-front/**/AGENTS.md'
+      - '!src/dashboard-front/README.md'
+      - '!src/dashboard-front/docs/**/*.md'
+      - '!src/dashboard-front/.agents/**'
+      - '!src/dashboard-front/src/components/base/ag-table/README.md'
+      - '!src/dashboard-front/src/components/plugin/plugin-manage/README.md'
   pull_request:
     branches: [ master, pre_*, ft_*, release/* ]
-    paths: ['src/dashboard-front/**', '.github/workflows/dashboard-front.yml']
+    paths: *ci-paths
 
 jobs:
   build:
@@ -97,4 +105,9 @@ jobs:
     # 构建期问题（Rolldown 报错、依赖互操作、跨 Chunk 循环依赖等）类型检查发现不了，CI 需实际构建并校验产物依赖图
     - name: Build and check chunk cycles
       run: pnpm run build-only && pnpm run check:chunks
+      working-directory: src/dashboard-front
+
+    # 验证生产构建产物在根路径、带/不带尾斜杠子路径及多级嵌套子路径下首屏、静态资源、Monaco Worker 与多语言均正常
+    - name: Subpath deployment e2e baseline
+      run: pnpm run test:subpath
       working-directory: src/dashboard-front

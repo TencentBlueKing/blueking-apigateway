@@ -3,6 +3,10 @@ import { defineComponent, h, nextTick, ref } from 'vue';
 import { Alert, Checkbox, OverflowTitle, Switcher, Tab } from 'bkui-vue';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithApp } from '@/components/__tests__/browser-render';
+import {
+  SCHEMA_MIN_NAME_CONTENT_WIDTH,
+  getSchemaNameColumnMinWidth,
+} from '../schema-fields';
 import RequestParams from '../request-params/Index.vue';
 import ResponseParams from '../response-params/Index.vue';
 import ScalarParameterTable from '../request-params/components/ScalarParameterTable.vue';
@@ -224,5 +228,223 @@ describe('parameter editor browser behavior', () => {
     await expect(request.value!.getValue()).rejects.toThrow('invalid request params');
     await nextTick();
     await checkVisibleError(screen.container.querySelector<HTMLElement>('.body-parameter-table__scroll')!);
+  });
+
+  it('深层嵌套在窄容器只读态下动态扩宽名称列，字段名、默认值与说明列均单行省略不重叠', async () => {
+    // 构造 6 层深度（root=0 -> results=1 -> items=2 -> gateway=3 -> maintainers=4 -> items=5 -> 字段=6）
+    const deepNestedSchema = {
+      type: 'object' as const,
+      properties: {
+        results: {
+          type: 'array' as const,
+          items: {
+            type: 'object' as const,
+            properties: {
+              oauth2_personal_client_enabled: {
+                type: 'boolean' as const,
+                default: true,
+                description: '是否开启 OAuth2 个人客户端模式，用于验证长说明在只读态下单行截断而不换行撑高行高',
+              },
+              oauth2_public_client_enabled: {
+                type: 'boolean' as const,
+                default: false,
+                description: '是否开启 OAuth2 公开客户端模式',
+              },
+              super_long_nested_business_configuration_feature_toggle_enabled_flag: {
+                type: 'string' as const,
+                default: 'very_long_default_configuration_value_for_single_line_ellipsis_verification',
+                description: '超长字段名与超长默认值的单行省略兜底校验',
+              },
+              gateway: {
+                type: 'object' as const,
+                properties: {
+                  is_official: {
+                    type: 'boolean' as const,
+                    description: '是否为官方网关',
+                  },
+                  maintainers: {
+                    type: 'array' as const,
+                    description: '网关管理员',
+                    items: {
+                      type: 'object' as const,
+                      properties: {
+                        deep_nested_member_display_name: {
+                          type: 'string' as const,
+                          description: '深层成员展示名称',
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const detail = {
+      schema: {
+        requestBody: { content: { 'application/json': { schema: deepNestedSchema } } },
+        responses: {
+          200: {
+            description: 'ok',
+            content: { 'application/json': { schema: deepNestedSchema } },
+          },
+        },
+      },
+    };
+
+    // 模拟 MCP 市场详情页窄容器（560px）
+    const { screen } = await renderWithApp(defineComponent({
+      setup: () => () => h('div', { style: 'width: 560px' }, [
+        h(RequestParams, {
+          detail,
+          readonly: true,
+        }),
+        h(ResponseParams, {
+          detail,
+          readonly: true,
+        }),
+      ]),
+    }), { global: { components } });
+
+    await nextTick();
+    const expectedMinNameColWidth = getSchemaNameColumnMinWidth(6, 260);
+
+    const assertReadonlyTable = (selector: string) => {
+      const tableWrapper = screen.container.querySelector<HTMLElement>(selector)!;
+      const scrollEl = tableWrapper.querySelector<HTMLElement>(`${selector}__scroll`)!;
+      const nameHeader = tableWrapper.querySelector<HTMLElement>('th.name-column')!;
+      const nameTexts = [...tableWrapper.querySelectorAll<HTMLElement>('.field-name__text .text-ov')];
+
+      expect(nameTexts.length).toBeGreaterThanOrEqual(8);
+      // 名称列随最大深度动态扩宽，且窄容器通过横向滚动承载而非挤压列宽
+      expect(nameHeader.getBoundingClientRect().width).toBeGreaterThanOrEqual(expectedMinNameColWidth - 1);
+      expect(scrollEl.scrollWidth).toBeGreaterThan(scrollEl.clientWidth);
+
+      // 所有名称文本严格单行省略，不折行、不溢出所在单元格且与相邻行互不重叠
+      const rowRects: DOMRect[] = [];
+      nameTexts.forEach((textEl) => {
+        const style = getComputedStyle(textEl);
+        const textRect = textEl.getBoundingClientRect();
+        const cellRect = textEl.closest('td')!.getBoundingClientRect();
+        expect(style.whiteSpace).toBe('nowrap');
+        expect(style.textOverflow).toBe('ellipsis');
+        expect(textRect.height).toBeLessThanOrEqual(24);
+        expect(textRect.top).toBeGreaterThanOrEqual(cellRect.top - 1);
+        expect(textRect.bottom).toBeLessThanOrEqual(cellRect.bottom + 1);
+        rowRects.push(textRect);
+      });
+      for (let i = 1; i < rowRects.length; i += 1) {
+        expect(rowRects[i].top).toBeGreaterThanOrEqual(rowRects[i - 1].bottom - 1);
+      }
+
+      // 默认值列（Body）与说明列（Body + Response）的只读文本也保持单行省略
+      const overflowCells = [...tableWrapper.querySelectorAll<HTMLElement>('.readonly-value .text-ov')];
+      expect(overflowCells.length).toBeGreaterThan(0);
+      overflowCells.forEach((textEl) => {
+        const style = getComputedStyle(textEl);
+        expect(style.whiteSpace).toBe('nowrap');
+        expect(style.textOverflow).toBe('ellipsis');
+        expect(textEl.getBoundingClientRect().height).toBeLessThanOrEqual(24);
+      });
+    };
+
+    assertReadonlyTable('.body-parameter-table');
+    assertReadonlyTable('.response-parameter-table');
+  });
+
+  it('深层嵌套在编辑态下保留名称输入框可用宽度，且新增更深子节点时同步扩宽名称列', async () => {
+    const editableDeepSchema = {
+      type: 'object' as const,
+      properties: {
+        results: {
+          type: 'array' as const,
+          items: {
+            type: 'object' as const,
+            properties: {
+              gateway: {
+                type: 'object' as const,
+                properties: {
+                  maintainers: {
+                    type: 'array' as const,
+                    items: {
+                      type: 'object' as const,
+                      properties: {
+                        deep_nested_member_display_name: {
+                          type: 'object' as const,
+                          description: '深层成员对象',
+                          properties: {},
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const editableDetail = {
+      schema: {
+        requestBody: { content: { 'application/json': { schema: editableDeepSchema } } },
+        responses: {
+          200: {
+            description: 'ok',
+            content: { 'application/json': { schema: editableDeepSchema } },
+          },
+        },
+      },
+    };
+    const { screen } = await renderWithApp(defineComponent({
+      setup: () => () => h('div', { style: 'width: 760px' }, [
+        h(RequestParams, { detail: editableDetail }),
+        h(ResponseParams, { detail: editableDetail }),
+      ]),
+    }), { global: { components } });
+
+    // 切换到 Body 页签以便测量真实渲染尺寸
+    const bodyTab = [...screen.container.querySelectorAll<HTMLElement>('.bk-tab-header-item')]
+      .find(tab => tab.textContent?.includes('Body'))!;
+    bodyTab.click();
+    await nextTick();
+
+    const expectedDepth6Width = getSchemaNameColumnMinWidth(6, 260);
+    const expectedDepth7Width = getSchemaNameColumnMinWidth(7, 260);
+
+    const assertEditableTable = async (selector: string) => {
+      const tableWrapper = screen.container.querySelector<HTMLElement>(selector)!;
+      const nameHeader = tableWrapper.querySelector<HTMLElement>('th.name-column')!;
+      expect(nameHeader.getBoundingClientRect().width).toBeGreaterThanOrEqual(expectedDepth6Width - 1);
+
+      const inputs = [...tableWrapper.querySelectorAll<HTMLInputElement>('.field-name__editor input')];
+      const deepInput = inputs.find(input => input.value === 'deep_nested_member_display_name')!;
+      expect(deepInput).toBeDefined();
+      expect(deepInput.closest<HTMLElement>('.field-name__editor')!.getBoundingClientRect().width)
+        .toBeGreaterThanOrEqual(SCHEMA_MIN_NAME_CONTENT_WIDTH - 1);
+
+      const arrayItemTexts = [...tableWrapper.querySelectorAll<HTMLElement>('tr.is-array-item .field-name__text .text-ov')];
+      expect(arrayItemTexts.length).toBeGreaterThanOrEqual(2);
+      arrayItemTexts.forEach((textEl) => {
+        expect(getComputedStyle(textEl).whiteSpace).toBe('nowrap');
+        expect(textEl.getBoundingClientRect().height).toBeLessThanOrEqual(24);
+      });
+
+      // 给第 6 层对象字段新增第 7 层子字段，名称列宽度应实时扩展且新输入框保有足够宽度
+      const deepRow = deepInput.closest('tr')!;
+      const addChildBtn = deepRow.querySelector<HTMLElement>('.icon-ag-plus-circle-shape')!.closest<HTMLElement>('button')!;
+      addChildBtn.click();
+      await nextTick();
+
+      expect(tableWrapper.querySelectorAll('tbody tr').length).toBe(8);
+      expect(nameHeader.getBoundingClientRect().width).toBeGreaterThanOrEqual(expectedDepth7Width - 1);
+      const newestEditor = tableWrapper.querySelectorAll<HTMLElement>('.field-name__editor');
+      expect(newestEditor[newestEditor.length - 1].getBoundingClientRect().width)
+        .toBeGreaterThanOrEqual(SCHEMA_MIN_NAME_CONTENT_WIDTH - 1);
+    };
+
+    await assertEditableTable('.body-parameter-table');
+    await assertEditableTable('.response-parameter-table');
   });
 });

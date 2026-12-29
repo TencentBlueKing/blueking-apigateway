@@ -1,0 +1,26 @@
+meta {
+  name: feature-flags
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{scheme}}://{{dashboard_host}}/backend/settings/feature-flags/
+  body: none
+  auth: none
+}
+
+headers {
+  Cookie: {{v2_dashboard_cookie}}
+}
+
+tests {
+  test("Feature flags expose component API documentation visibility", () => {
+    expect(res.getStatus()).to.equal(200);
+    const flags = res.getBody().data;
+    expect(flags.MENU_ITEM_ESB_API_DOC).to.be.a('boolean');
+    if (flags.ENABLE_MULTI_TENANT_MODE) {
+      expect(flags.MENU_ITEM_ESB_API_DOC).to.equal(false);
+    }
+  });
+}

@@ -13,14 +13,14 @@ test.describe('功能: 个人工作台 - 标签与空结果筛选', () => {
         await tabs.getByText(label, { exact: true }).click();
         await waitForBackendRequests(page);
         const keyword = `bdd-no-such-app-${Date.now()}`;
-        const input = page.getByPlaceholder('请输入应用ID', { exact: true });
+        const input = page.getByPlaceholder('请输入应用 ID', { exact: true });
         const [response] = await Promise.all([
           page.waitForResponse(r => {
             const url = new URL(r.url());
             return url.pathname.endsWith(`/permissions/${kind}/${status}/`)
               && url.searchParams.get('bk_app_code') === keyword;
           }),
-          (async () => { await input.fill(keyword); await input.press('Enter'); })(),
+          input.fill(keyword),
         ]);
         expect(response.status(), await response.text()).toBe(200);
         const data = (await response.json()).data;
@@ -33,7 +33,7 @@ test.describe('功能: 个人工作台 - 标签与空结果筛选', () => {
             const url = new URL(r.url());
             return url.pathname.endsWith(`/permissions/${kind}/${status}/`) && !url.searchParams.get('bk_app_code');
           }),
-          (async () => { await input.fill(''); await input.press('Enter'); })(),
+          input.fill(''),
         ]);
         expect(cleared.status()).toBe(200);
         expect(Array.isArray((await cleared.json()).data.results)).toBe(true);

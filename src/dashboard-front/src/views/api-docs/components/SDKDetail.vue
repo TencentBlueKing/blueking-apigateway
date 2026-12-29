@@ -24,24 +24,30 @@
         <span class="column-key"> {{ t('SDK包名称') }}: </span>
       </div>
       <div class="value">
-        <span
-          v-bk-overflow-tips
-          class="column-value"
-        >{{ sdk?.name || sdk?.sdk_name || '--' }}</span>
+        <BkOverflowTitle
+          :key="sdkName"
+          type="tips"
+          resizeable
+        >
+          {{ sdkName }}
+        </BkOverflowTitle>
       </div>
     </div>
     <div
-      v-if="sdk?.sdk_description"
+      v-if="sdkDescription"
       class="row-item mb-10px"
     >
       <div class="key">
         <span class="column-key"> {{ t('SDK描述') }}: </span>
       </div>
       <div class="value">
-        <span
-          v-bk-overflow-tips
-          class="column-value"
-        >{{ sdk?.sdk_description || '--' }}</span>
+        <BkOverflowTitle
+          :key="sdkDescription"
+          type="tips"
+          resizeable
+        >
+          {{ sdkDescription }}
+        </BkOverflowTitle>
       </div>
     </div>
     <div class="row-item mb-10px">
@@ -49,10 +55,13 @@
         <span class="column-key"> {{ t('SDK版本') }}: </span>
       </div>
       <div class="value">
-        <span
-          v-bk-overflow-tips
-          class="column-value"
-        >{{ sdk?.version || sdk?.sdk_version_number || '--' }}</span>
+        <BkOverflowTitle
+          :key="sdkVersion"
+          type="tips"
+          resizeable
+        >
+          {{ sdkVersion }}
+        </BkOverflowTitle>
       </div>
     </div>
 
@@ -193,6 +202,10 @@ const {
 } = defineProps<IProps>();
 
 const { t } = useI18n();
+
+const sdkName = computed(() => sdk?.name || sdk?.sdk_name || '--');
+const sdkDescription = computed(() => sdk?.sdk_description ?? '');
+const sdkVersion = computed(() => sdk?.version || sdk?.sdk_version_number || '--');
 
 const handleDownload = () => {
   const url = sdk?.url || sdk?.sdk_download_url;

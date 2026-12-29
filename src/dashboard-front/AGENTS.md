@@ -7,7 +7,7 @@
 依赖变更还须同步 `package-lock.json`，两份锁文件一起提交。
 
 - `pnpm dev` 启动开发服务器。多租户用 `pnpm dev:tenant`，本地专用配置可放 `.env.tenant.local`。
-- `pnpm test:ag-table` 可单跑表格浏览器回归。Chromium 选择见[测试配置](docs/architecture.md#11-自动化测试配置)。
+- `pnpm test:ag-table` 可单跑表格浏览器回归；`pnpm test:subpath` 可对 `dist/` 运行生产构建产物子路径部署端到端基线测试（需先执行 `pnpm build-only`）。Chromium 选择见[测试配置](docs/architecture.md#11-自动化测试配置)。
 - `pnpm stylelint` 检查 Vue、SCSS 和 CSS。CI 使用 `pnpm stylelint:ci`，不允许警告。
 - 提交遵循 [Conventional Commits](docs/coding-style.md#5-提交规范)。本地钩子是否执行取决于安装情况。
 
@@ -26,6 +26,7 @@ pnpm test:unit
 pnpm test:browser
 pnpm build-only
 pnpm check:chunks
+pnpm test:subpath
 ```
 
 CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用情况可用 `pnpm report:components` 查看。
@@ -45,4 +46,4 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 
 - [架构与模块](docs/architecture.md)、[编码示例](docs/coding-style.md)、[前端字段加密](docs/frontend-encrypt.md)、[Skill 管理与市场](docs/architecture.md#skill-管理与市场)
 - [AgTable](src/components/base/ag-table/README.md)、[插件管理](src/components/plugin/plugin-manage/README.md)
-- [设计稿还原](.agents/skills/bkui-builder/SKILL.md)、[BKUI 组件速查](.agents/skills/bkui-cheatsheet/SKILL.md)、[翻译同步](.agents/skills/i18n-maintainer/SKILL.md)
+- [设计稿还原](.agents/skills/bkui-builder/SKILL.md)、[BKUI 组件速查](.agents/skills/bkui-cheatsheet/SKILL.md)、[依赖变更与双锁](.agents/skills/frontend-deps-upgrade/SKILL.md)、[合入前自查](.agents/skills/frontend-review-checklist/SKILL.md)、[Vitest 测试编写](.agents/skills/frontend-vitest-authoring/SKILL.md)

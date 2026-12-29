@@ -4,6 +4,7 @@ build.yml
 .coverage
 .codecc
 .idea
+.openidea
 .vscode
 .cursor/
 .codebuddy/
@@ -19,7 +20,7 @@ bkcodeai.json
 .worktrees
 
 *.png
-!src/dashboard-front/src/images/bk-cli/*.png
+!src/dashboard-front/src/images/**/*.png
 
 docs/superpowers
 specs/

@@ -441,7 +441,11 @@ class WorkbenchMyApplyGatewayPermissionListApi(ResourcePrefetchMixin, WorkbenchP
     def get_queryset(self) -> QuerySet[AppPermissionRecord]:
         username = get_request_username(self.request)
         tenant_id = get_user_tenant_id(self.request)
-        queryset = AppPermissionRecord.objects.filter(applied_by=username).select_related("gateway").order_by("-id")
+        queryset = (
+            AppPermissionRecord.objects.filter(applied_by=username)
+            .select_related("gateway")
+            .order_by("-applied_time", "-id")
+        )
         return gateway_related_filter_by_user_tenant_id(queryset, tenant_id)
 
     def list(self, request, *args, **kwargs):

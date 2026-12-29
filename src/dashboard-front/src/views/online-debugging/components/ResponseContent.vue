@@ -473,7 +473,9 @@ defineExpose({ setInit });
   .response-collapse {
     height: 100%;
 
-    :deep(.bk-collapse-item) {
+    :deep(.bk-collapse-body),
+    :deep(.bk-collapse-item),
+    :deep(.bk-collapse-item-body) {
       height: 100%;
     }
 

@@ -29,8 +29,8 @@
       @click.stop
     >
       <BkCheckbox
+        v-model="isChecked"
         class="ag-mcp-card-checkbox"
-        :checked="isChecked"
         @change="handleChecked"
       />
     </section>

@@ -36,7 +36,11 @@
         :key="tab.name"
         :label="tab.display_name"
         :name="tab.name"
-      />
+      >
+        <template #label>
+          <span :title="tab.display_name">{{ tab.display_name }}</span>
+        </template>
+      </BkTabPanel>
     </BkTab>
 
     <AgMarkdownViewer
@@ -101,14 +105,51 @@ watch(currentTab, (newTab) => {
 </script>
 
 <style lang="scss" scoped>
+.custom-configure-wrapper {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ag-mcp-agent-guide {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+
+  // 配置内容随面板宽度自适应换行，避免超长键名/地址溢出被裁切
+  :deep(.ag-markdown-view) {
+    min-width: 0;
+
+    pre {
+      box-sizing: border-box;
+      max-width: 100%;
+      overflow-x: hidden;
+      word-break: break-all;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+
+      code {
+        word-break: inherit;
+        overflow-wrap: inherit;
+        white-space: inherit;
+      }
+    }
+  }
+}
+
 :deep(.server-config-tab) {
   .bk-tab-header {
-    padding-right: 24px;
+    padding-right: 16px;
     padding-left: 16px;
 
+    // 配置项单行自适应铺满面板宽度，全部完整展示且不换行
     &-nav {
       display: flex;
-      gap: 32px;
+      flex: 1;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      overflow: auto hidden;
       scrollbar-color: var(--ag-border-color) transparent;
       scrollbar-width: thin;
 
@@ -120,10 +161,6 @@ watch(currentTab, (newTab) => {
       &::-webkit-scrollbar-thumb {
         background-color: var(--ag-border-color);
         border-radius: 3px;
-
-        &:hover {
-          background-color: #b4bccc;
-        }
       }
 
       &::-webkit-scrollbar-track {
@@ -133,8 +170,9 @@ watch(currentTab, (newTab) => {
     }
 
     &-item {
-      flex-shrink: 0;
-      padding: 0 8px;
+      flex: 1 0 auto;
+      padding: 0 4px;
+      white-space: nowrap;
     }
   }
 

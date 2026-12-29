@@ -1444,12 +1444,14 @@ const handleServiceNameClick = (service: { name: string }) => {
 .detail-container {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 
   .detail-container-content {
     flex: 1;
+    min-width: 0;
     min-height: 0;
-    padding: 0 14px 16px;
-    overflow-y: auto;
+    padding: 10px 24px 16px;
+    overflow: auto;
 
     .title {
       margin-bottom: 12px;
@@ -1460,7 +1462,8 @@ const handleServiceNameClick = (service: { name: string }) => {
 
     .label-content-grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(2, minmax(300px, 1fr));
+      min-width: 600px;
       font-size: var(--ag-font-size-xs);
       border: 1px solid var(--ag-border-color);
       border-bottom: none;
@@ -1516,6 +1519,7 @@ const handleServiceNameClick = (service: { name: string }) => {
         .content {
           display: flex;
           align-items: center;
+          min-width: 0;
           height: 100%;
           padding-left: 16px;
 
@@ -1575,9 +1579,7 @@ const handleServiceNameClick = (service: { name: string }) => {
     align-items: center;
     height: 52px;
     padding-left: 24px;
-
-    // 抵消 bkui .bk-tab-content 的 10px 内边距，使顶部分隔线贯通到详情面板左右边界
-    margin-inline: -10px;
+    overflow-x: auto;
     background-color: var(--ag-bg-surface);
     box-shadow: 0 -1px 0 0 var(--ag-border-color);
   }

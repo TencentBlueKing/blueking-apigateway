@@ -1,6 +1,6 @@
 ### 描述
 
-查询网关权限列表
+按授权维度分页查询网关权限。必须指定 `grant_dimension`，可通过 `bk_app_code` 筛选应用。
 
 ### 输入参数
 
@@ -13,12 +13,18 @@
 
 #### 请求参数
 
-| 参数名称 | 参数类型 | 参数位置 | 描述 |
-| -------- | -------- | -------- | ---- |
-| bk_app_code | string | query | 应用编码 |
-| grant_dimension | string | query | 授权维度，gateway 为网关，resource 为资源 |
+| 参数名称 | 参数类型 | 必选 | 描述 |
+| -------- | -------- | ---- | ---- |
+| bk_app_code | string | 否 | 应用编码 |
+| grant_dimension | string | 是 | 授权维度，`gateway` 为网关，`resource` 为资源 |
+| limit | integer | 否 | 每页返回的最大记录数，默认 10 |
+| offset | integer | 否 | 跳过的记录数，默认 0 |
 
 ### 请求参数示例
+
+```text
+?grant_dimension=gateway&limit=10&offset=0
+```
 
 ### 响应示例
 

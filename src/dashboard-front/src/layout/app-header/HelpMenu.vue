@@ -23,9 +23,14 @@
     :arrow="false"
     :padding="0"
     :always="false"
+    :disabled="disabled"
     disable-outside-click
   >
-    <div class="info-icon">
+    <div
+      class="info-icon"
+      :class="{ 'is-disabled': disabled }"
+      :aria-disabled="disabled || undefined"
+    >
       <AgIcon
         name="help-document-fill"
         size="18"
@@ -99,6 +104,12 @@ interface IReleaseNoteItem extends VersionLogItem {
   detail: string
 }
 
+interface IProps {
+  disabled?: boolean
+}
+
+const { disabled = false } = defineProps<IProps>();
+
 const { t } = useI18n();
 const envStore = useEnv();
 
@@ -106,6 +117,8 @@ const envStore = useEnv();
 const ReleaseNote = shallowRef<Component | null>(null);
 const showSyncReleaseNote = ref(false);
 const syncReleaseList = ref<IReleaseNoteItem[]>([]);
+let hasRequestedVersionLog = false;
+let isUnmounted = false;
 
 // Vite 可能跳过加载失败的样式请求。保留本页的加载结果，刷新后再尝试。
 let releaseNoteLoad: Promise<boolean> | undefined;
@@ -128,6 +141,9 @@ const loadReleaseNote = async () => {
 };
 
 const showVersionLog = async (notifyOnFailure = true) => {
+  if (disabled) {
+    return false;
+  }
   releaseNoteLoad ??= loadReleaseNote();
   if (!await releaseNoteLoad) {
     if (notifyOnFailure) {
@@ -142,24 +158,46 @@ const showVersionLog = async (notifyOnFailure = true) => {
   return true;
 };
 
-onMounted(async () => {
-  const list = await getVersionLog();
-  list.forEach((item) => {
-    syncReleaseList.value.push({
+const fetchVersionLog = async () => {
+  try {
+    const list = await getVersionLog();
+    if (isUnmounted || !list?.length) {
+      return;
+    }
+    syncReleaseList.value = list.map(item => ({
       title: item.version,
       detail: item.content,
       ...item,
-    });
-  });
+    }));
 
-  const latestVersion = list[0].version;
-  const localLatestVersion = localStorage.getItem('latest-version');
-  const hasNewVersion = !localLatestVersion
-    || semverCompare(localLatestVersion.replace(/^V/, ''), latestVersion.replace(/^V/, '')) === -1;
-  if (hasNewVersion && await showVersionLog(false)) {
-    await nextTick();
-    localStorage.setItem('latest-version', latestVersion);
+    const latestVersion = list[0].version;
+    const localLatestVersion = localStorage.getItem('latest-version');
+    const hasNewVersion = !localLatestVersion
+      || semverCompare(localLatestVersion.replace(/^V/, ''), latestVersion.replace(/^V/, '')) === -1;
+    if (hasNewVersion && await showVersionLog(false)) {
+      await nextTick();
+      localStorage.setItem('latest-version', latestVersion);
+    }
   }
+  catch (error) {
+    console.error('获取版本日志失败：', error);
+  }
+};
+
+// 初始化未就绪（禁用态）期间不拉取版本日志，避免额外报错或自动弹窗遮挡初始化错误页
+watch(
+  () => disabled,
+  (isDisabled) => {
+    if (!isDisabled && !hasRequestedVersionLog) {
+      hasRequestedVersionLog = true;
+      void fetchVersionLog();
+    }
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  isUnmounted = true;
 });
 
 </script>
@@ -178,6 +216,16 @@ onMounted(async () => {
 .info-icon:hover {
   color: var(--ag-text-inverse);
   background-color: #303d55;
+}
+
+.info-icon.is-disabled {
+  cursor: not-allowed;
+  opacity: 45%;
+
+  &:hover {
+    color: inherit;
+    background-color: transparent;
+  }
 }
 
 .info-item {

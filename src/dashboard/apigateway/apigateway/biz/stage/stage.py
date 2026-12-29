@@ -35,6 +35,7 @@ from apigateway.core.constants import (
     StageStatusEnum,
 )
 from apigateway.core.models import Backend, BackendConfig, Release, Stage
+from apigateway.service.release import lock_publish_gateway
 from apigateway.utils.time import now_datetime
 
 if TYPE_CHECKING:
@@ -81,6 +82,10 @@ class StageHandler:
     @staticmethod
     @transaction.atomic
     def update(stage: Stage, data: Dict[str, Any], updated_by: str) -> Stage:
+        # Updating a stage also inserts a publish history. Follow the gateway -> stage
+        # order used by concurrent gateway disable before we take the Stage write lock.
+        if lock_publish_gateway(stage.gateway_id) is None:
+            raise RequestValidationError(_("网关不存在。"))
         stage.description = data["description"]
         stage.updated_by = updated_by
         stage.save()

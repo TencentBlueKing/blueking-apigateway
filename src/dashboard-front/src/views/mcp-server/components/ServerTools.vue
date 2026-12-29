@@ -28,7 +28,10 @@
     >
       <!--  左栏，API 列表  -->
       <template #aside>
-        <BkLoading :loading="serverToolLoading">
+        <BkLoading
+          :loading="serverToolLoading"
+          class="left-aside-loading"
+        >
           <div
             class="left-aside-wrap"
             :class="toolCollapseMargin"
@@ -48,7 +51,7 @@
               </main>
             </header>
             <!--  API 列表  -->
-            <main class="tool-list custom-scroll-bar h-full">
+            <main class="tool-list custom-scroll-bar">
               <template v-if="filteredToolList.length">
                 <BkCollapse
                   v-model="activeGroupPanelNames"
@@ -138,7 +141,7 @@
       </template>
       <!--  中间栏，当前 API 文档内容  -->
       <template #main>
-        <div class="main-content-wrap">
+        <div class="main-content-wrap custom-scroll-bar">
           <template v-if="selectedTool">
             <header class="tool-name">
               <div
@@ -280,15 +283,45 @@
         </div>
       </template>
     </BkResizeLayout>
+
+    <AgSideslider v-model="isShowDoc">
+      <template #header>
+        <div class="custom-side-header">
+          <div class="title">
+            {{ t('查看文档详情') }}
+          </div>
+          <span />
+          <div class="subtitle">
+            {{ docToolName }}
+          </div>
+          <div class="action-btns">
+            <CloseLine
+              class="action-close"
+              @click="isShowDoc = false"
+            />
+          </div>
+        </div>
+      </template>
+      <template #default>
+        <div>
+          <Doc
+            v-if="isShowDoc && selectedTool"
+            ref="docContentRef"
+            :gateway-id="docGatewayId"
+            :stage-id="server?.stage?.id"
+            :resource-id="selectedTool.id"
+            :resource="docResource"
+          />
+        </div>
+      </template>
+    </AgSideslider>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { openExternalLink } from '@/utils/safe-open';
 import { truncate } from 'lodash-es';
-import { AngleUpFill } from 'bkui-vue/lib/icon';
+import { AngleUpFill, CloseLine } from 'bkui-vue/lib/icon';
 import { useRouteParams } from '@vueuse/router';
-import { useGateway } from '@/stores/useGateway';
 import { getServer, getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
 import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type { IMCPServerToolOutput } from '@/services/types/gateway/mcp-server/server.ts';
@@ -303,7 +336,9 @@ import {
   ResponseParams,
 } from '@/components/resource-protocol';
 import AgExpandableText from '@/components/base/ag-expandable-text/Index.vue';
+import AgSideslider from '@/components/base/ag-sideslider/Index.vue';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
+import Doc from '@/views/online-debugging/components/Doc.vue';
 
 type MCPServerType = Awaited<ReturnType<typeof getServer>>;
 
@@ -318,10 +353,8 @@ const emit = defineEmits<{ 'update-count': [count: number] }>();
 
 const { t } = useI18n();
 const route = useRoute();
-const router = useRouter();
 // 网关id
 const gatewayId = useRouteParams('id', 0, { transform: Number });
-const gatewayStore = useGateway();
 
 const md = new MarkdownIt({
   linkify: false,
@@ -348,6 +381,32 @@ const updatedTime = ref<string | null>(null);
 const isLoading = ref(false);
 const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
+const isShowDoc = ref(false);
+const docContentRef = useTemplateRef<{ init: () => void }>('docContentRef');
+
+const docGatewayId = computed(() => server?.gateway?.id || gatewayId.value);
+const docToolName = computed(() => selectedTool.value?.tool_name || selectedTool.value?.name || '');
+const docResource = computed(() => {
+  const tool = selectedTool.value;
+  if (!tool) return undefined;
+  return {
+    id: tool.id,
+    name: docToolName.value,
+    description: tool.description,
+    method: tool.method,
+    verified_app_required: tool.verified_app_required,
+    verified_user_required: tool.verified_user_required,
+    allow_apply_permission: tool.allow_apply_permission,
+  };
+});
+
+watch(isShowDoc, (show) => {
+  if (show) {
+    nextTick(() => {
+      docContentRef.value?.init();
+    });
+  }
+});
 
 interface IToolGroup {
   id: number
@@ -462,6 +521,7 @@ const handleToolClick = async (resId: number, toolName: string) => {
   if (selectedTool.value?.id === resId) {
     return;
   }
+  isShowDoc.value = false;
   try {
     isLoading.value = true;
     selectedToolName.value = toolName;
@@ -559,15 +619,8 @@ const initMarkdownHtml = (box: string) => {
 const getHighlightedSegments = (value?: string | null) => splitByKeyword(value ?? '', keyword.value);
 
 const handleNavDocDetail = () => {
-  const routeData = router.resolve({
-    name: 'ApiDocDetail',
-    params: {
-      curTab: 'gateway',
-      targetName: gatewayStore?.currentGateway?.name || server?.gateway?.name || '',
-    },
-    query: { apiName: selectedTool.value!.name },
-  });
-  openExternalLink(routeData.href, '_blank');
+  if (!selectedTool.value) return;
+  isShowDoc.value = true;
 };
 
 const handleToolCollapseChange = (isCollapse: boolean) => {
@@ -601,19 +654,59 @@ onMounted(() => {
 @use '@/styles/mixins' as *;
 
 .mcp-tool-wrapper {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+  background-color: var(--ag-bg-surface);
   box-shadow: var(--ag-shadow-card);
 
+  // 左栏容器与 BkLoading 外层需占满高度，才能让搜索框固定、工具列表独立滚动
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside .bk-resize-layout-aside-content) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside .left-aside-loading) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .left-aside-wrap {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
     width: auto;
     min-width: 230px;
-    height: 100%;
+    min-height: 0;
+    overflow: hidden;
     background-color: var(--ag-bg-surface);
     border-radius: var(--ag-radius-sm);
 
+    // 竖向分割线上下各预留 16px，避免贴紧页签栏与容器底部
+    &::after {
+      position: absolute;
+      top: 16px;
+      right: 0;
+      bottom: 16px;
+      width: 1px;
+      pointer-events: none;
+      content: '';
+      background-color: var(--ag-border-color-light);
+    }
+
+    &.hidden {
+      display: none;
+    }
+
     .left-aside-header {
-      padding: 24px 16px;
+      flex-shrink: 0;
+      padding: 16px;
 
       .title {
         display: flex;
@@ -627,12 +720,12 @@ onMounted(() => {
     }
 
     .tool-list {
+      flex: 1;
+      min-height: 0;
+      padding: 0 8px;
       overflow-y: auto;
 
       .tool-group-collapse {
-        max-height: 100%;
-        overflow: auto;
-
         :deep(.bk-collapse-item) {
           margin-bottom: 12px;
         }
@@ -640,8 +733,6 @@ onMounted(() => {
         :deep(.icon-angle-right) {
           display: none;
         }
-
-        @include custom-scrollbar;
 
         .custom-icon {
           display: inline-block;
@@ -653,8 +744,14 @@ onMounted(() => {
         .tool-group-collapse-header {
           display: flex;
           align-items: center;
-          padding: 4px 16px;
+          padding: 0 8px;
+          line-height: 22px;
           cursor: pointer;
+          border-radius: var(--ag-radius-sm);
+
+          &:hover {
+            background: var(--ag-bg-hover);
+          }
 
           .tool-group-collapse-title {
             margin-left: 8px;
@@ -683,9 +780,11 @@ onMounted(() => {
         flex-direction: column;
         justify-content: center;
         height: 48px;
-        padding-left: 52px;
+        padding-right: 8px;
+        padding-left: 44px;
         cursor: pointer;
         background: var(--ag-bg-surface);
+        border-radius: var(--ag-radius-sm);
 
         .tool-item-name,
         .tool-item-desc {
@@ -713,6 +812,8 @@ onMounted(() => {
   }
 
   .main-content-wrap {
+    height: 100%;
+    container-type: inline-size;
     overflow-y: auto;
     background-color: var(--ag-bg-surface);
 
@@ -739,22 +840,24 @@ onMounted(() => {
 
     .tool-basics {
       display: grid;
-      grid-template-columns: 264px 264px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       padding-block: 12px;
       background-color: var(--ag-bg-page);
 
-      @container (width < 640px) {
-        grid-template-columns: 1fr;
+      @container (width < 520px) {
+        grid-template-columns: minmax(0, 1fr);
         padding-block: 12px;
       }
 
       .basic-cell {
         display: flex;
         align-items: center;
+        min-width: 0;
         padding: 0 12px;
         font-size: var(--ag-font-size-xs);
         line-height: 20px;
         color: var(--ag-text-regular);
+        overflow-wrap: anywhere;
 
         .label {
           color: var(--ag-text-muted);
@@ -775,6 +878,11 @@ onMounted(() => {
 
   :deep(.bk-resize-layout.bk-resize-layout-left) {
     flex: 1 !important;
+    min-height: 0;
+  }
+
+  :deep(.bk-resize-layout-left > .bk-resize-layout-aside) {
+    border-right: none;
   }
 
   // 去掉右侧伸缩栏的拉伸线
@@ -783,21 +891,10 @@ onMounted(() => {
     border-left: none;
     transition: none !important;
   }
-
-  // 隐藏的折叠按钮
-
-  :deep(.bk-resize-layout > .bk-resize-layout-aside .bk-resize-collapse) {
-    // 避免折叠按钮溢出制造横向滚动条
-
-    svg {
-      width: 16px !important;
-      height: 16px !important;
-    }
-  }
 }
 
 .custom-scroll-bar {
-  @include custom-scrollbar;
+  @include custom-scrollbar($horizontal: true);
 
   &::-webkit-scrollbar-track {
     background: transparent;
@@ -829,6 +926,33 @@ onMounted(() => {
   }
 }
 
+.custom-side-header {
+  position: relative;
+  width: 100%;
+
+  .action-btns {
+    position: absolute;
+    top: 50%;
+    right: 24px;
+    display: flex;
+    align-items: center;
+    transform: translateY(-50%);
+
+    .action-close {
+      width: 16px;
+      margin: 0;
+      font-size: var(--ag-font-size-base);
+      color: var(--ag-text-muted);
+      cursor: pointer;
+      background: transparent;
+
+      &:hover {
+        color: var(--ag-color-primary);
+      }
+    }
+  }
+}
+
 .schema-wrapper {
   .schema-group {
     .title {
@@ -839,16 +963,6 @@ onMounted(() => {
       line-height: 22px;
       color: var(--ag-text-secondary);
       text-align: left;
-    }
-  }
-}
-
-@media (min-width: 769px) and (max-width: 1500px) {
-  .mcp-tool-wrapper {
-    .main-content-wrap {
-      .tool-basics {
-        grid-template-columns: 204px 264px;
-      }
     }
   }
 }

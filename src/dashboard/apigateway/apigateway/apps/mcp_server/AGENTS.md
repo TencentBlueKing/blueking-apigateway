@@ -15,5 +15,5 @@
   Failure or timeout skips the write.
 
 Cover alias parsing, locking, sequencing, readiness and stale tasks across version
-changes in [app tests](../../tests/apps/mcp_server/). Permission mapping changes
-also need [business tests](../../tests/biz/mcp_server/).
+changes in [app tests (unit)](../../tests/unit/apps/mcp_server/) and [app tests (integration)](../../tests/integration/apps/mcp_server/). Permission mapping changes
+also need [business tests](../../tests/integration/biz/mcp_server/).

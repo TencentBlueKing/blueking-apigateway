@@ -75,5 +75,7 @@ class FeatureFlagListApi(generics.ListAPIView):
 
         user_feature_flags = UserFeatureFlag.objects.get_feature_flags(request.user.username)
         feature_flags.update(user_feature_flags)
+        # 组件文档的可用性由 ESB 路由是否注册决定，不允许用户开关覆盖。
+        feature_flags["MENU_ITEM_ESB_API_DOC"] = settings.ESB_ENABLED
 
         return OKJsonResponse(data=feature_flags)

@@ -32,9 +32,11 @@
             "maintainers": [
                 "admin"
             ],
-            "doc_maintainers": [
-                "admin"
-            ]
+            "doc_maintainers": {
+                "type": "user",
+                "contacts": ["admin"],
+                "service_account": {"name": "", "link": ""}
+            }
         }
     ]
 }
@@ -56,4 +58,12 @@ data[]
 | kind | string | 网关类型：`normal`、`programmable` 或 `ai` |
 | description | string | 网关描述 |
 | maintainers | array | 网关管理员 |
-| doc_maintainers | array | 文档管理员 |
+| doc_maintainers | object | 网关文档维护人员，未配置时使用网关管理员 |
+
+#### data[].doc_maintainers
+
+| 参数名称 | 参数类型 | 描述 |
+| -------- | -------- | ---- |
+| type | string | 维护人员类型，`user` 表示用户，`service_account` 表示服务号 |
+| contacts | array | 联系人的用户名列表 |
+| service_account | object | 服务号信息，包含名称 `name` 和链接 `link` |

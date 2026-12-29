@@ -1,0 +1,43 @@
+operator:
+  defaultGateway: bk-default
+  defaultStage: default
+  etcdPutInterval: 100ms
+  # Keep the service until every worker can rebuild its route tree (5–15s).
+  etcdDelInterval: 16s
+  agentEventsWaitingTimeWindow: 5s
+  agentCommitTimeWindow: 5s
+dashboard:
+  etcd:
+    endpoints: etcd:2379
+    keyPrefix: /bk-gateway-apigw
+apisix:
+  etcd:
+    endpoints: etcd:2379
+    keyPrefix: /bk-gateway-apisix
+  virtualStage:
+    fileLoggerLogPath: /usr/local/apisix/logs/not-found.log
+eventReporter:
+  coreAPIHost: http://core-api:8000
+  apisixHost: http://apisix:9080
+  versionProbe:
+    timeout: 2m
+    waitTime: 15s
+    bufferSize: 300
+    retry:
+      count: 60
+      interval: 1000ms
+  eventBufferSize: 300
+  reporterBufferSize: 100
+auth:
+  id: coreapi
+  secret: l4-only-instance-secret
+httpServer:
+  bindAddress: 0.0.0.0
+  bindAddressV6: "[::]"
+  bindPort: 6004
+logger:
+  default: &log
+    level: warn
+    writer: os
+    settings: {name: stdout}
+  controller: *log

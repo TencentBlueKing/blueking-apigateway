@@ -14,7 +14,7 @@ services:
       timeout: 5s
       retries: 10
   operator:
-    image: bk-micro-gateway-operator:development
+    image: ${OPERATOR_IMAGE:-bk-micro-gateway-operator:development}
     environment:
       - BK_GATEWAY_POD_NAME=bk-apigateway-operator-7cfbf94d8d-8lbnh
       - BK_GATEWAY_POD_NAMESPACE=blueking-dev

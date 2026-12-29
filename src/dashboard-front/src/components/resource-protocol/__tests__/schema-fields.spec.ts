@@ -19,8 +19,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   type ISchemaFieldRow,
+  SCHEMA_MIN_NAME_CONTENT_WIDTH,
+  SCHEMA_NAME_BASE_INDENT,
+  SCHEMA_NAME_INDENT_STEP,
   canonicalizeSnapshotValue,
   flattenSchemaFields,
+  getSchemaFieldIndent,
+  getSchemaNameColumnMinWidth,
   getSchemaOptions,
   getSchemaType,
   isRecord,
@@ -203,6 +208,21 @@ describe('components/resource-protocol/schema-fields', () => {
           path: '#/properties/users/items/properties/id',
         },
       ]);
+    });
+
+    it('getSchemaFieldIndent 与 getSchemaNameColumnMinWidth 随深度线性扩展且浅层保持基础列宽', () => {
+      expect(getSchemaFieldIndent(-1)).toBe(SCHEMA_NAME_BASE_INDENT);
+      expect(getSchemaFieldIndent(0)).toBe(SCHEMA_NAME_BASE_INDENT);
+      expect(getSchemaFieldIndent(5)).toBe(SCHEMA_NAME_BASE_INDENT + 5 * SCHEMA_NAME_INDENT_STEP);
+
+      // 浅层保留基础列宽，不无谓拉宽表格
+      expect(getSchemaNameColumnMinWidth(0, 260)).toBe(260);
+      expect(getSchemaNameColumnMinWidth(1, 260)).toBe(260);
+
+      // 深层按最大深度动态扩宽，确保最深层扣除缩进、图标与右侧留白后仍保留最小可用内容宽度
+      const depth5Width = getSchemaNameColumnMinWidth(5, 260);
+      expect(depth5Width).toBe(getSchemaFieldIndent(5) + 32 + SCHEMA_MIN_NAME_CONTENT_WIDTH + 12);
+      expect(getSchemaNameColumnMinWidth(6, 260) - depth5Width).toBe(SCHEMA_NAME_INDENT_STEP);
     });
 
     it('resetSchemaFieldForType 清理子节点、不兼容约束与原始 options.type 覆盖', () => {

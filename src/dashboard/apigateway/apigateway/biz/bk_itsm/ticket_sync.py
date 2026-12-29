@@ -19,11 +19,12 @@
 import datetime
 import itertools
 import logging
-from collections import Counter
+from collections import Counter, defaultdict
 from typing import Dict, Optional, Tuple
 
 from apigateway.apps.mcp_server.models import MCPServerAppPermissionApply
 from apigateway.apps.permission.models import AppPermissionApply
+from apigateway.common.tenant.request import get_tenant_id_for_gateway_maintainers
 from apigateway.components.bkitsm import SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, ItsmTicket, list_system_tickets
 from apigateway.service.bk_itsm import ItsmPermissionApplyHelper
 from apigateway.utils.time import now_datetime
@@ -57,30 +58,40 @@ class ItsmTicketStatusSyncer:
             now_datetime() - datetime.timedelta(days=ITSM_TICKET_SYNC_DAYS)
         )
         outcomes: Counter[str] = Counter()
+        ticket_ids_by_tenant: Dict[str, list[str]] = defaultdict(list)
+        for ticket_id, (_, _, tenant_id) in pending_applies.items():
+            ticket_ids_by_tenant[tenant_id].append(ticket_id)
 
-        for batch in itertools.batched(pending_applies, SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, strict=False):
-            ticket_ids = list(batch)
-            try:
-                tickets = list_system_tickets(
-                    system_id=self._helper.config.itsm_system_id,
-                    ticket_ids=ticket_ids,
-                    system_token=self._helper.config.system_token,
-                )
-            except Exception:
-                logger.warning("query itsm tickets failed, ticket_ids=%s", ticket_ids, exc_info=True)
-                outcomes["failed"] += len(ticket_ids)
-                continue
-
-            ticket_map = {ticket.id: ticket for ticket in tickets}
-            for ticket_id in ticket_ids:
-                ticket = ticket_map.get(ticket_id)
-                if ticket is None:
-                    logger.info("itsm ticket not returned when syncing status, ticket_id=%s", ticket_id)
-                    outcomes["skipped"] += 1
+        for tenant_id, tenant_ticket_ids in ticket_ids_by_tenant.items():
+            for batch in itertools.batched(tenant_ticket_ids, SYSTEM_TICKET_LIST_MAX_PAGE_SIZE, strict=False):
+                ticket_ids = list(batch)
+                try:
+                    tickets = list_system_tickets(
+                        system_id=self._helper.config.itsm_system_id,
+                        ticket_ids=ticket_ids,
+                        system_token=self._helper.config.system_token,
+                        tenant_id=tenant_id,
+                    )
+                except Exception:
+                    logger.warning(
+                        "query itsm tickets failed, tenant_id=%s, ticket_ids=%s",
+                        tenant_id,
+                        ticket_ids,
+                        exc_info=True,
+                    )
+                    outcomes["failed"] += len(ticket_ids)
                     continue
 
-                is_mcp_server, apply_id = pending_applies[ticket_id]
-                outcomes[self._sync_ticket(ticket, is_mcp_server, apply_id)] += 1
+                ticket_map = {ticket.id: ticket for ticket in tickets}
+                for ticket_id in ticket_ids:
+                    ticket = ticket_map.get(ticket_id)
+                    if ticket is None:
+                        logger.info("itsm ticket not returned when syncing status, ticket_id=%s", ticket_id)
+                        outcomes["skipped"] += 1
+                        continue
+
+                    is_mcp_server, apply_id, _ = pending_applies[ticket_id]
+                    outcomes[self._sync_ticket(ticket, is_mcp_server, apply_id)] += 1
 
         logger.info(
             "itsm ticket status synced: scanned=%s, handled=%s, skipped=%s, failed=%s",
@@ -91,21 +102,23 @@ class ItsmTicketStatusSyncer:
         )
 
     @staticmethod
-    def _collect_pending_applies(since: datetime.datetime) -> Dict[str, Tuple[bool, int]]:
-        """收集待对账的申请，以 ITSM 工单 ID 为键，值为 (is_mcp_server, apply_id)"""
-        pending_applies: Dict[str, Tuple[bool, int]] = {}
+    def _collect_pending_applies(since: datetime.datetime) -> Dict[str, Tuple[bool, int, str]]:
+        """收集待对账的申请，以 ITSM 工单 ID 为键，值为 (is_mcp_server, apply_id, tenant_id)"""
+        pending_applies: Dict[str, Tuple[bool, int, str]] = {}
 
         gateway_applies = AppPermissionApply.objects.filter_pending_itsm_tickets(since).values_list(
-            "apply_record_id", "itsm_ticket_id"
+            "apply_record_id", "itsm_ticket_id", "gateway__tenant_mode", "gateway__tenant_id"
         )
-        for apply_record_id, ticket_id in gateway_applies:
-            pending_applies[ticket_id] = (False, apply_record_id)
+        for apply_record_id, ticket_id, tenant_mode, gateway_tenant_id in gateway_applies:
+            tenant_id = get_tenant_id_for_gateway_maintainers(tenant_mode, gateway_tenant_id)
+            pending_applies[ticket_id] = (False, apply_record_id, tenant_id)
 
         mcp_server_applies = MCPServerAppPermissionApply.objects.filter_pending_itsm_tickets(since).values_list(
-            "id", "itsm_ticket_id"
+            "id", "itsm_ticket_id", "mcp_server__gateway__tenant_mode", "mcp_server__gateway__tenant_id"
         )
-        for apply_id, ticket_id in mcp_server_applies:
-            pending_applies[ticket_id] = (True, apply_id)
+        for apply_id, ticket_id, tenant_mode, gateway_tenant_id in mcp_server_applies:
+            tenant_id = get_tenant_id_for_gateway_maintainers(tenant_mode, gateway_tenant_id)
+            pending_applies[ticket_id] = (True, apply_id, tenant_id)
 
         return pending_applies
 

@@ -21,15 +21,6 @@ export interface IDocsGatewaysResourcesDocReadQuery {
   source?: string
 }
 
-// GET /docs/gateways/{gateway_name}/sdks/usage-example/
-export interface IDocsGatewaysSdksUsageExampleReadQuery {
-  language: 'unknown' | 'python' | 'golang' | 'java'
-  stage_name: string
-  resource_name: string
-  resource_id?: number
-  source?: string
-}
-
 // GET /docs/gateways/{gateway_name}/stages/
 export interface IDocsGatewaysStagesListQuery {
   limit?: number
@@ -67,6 +58,7 @@ export interface IDocsGatewaysListResponse {
   is_plugin_gateway: boolean
   is_deprecated: boolean
   deprecated_note: string
+  oauth2_app_enabled?: boolean
   api_url: string | null
   sdks: IDocsGatewaySDK[]
 }
@@ -84,6 +76,8 @@ export interface IDocsGatewaysResourcesListResponse {
   verified_user_required: boolean
   verified_app_required: boolean
   resource_perm_required: boolean
+  oauth2_public_client_enabled?: boolean
+  oauth2_personal_client_enabled?: boolean
   allow_apply_permission: boolean
   labels: {
     id: number
@@ -186,11 +180,6 @@ export interface ISDKSLZ {
   version: string
   url: string
   install_command: string
-}
-
-// /docs/gateways/{gateway_name}/sdks/usage-example/
-export interface IDocsGatewaysSdksUsageExampleReadResponse {
-  content: string
 }
 
 // /docs/gateways/{gateway_name}/stages/

@@ -214,41 +214,43 @@
                   </span>
                   {{ getGatewayDisplayName(item)[0].toUpperCase() }}
                 </div>
-                <div
-                  :ref="(el) => setNameRef(el, item.id)"
-                  v-bk-tooltips="{
-                    content: getGatewayFullName(item),
-                    placement: 'top',
-                    disabled: !overflowMap[item.id]
-                  }"
-                  class="gateway-name"
-                  @click.stop="() => handleGoPage('StageManagement', item)"
-                >
-                  <span class="truncate display-name">
-                    {{ getGatewayDisplayName(item) }}
-                  </span>
-                  <span
-                    v-if="hasDistinctDisplayName(item)"
-                    class="truncate gateway-id"
+                <div class="flex flex-1 flex-nowrap items-start min-w-0">
+                  <div
+                    :ref="(el) => setNameRef(el, item.id)"
+                    v-bk-tooltips="{
+                      content: getGatewayFullName(item),
+                      placement: 'top',
+                      disabled: !overflowMap[item.id]
+                    }"
+                    class="gateway-name"
+                    @click.stop="() => handleGoPage('StageManagement', item)"
                   >
-                    {{ item.name }}
-                  </span>
+                    <span class="truncate display-name">
+                      {{ getGatewayDisplayName(item) }}
+                    </span>
+                    <span
+                      v-if="hasDistinctDisplayName(item)"
+                      class="truncate gateway-id"
+                    >
+                      {{ item.name }}
+                    </span>
+                  </div>
+                  <BkTag
+                    v-if="item.is_official"
+                    theme="info"
+                  >
+                    {{ t('官方') }}
+                  </BkTag>
+                  <BkTag v-if="item.status === 0">
+                    {{ t('已停用') }}
+                  </BkTag>
+                  <BkTag
+                    v-if="item.is_deprecated"
+                    theme="danger"
+                  >
+                    deprecated
+                  </BkTag>
                 </div>
-                <BkTag
-                  v-if="item.is_official"
-                  theme="info"
-                >
-                  {{ t('官方') }}
-                </BkTag>
-                <BkTag v-if="item.status === 0">
-                  {{ t('已停用') }}
-                </BkTag>
-                <BkTag
-                  v-if="item.is_deprecated"
-                  theme="danger"
-                >
-                  deprecated
-                </BkTag>
               </div>
               <template v-if="featureFlagStore.isTenantMode">
                 <div class="flex-1">
@@ -344,16 +346,13 @@
                   { 'color-#3A84FF': item.hasOwnProperty('resource_count') }
                 ]"
               >
-                <template v-if="item.kind !== 1">
-                  {{ item.resource_count }}
-                <!--                <RouterLink -->
-                <!--                  :to="{ name: 'ResourceSetting', params: { id: item.id } }" -->
-                <!--                  target="_blank" -->
-                <!--                > -->
-                <!--                  <span :style="{ color: item.resource_count === 0 ? '#c4c6cc' : '#3a84ff' }"> -->
-                <!--                    {{ item.resource_count }} -->
-                <!--                  </span> -->
-                <!--                </RouterLink> -->
+                <template v-if="item.kind !== 1 && Number(item.resource_count) > 0">
+                  <span
+                    class="resource-count-link"
+                    @click.stop="() => handleGoPage('ResourceSetting', item)"
+                  >
+                    {{ item.resource_count }}
+                  </span>
                 </template>
                 <template v-else>
                   <span class="is-empty-count">{{ item.resource_count }}</span>
@@ -434,8 +433,8 @@ import { getGatewayList } from '@/services/source/gateway/gateway';
 import type { IGatewaysListQuery } from '@/services/types/gateway/gateway.ts';
 import { vIntersectionObserver } from '@vueuse/components';
 import AgIcon from '@/components/base/ag-icon/Index.vue';
-import GatewayEmpty from '@/images/gateway-empty.webp';
-import GatewayEmpty2 from '@/images/gateway-empty2.webp';
+import emptyGuideTe from '@/images/gateway/empty-guide-te.webp';
+import emptyGuideDefault from '@/images/gateway/empty-guide-default.webp';
 import type { IExtractListApiResults } from '@/services/types/utils.ts';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
 import { getGatewayDisplayName, getGatewayFullName, hasDistinctDisplayName } from '@/utils/gateway-name';
@@ -458,7 +457,9 @@ const featureFlagStore = useFeatureFlag();
 const envStore = useEnv();
 const platformConfigStore = usePlatformConfig();
 
-const ordering = ref('updated_time');
+type GatewayOrderBy = NonNullable<IGatewaysListQuery['order_by']>;
+
+const ordering = ref<GatewayOrderBy>('-updated_time');
 const filterData = ref({
   keyword: '',
   kind: 'all',
@@ -570,13 +571,16 @@ const gatewayTypes = [
   },
 ];
 
-const orderingOptions = [
+const orderingOptions: {
+  value: GatewayOrderBy
+  label: string
+}[] = [
   {
-    value: 'updated_time',
+    value: '-updated_time',
     label: t('更新时间'),
   },
   {
-    value: 'created_time',
+    value: '-created_time',
     label: t('创建时间'),
   },
   {
@@ -629,9 +633,9 @@ const isShowNoticeAlert = computed(() => featureFlagStore.isEnabledNotice);
 
 const progressImg = computed(() => {
   if (envStore.env.EDITION === 'te') {
-    return GatewayEmpty;
+    return emptyGuideTe;
   }
-  return GatewayEmpty2;
+  return emptyGuideDefault;
 });
 
 const enableGatewayOperationStatus = computed(() => {
@@ -694,6 +698,8 @@ const convertGatewaysList = (arr: GatewayType[]): ConvertedGatewayType[] => {
   });
 };
 
+let listRequestVersion = 0;
+
 // 加载更多数据
 const fetchGatewayList = async () => {
   const { hasNoMore, current, limit } = pagination.value;
@@ -702,12 +708,14 @@ const fetchGatewayList = async () => {
     return;
   }
 
+  const requestVersion = listRequestVersion;
   loading.value = true;
 
   try {
     const params: IGatewaysListQuery = {
       limit,
       offset: limit * (current - 1),
+      order_by: ordering.value,
     };
 
     // 添加筛选参数
@@ -717,11 +725,11 @@ const fetchGatewayList = async () => {
     if (filterData.value.kind !== 'all') {
       params.kind = filterData.value.kind;
     }
-    if (ordering.value) {
-      params.ordering = ordering.value;
-    }
 
     const response = await getGatewayList(params);
+    if (requestVersion !== listRequestVersion) {
+      return;
+    }
     const convertedData = convertGatewaysList(response.results || []);
 
     // 追加数据
@@ -742,12 +750,19 @@ const fetchGatewayList = async () => {
     hasInitialized.value = true;
   }
   catch {
+    if (requestVersion !== listRequestVersion) {
+      return;
+    }
     emptyType.value = 'error';
   }
   finally {
-    setTimeout(() => {
-      loading.value = false;
-    }, 100);
+    if (requestVersion === listRequestVersion) {
+      setTimeout(() => {
+        if (requestVersion === listRequestVersion) {
+          loading.value = false;
+        }
+      }, 100);
+    }
   }
 };
 
@@ -759,6 +774,7 @@ const onIntersectionObserver = ([entry]: IntersectionObserverEntry[]) => {
 
 // 重置并重新加载
 const resetAndReload = () => {
+  listRequestVersion += 1;
   pagination.value.current = 1;
   pagination.value.count = 0;
   pagination.value.hasNoMore = false;
@@ -1198,6 +1214,10 @@ onBeforeUnmount(() => {
   .is-empty-count {
     color: var(--ag-text-disabled);
     cursor: auto;
+  }
+
+  .resource-count-link {
+    cursor: pointer;
   }
 }
 

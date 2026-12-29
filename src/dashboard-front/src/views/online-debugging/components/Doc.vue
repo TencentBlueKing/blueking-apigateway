@@ -67,42 +67,111 @@
                 {{ curDocUpdated || '--' }}
               </div>
             </div>
-            <div class="kv-row">
-              <div>
-                {{ t('应用认证') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+            <template v-if="isResourceAuthV2">
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('调用该网关 API 所需的认证类型，分为用户认证、应用认证和不认证')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('认证类型') }}
+                  </span>：
+                </div>
+                <div>
+                  <BkTag
+                    v-if="authTypeTagTheme"
+                    :theme="authTypeTagTheme"
+                  >
+                    {{ authTypeLabel }}
+                  </BkTag>
+                  <span v-else>{{ authTypeLabel }}</span>
+                </div>
               </div>
-              <div>
-                {{ curComponent.verified_app_required ? t('是') : t('否') }}
+              <div
+                v-if="docAuthConfig.auth_verified_required"
+                class="kv-row"
+              >
+                <div>
+                  <span
+                    v-bk-tooltips="t('该接口支持的用户身份认证方式，可支持个人令牌、公开客户端、OAuth2 授权')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('用户认证方式') }}
+                  </span>：
+                </div>
+                <div
+                  v-if="userAuthMethods.length"
+                  class="flex flex-wrap gap-6px items-center"
+                >
+                  <BkTag
+                    v-for="item in userAuthMethods"
+                    :key="item"
+                  >
+                    {{ item }}
+                  </BkTag>
+                </div>
+                <div v-else>
+                  --
+                </div>
               </div>
-            </div>
-            <div class="kv-row">
-              <div>
-                {{ t('用户认证') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该组件API时，是否需要提供用户认证信息')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+              <div
+                v-if="showV2ResourcePerm"
+                class="kv-row"
+              >
+                <div>
+                  <span
+                    v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('校验应用权限') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ isAppPermRequired ? t('是') : t('否') }}
+                </div>
               </div>
-              <div>
-                {{ curComponent.verified_user_required ? t('是') : t('否') }}
+            </template>
+            <template v-else>
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('应用访问该网关API时，是否需提供应用认证信息')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('应用认证') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ curComponent.verified_app_required ? t('是') : t('否') }}
+                </div>
               </div>
-            </div>
-            <div class="kv-row">
-              <div>
-                {{ t('是否需申请权限') }}：
-                <i
-                  v-bk-tooltips="t('应用访问该网关API前，是否需要在开发者中心申请该网关API权限')"
-                  class="ml-5px cursor-pointer bk-icon"
-                />
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('应用访问该网关API时，是否需要提供用户认证信息')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('用户认证') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ curComponent.verified_user_required ? t('是') : t('否') }}
+                </div>
               </div>
-              <div>
-                {{ curComponent.allow_apply_permission ? t('是') : t('否') }}
+              <div class="kv-row">
+                <div>
+                  <span
+                    v-bk-tooltips="t('蓝鲸应用需申请资源访问权限')"
+                    class="doc-meta-label"
+                  >
+                    {{ t('校验应用权限') }}
+                  </span>：
+                </div>
+                <div>
+                  {{ isAppPermRequired ? t('是') : t('否') }}
+                </div>
               </div>
-            </div>
+            </template>
           </div>
           <!--  调用地址：请求方法 + 完整调用地址  -->
           <section class="call-guide">
@@ -146,86 +215,130 @@
 
 <script setup lang="ts">
 import { useGateway } from '@/stores/useGateway';
+import type { IAuthConfig } from '@/types/resource';
+import {
+  canConfigureResourcePerm,
+  getAuthKind,
+  getAuthTypeLabel,
+  getUserAuthMethodLabels,
+  isAuthConfigEmpty,
+} from '@/utils/auth-config';
 import { copy } from '@/utils/copy';
 import { createMarkdownRenderer } from '@/utils/markdown';
 import { useMarkdownTables } from '@/hooks/use-markdown-tables';
-import {
-  getDocsGatewayDetail,
-  getDocsResourceDoc,
-  getDocsSDKUsageExample,
-} from '@/services/source/docs/gateway';
-import { getReleasedStageResources } from '@/services/source/gateway/release';
+import { getReleasedResourceDoc } from '@/services/source/gateway/release';
 import DocAuthSection from '@/views/api-docs/components/DocAuthSection.vue';
-import type { IExtractApiReturn } from '@/services/types/utils.ts';
-import type {
-  IDocsGatewaysResourcesListResponse,
-  IDocsGatewaysSdksUsageExampleReadQuery,
-} from '@/services/types/docs/gateway.ts';
+
+interface IDocResourceBase {
+  id?: number
+  name?: string
+  kind?: string
+  description?: string | null
+  method?: string
+  verified_user_required?: boolean
+  verified_app_required?: boolean
+  resource_perm_required?: boolean
+  oauth2_public_client_enabled?: boolean
+  oauth2_personal_client_enabled?: boolean
+  allow_apply_permission?: boolean
+}
 
 interface IProps {
-  stageName?: string
+  gatewayId?: number
   stageId?: number
-  resourceName?: string
+  resourceId?: number
+  resource?: IDocResourceBase
+}
+
+interface IDocCom {
+  name: string
+  kind?: string
+  description: string
+  method: string
+  verified_user_required: boolean
+  verified_app_required: boolean
+  resource_perm_required?: boolean
+  oauth2_public_client_enabled: boolean
+  oauth2_personal_client_enabled: boolean
+  allow_apply_permission: boolean
+  content: string
+  resource_url: string
+  authMarkdownHtml: string
+  markdownHtml: string
 }
 
 const {
-  stageName = '',
-  stageId = 0,
-  resourceName = '',
+  gatewayId = undefined,
+  stageId = undefined,
+  resourceId = undefined,
+  resource = undefined,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
-type IGatewayDocsDetail = IExtractApiReturn<typeof getDocsGatewayDetail>;
-
-type IDocCom = IDocsGatewaysResourcesListResponse & {
-  content: string
-  innerHtml: string
-  markdownHtml: string
-  // 后端拆分后的资源文档字段
-  resource_url?: string
-  auth_content?: string
-  body_content?: string
-  // 认证说明渲染结果
-  authMarkdownHtml: string
-  kind?: string
-};
+const createComponentState = (resource?: IDocResourceBase): IDocCom => ({
+  name: resource?.name ?? '',
+  kind: resource?.kind,
+  description: resource?.description ?? '',
+  method: resource?.method ?? '',
+  verified_user_required: resource?.verified_user_required ?? false,
+  verified_app_required: resource?.verified_app_required ?? false,
+  resource_perm_required: resource?.resource_perm_required,
+  oauth2_public_client_enabled: resource?.oauth2_public_client_enabled ?? false,
+  oauth2_personal_client_enabled: resource?.oauth2_personal_client_enabled ?? false,
+  allow_apply_permission: resource?.allow_apply_permission ?? false,
+  content: '',
+  resource_url: '',
+  authMarkdownHtml: '',
+  markdownHtml: '',
+});
 
 const active = ref('doc');
-const curComponent = ref<IDocCom>({
-  id: 0,
-  name: '',
-  description: '',
-  method: '',
-  path: '',
-  verified_user_required: false,
-  verified_app_required: false,
-  resource_perm_required: false,
-  allow_apply_permission: false,
-  labels: [],
-  content: '',
-  innerHtml: '',
-  markdownHtml: '',
-  authMarkdownHtml: '',
-  resource_url: '',
-  is_deprecated: false,
-  deprecated_note: '',
-});
-const curApigw = ref<Partial<IGatewayDocsDetail>>({
-  name: '',
-  maintainers: [],
-});
+const curComponent = ref<IDocCom>(createComponentState(resource));
 const curDocUpdated = ref('');
-const sdkMarkdownHtml = ref('');
 const renderHtmlIndex = ref(0);
 const componentContentRef = useTemplateRef<HTMLElement>('componentContentRef');
 const markdownViewRef = useTemplateRef<HTMLElement>('markdownViewRef');
 
 useMarkdownTables(markdownViewRef);
 
+const resolvedGatewayId = computed(() => gatewayId ?? gatewayStore.currentGateway?.id ?? 0);
+const resolvedStageId = computed(() => stageId ?? 0);
+const resolvedResourceId = computed(() => resourceId ?? resource?.id ?? 0);
+
 // 请求方法统一大写，用于调用地址徽标展示
 const curMethod = computed(() => (curComponent.value.method || '').toUpperCase());
+
+// 与文档中心保持一致的蓝鲸认证 V2 展示逻辑
+const isResourceAuthV2 = computed(() => gatewayStore.isResourceAuthV2);
+const docAuthConfig = computed<Partial<IAuthConfig>>(() => ({
+  auth_verified_required: Boolean(curComponent.value.verified_user_required),
+  app_verified_required: Boolean(curComponent.value.verified_app_required),
+  resource_perm_required: Boolean(curComponent.value.resource_perm_required),
+  oauth2_personal_client_enabled: Boolean(curComponent.value.oauth2_personal_client_enabled),
+  oauth2_public_client_enabled: Boolean(curComponent.value.oauth2_public_client_enabled),
+}));
+const authTypeLabel = computed(() => getAuthTypeLabel(docAuthConfig.value, t, isResourceAuthV2.value));
+const authTypeTagTheme = computed<'success' | 'info' | 'warning' | undefined>(() => {
+  if (isAuthConfigEmpty(docAuthConfig.value)) return 'warning';
+  const kind = getAuthKind(docAuthConfig.value);
+  if (kind === 'user') return 'success';
+  if (kind === 'app') return 'info';
+  return undefined;
+});
+const userAuthMethods = computed(() => getUserAuthMethodLabels(docAuthConfig.value, t));
+const showV2ResourcePerm = computed(() => canConfigureResourcePerm(docAuthConfig.value));
+// 优先使用接口返回的 resource_perm_required，兼容历史只传 allow_apply_permission 的调用方
+const isAppPermRequired = computed(() => {
+  if (!curComponent.value.verified_app_required) {
+    return false;
+  }
+  if (curComponent.value.resource_perm_required !== undefined) {
+    return Boolean(curComponent.value.resource_perm_required);
+  }
+  return Boolean(curComponent.value.allow_apply_permission);
+});
 
 // 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开
 const { md } = createMarkdownRenderer();
@@ -246,89 +359,59 @@ onUnmounted(() => {
   componentContentRef.value?.removeEventListener('click', handleCopyClick);
 });
 
-const getApigwAPIDetail = async () => {
-  curApigw.value = await getDocsGatewayDetail(gatewayStore.currentGateway?.name ?? '', { source: 'api_debug' });
-};
+let requestSeq = 0;
 
-const getApigwResourceDetail = async () => {
-  const query = {
-    limit: 10000,
-    offset: 0,
-  };
-  const res = await getReleasedStageResources(gatewayStore.currentGateway?.id ?? 0, stageId, query);
-
-  const match = res?.find((item) => {
-    return item.name === resourceName;
-  });
-  if (match) {
+const getApigwResourceDoc = async (seq: number) => {
+  if (!resolvedGatewayId.value || !resolvedStageId.value || !resolvedResourceId.value) {
+    return;
+  }
+  try {
+    const res = await getReleasedResourceDoc(
+      resolvedGatewayId.value,
+      resolvedStageId.value,
+      resolvedResourceId.value,
+    );
+    if (seq !== requestSeq) return;
+    const {
+      content,
+      method,
+      resource_url,
+      auth_content,
+      body_content,
+    } = res;
+    // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
+    const isSplitDoc = Boolean(resource_url || auth_content || body_content);
     curComponent.value = {
       ...curComponent.value,
-      ...match,
-      description: match.description ?? '',
-      labels: match.labels.map(label => (typeof label === 'string'
-        ? {
-          id: 0,
-          name: label,
-        }
-        : label)),
+      content,
+      method: method || curComponent.value.method,
+      resource_url: resource_url || '',
+      authMarkdownHtml: md.render(auth_content || ''),
+      markdownHtml: md.render(isSplitDoc ? (body_content || '') : (content || '')),
     };
+    curDocUpdated.value = res.updated_time ?? '';
+    renderHtmlIndex.value += 1;
+  }
+  catch {
+    if (seq === requestSeq) {
+      curComponent.value = {
+        ...curComponent.value,
+        content: '',
+        resource_url: '',
+        authMarkdownHtml: '',
+        markdownHtml: '',
+      };
+      curDocUpdated.value = '';
+      renderHtmlIndex.value += 1;
+    }
   }
 };
 
-const getApigwResourceDoc = async () => {
-  const query = {
-    stage_name: stageName,
-    source: 'api_debug',
-  };
-  const res = await getDocsResourceDoc(gatewayStore.currentGateway?.name ?? '', resourceName, query);
-  const {
-    content,
-    method,
-    resource_url,
-    auth_content,
-    body_content,
-  } = res;
-  // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
-  const isSplitDoc = Boolean(resource_url || auth_content || body_content);
-  curComponent.value.content = content;
-  curComponent.value.method = method || curComponent.value.method;
-  curComponent.value.resource_url = resource_url || '';
-  curComponent.value.authMarkdownHtml = md.render(auth_content || '');
-  curComponent.value.markdownHtml = md.render(isSplitDoc ? (body_content || '') : (content || ''));
-  renderHtmlIndex.value += 1;
-  curDocUpdated.value = res.updated_time ?? '';
-};
-
-const getApigwResourceSDK = async () => {
-  const query: IDocsGatewaysSdksUsageExampleReadQuery = {
-    language: 'python',
-    stage_name: stageName,
-    resource_name: resourceName,
-    source: 'api_debug',
-  };
-  const res = await getDocsSDKUsageExample(gatewayStore.currentGateway?.name ?? '', query);
-  const { content } = res;
-  sdkMarkdownHtml.value = md.render(content);
-};
-
-// const getApigwSDK = async (language: string) => {
-// const query = {
-//   limit: 10000,
-//   offset: 0,
-//   language,
-// };
-// const res = await getApigwSDKDocs(gatewayStore.currentGateway?.name, query);
-// sdks.value = res;
-// const match = sdks.value?.find(item => item?.stage?.name === stageName);
-// curSdk.value = match || {};
-// getApigwResourceSDK();
-// };
-
 const init = () => {
-  getApigwAPIDetail();
-  getApigwResourceDetail();
-  getApigwResourceDoc();
-  getApigwResourceSDK();
+  const seq = ++requestSeq;
+  curComponent.value = createComponentState(resource);
+  curDocUpdated.value = '';
+  getApigwResourceDoc(seq);
 };
 
 defineExpose({ init });
@@ -382,6 +465,11 @@ h3 {
   :deep(.bk-tab-content) {
     padding-top: 20px;
   }
+}
+
+.doc-meta-label {
+  cursor: default;
+  border-bottom: 1px dashed var(--ag-text-muted);
 }
 
 .component-content {

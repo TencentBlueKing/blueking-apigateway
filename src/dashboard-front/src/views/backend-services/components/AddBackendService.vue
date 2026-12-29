@@ -28,9 +28,9 @@
       <template #header>
         <div class="custom-side-header">
           <div class="title">
-            {{ editId ? t('编辑后端服务') : t('新建后端服务') }}
+            {{ currentEditId ? t('编辑后端服务') : t('新建后端服务') }}
           </div>
-          <template v-if="editId">
+          <template v-if="currentEditId">
             <span />
             <div class="subtitle">
               {{ baseInfo.name }}
@@ -50,7 +50,7 @@
             class="mb-12px"
           />
           <BkAlert
-            v-if="editId && isPublish"
+            v-if="currentEditId && isPublish"
             :title="
               t('如果环境和资源已经发布，服务配置修改后，将立即对所有已发布资源生效')
             "
@@ -93,7 +93,7 @@
                       <BkInput
                         ref="nameRef"
                         v-model="baseInfo.name"
-                        :disabled="Boolean(editId) || disabled"
+                        :disabled="Boolean(currentEditId) || disabled"
                         :placeholder="
                           t('请输入 1-20 字符的字母、数字、连字符(-)，以字母开头')
                         "
@@ -461,6 +461,8 @@ const stageList = ref<IExtractApiReturn<typeof getStageList>>([]);
 const stageConfigRef = ref<Array<IStageConfigFormInstance | null>>([]);
 const isPublish = ref(false);
 const isSaveLoading = ref(false);
+const currentEditId = shallowRef(0);
+let showRequestSeq = 0;
 const nameRef = useTemplateRef<InstanceType<typeof Input> & { focus: () => void }>('nameRef');
 const baseInfoEl = useTemplateRef<InstanceType<typeof Form> & IFormMethod>(
   'baseInfoRef',
@@ -641,7 +643,7 @@ const handleCancel = () => {
 };
 
 const handleConfirm = async () => {
-  const backendId = editId;
+  const backendId = currentEditId.value;
   const backendDetail = curServiceDetail.value;
   if (backendId && !backendDetail) {
     return;
@@ -679,6 +681,23 @@ const handleConfirm = async () => {
       }
     }
     return;
+  }
+  if (featureFlagStore.flags.ENABLE_HEALTH_CHECK) {
+    for (let index = 0; index < stageConfig.value.length; index++) {
+      const healthCheck = healthChecksRef.value?.[index];
+      if (healthCheck && !await healthCheck.validate()) {
+        if (!activeKey.value.includes('stage-config')) {
+          activeKey.value.push('stage-config');
+        }
+        const stageId = stageConfig.value[index]?.id;
+        if (stageId !== undefined && !activeIndex.value.includes(stageId)) {
+          activeIndex.value.push(stageId);
+        }
+        await nextTick();
+        healthCheck.scrollIntoView();
+        return;
+      }
+    }
   }
   const finalConfigs = stageConfig.value.map((item, index): IStandardBackendConfigInput => {
     const config: IStandardBackendConfigInput = {
@@ -812,10 +831,10 @@ const getStageListData = async () => {
   stageList.value = [...res];
 };
 
-const getInfo = async (backendId: number) => {
+const getInfo = async (backendId: number, seq: number) => {
   const { configs, ...detail } = await getBackendServiceDetail(apigwId.value, backendId);
   if (
-    editId !== backendId
+    seq !== showRequestSeq
     || detail.kind === 'ai'
     || !configs.every((config): config is IStandardBackendConfigOutput => 'hosts' in config)
   ) {
@@ -879,19 +898,31 @@ const handleHashOnKeyChange = (config: {
   }
 };
 
-const show = async () => {
-  const backendId = editId;
+const show = async (targetId?: number) => {
+  const seq = ++showRequestSeq;
+  // 兼容未传 targetId 的旧调用方：等待父组件 prop 刷新后再读取 editId
+  if (targetId === undefined) {
+    await nextTick();
+    if (seq !== showRequestSeq) {
+      return;
+    }
+  }
+  const backendId = targetId !== undefined ? targetId : editId;
+  currentEditId.value = backendId;
   await getStageListData();
-  if (editId !== backendId) {
+  if (seq !== showRequestSeq) {
     return;
   }
   if (backendId) {
-    if (!await getInfo(backendId)) {
+    if (!await getInfo(backendId, seq)) {
       return;
     }
   }
   else {
     setInit();
+  }
+  if (seq !== showRequestSeq) {
+    return;
   }
   sliderConfig.isShow = true;
 };

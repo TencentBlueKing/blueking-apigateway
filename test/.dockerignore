@@ -1,2 +1,4 @@
 cases/environments/*
 !cases/environments/dev.bru
+l4/.build/
+cases/data_*.dat

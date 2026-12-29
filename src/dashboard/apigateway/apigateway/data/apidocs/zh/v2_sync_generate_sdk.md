@@ -15,8 +15,8 @@
 | 参数名称         | 参数类型      | 必选 | 描述                                                     |
 | ---------------- | ------------- | ---- | -------------------------------------------------------- |
 | resource_version | string        | 是   | 资源版本的版本号                                         |
-| languages        | array[string] | 否   | 需要生成SDK的语言列表，可选值：python，默认为 python SDK |
-| version          | string        | 否   | SDK 版本号，需符合 SemVer；未设置时，将使用资源版本的版本号 |
+| languages        | array[string] | 否   | 需要生成 SDK 的语言列表，支持 `python`、`golang`、`java`，默认只生成 Python SDK |
+| version          | string        | 否   | SDK 版本号，须符合 SemVer 规范。省略或传空字符串时使用资源版本号 |
 
 ### 请求参数示例
 

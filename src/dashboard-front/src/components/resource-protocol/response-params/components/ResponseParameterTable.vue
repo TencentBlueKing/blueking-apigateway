@@ -20,6 +20,7 @@
   <div
     class="response-parameter-table"
     :class="{ 'is-readonly': readonly }"
+    :style="tableStyle"
   >
     <div class="response-parameter-table__scroll">
       <table>
@@ -63,7 +64,7 @@
             >
               <div
                 class="field-name"
-                :style="{ paddingLeft: (12 + item.depth * 22) + 'px' }"
+                :style="{ paddingLeft: `${getSchemaFieldIndent(item.depth)}px` }"
               >
                 <span
                   class="type-icon"
@@ -71,12 +72,14 @@
                 >
                   {{ getTypeInitial(item.row.type) }}
                 </span>
-                <span
+                <BkOverflowTitle
                   v-if="readonly || item.isRoot || item.isArrayItem"
-                  class="readonly-value field-name__text"
+                  class="field-name__text"
+                  type="tips"
+                  resizeable
                 >
                   {{ getFieldName(item) }}
-                </span>
+                </BkOverflowTitle>
                 <BkInput
                   v-else
                   v-model="item.row.name"
@@ -145,7 +148,10 @@
                 v-if="readonly"
                 class="readonly-value"
               >
-                <BkOverflowTitle type="tips">
+                <BkOverflowTitle
+                  type="tips"
+                  resizeable
+                >
                   {{ item.row.description || '--' }}
                 </BkOverflowTitle>
               </div>
@@ -217,7 +223,11 @@
 </template>
 
 <script lang="ts" setup>
-import { schemaFieldTypeLabel } from '../../schema-fields';
+import {
+  getSchemaFieldIndent,
+  getSchemaNameColumnMinWidth,
+  schemaFieldTypeLabel,
+} from '../../schema-fields';
 import FieldSettingsPopover from '../../request-params/components/FieldSettingsPopover.vue';
 import {
   createResponseField,
@@ -251,7 +261,24 @@ const emit = defineEmits<IEmits>();
 
 const { t } = useI18n();
 
+const BASE_NAME_COLUMN_WIDTH = 260;
+const BASE_EDITABLE_TABLE_MIN_WIDTH = 760;
+const BASE_READONLY_TABLE_MIN_WIDTH = 560;
+const EDITABLE_OTHER_COLUMNS_MIN_WIDTH = 160 + 126 + 200; // 类型列 + 操作列 + 说明列保底宽度
+const READONLY_OTHER_COLUMNS_MIN_WIDTH = 150 + 180; // 类型列 + 说明列保底宽度
+
 const flatRows = computed(() => flattenResponseFields(root.value));
+const maxDepth = computed(() => flatRows.value.reduce((max, item) => Math.max(max, item.depth), 0));
+const nameColumnWidth = computed(() => getSchemaNameColumnMinWidth(maxDepth.value, BASE_NAME_COLUMN_WIDTH));
+const tableMinWidth = computed(() => {
+  const baseTableMinWidth = readonly ? BASE_READONLY_TABLE_MIN_WIDTH : BASE_EDITABLE_TABLE_MIN_WIDTH;
+  const otherColumnsMinWidth = readonly ? READONLY_OTHER_COLUMNS_MIN_WIDTH : EDITABLE_OTHER_COLUMNS_MIN_WIDTH;
+  return Math.max(baseTableMinWidth, nameColumnWidth.value + otherColumnsMinWidth);
+});
+const tableStyle = computed(() => ({
+  '--name-column-width': `${nameColumnWidth.value}px`,
+  '--table-min-width': `${tableMinWidth.value}px`,
+}));
 
 /** 获取字段展示名，并为根节点和数组元素提供固定名称。 */
 const getFieldName = (item: IFlatResponseFieldRow) => {
@@ -357,13 +384,9 @@ const removeField = (item: IFlatResponseFieldRow) => {
 
   table {
     width: 100%;
-    min-width: 760px;
+    min-width: var(--table-min-width, 760px);
     table-layout: fixed;
     border-collapse: collapse;
-  }
-
-  &.is-readonly table {
-    min-width: 560px;
   }
 
   th,
@@ -402,7 +425,7 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   .name-column {
-    width: 36%;
+    width: var(--name-column-width, 260px);
     padding-left: 0;
   }
 
@@ -411,10 +434,6 @@ const removeField = (item: IFlatResponseFieldRow) => {
   }
 
   &.is-readonly {
-    .name-column {
-      width: 38%;
-    }
-
     .type-column {
       width: 150px;
     }
@@ -427,7 +446,9 @@ const removeField = (item: IFlatResponseFieldRow) => {
     height: 44px;
 
     &__text {
+      flex: 1;
       min-width: 0;
+      line-height: 20px;
     }
 
     &__editor {
@@ -519,11 +540,8 @@ const removeField = (item: IFlatResponseFieldRow) => {
 
   .readonly-value {
     display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
     line-height: 20px;
-    word-break: break-all;
-    white-space: normal;
   }
 
   .row-actions {

@@ -17,10 +17,7 @@
  */
 
 <template>
-  <div
-    class="agent-market-categorize"
-    :style="{ maxHeight }"
-  >
+  <div class="agent-market-categorize">
     <div
       v-if="searchable"
       class="categorize-search pt-12px px-12px pb-8px"
@@ -28,7 +25,6 @@
       <BkInput
         v-model="keyword"
         type="search"
-        size="small"
         clearable
         :placeholder="t('搜索标签')"
       />
@@ -46,7 +42,14 @@
           </svg>
           <span class="categorize-text">{{ allLabel }}</span>
         </div>
-        <span class="categorize-count">{{ allCount }}</span>
+        <span class="categorize-count">
+          <span
+            v-if="allCountLoading"
+            class="count-loading"
+            aria-hidden="true"
+          />
+          <template v-else>{{ allCount }}</template>
+        </span>
       </div>
       <div
         v-for="item in filteredItems"
@@ -99,8 +102,8 @@ interface IProps {
   items: ICategorizeItem[]
   activeId: string
   allCount?: number | string
+  allCountLoading?: boolean
   searchable?: boolean
-  maxHeight?: string
 }
 
 const keyword = defineModel<string>('keyword', { default: '' });
@@ -108,8 +111,8 @@ const keyword = defineModel<string>('keyword', { default: '' });
 const {
   items,
   allCount = 0,
+  allCountLoading = false,
   searchable = false,
-  maxHeight = '',
 } = defineProps<IProps>();
 
 const emit = defineEmits<{
@@ -148,8 +151,6 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
 @use '@/styles/mixins' as *;
 
 .agent-market-categorize {
-  position: sticky;
-  top: 24px;
   box-sizing: border-box;
   display: flex;
   flex-shrink: 0;
@@ -157,6 +158,8 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
   align-self: flex-start;
   width: 200px;
   min-width: 200px;
+  min-height: 0;
+  max-height: 100%;
   overflow: hidden;
   background-color: var(--ag-bg-surface);
   border-radius: var(--ag-radius-sm);
@@ -171,6 +174,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
 
     @include custom-scrollbar;
   }
@@ -225,6 +229,7 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
       display: flex;
       gap: 0 4px;
       align-items: center;
+      justify-content: center;
       min-width: fit-content;
       height: 16px;
       padding: 0 6px;
@@ -232,6 +237,15 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
       color: var(--ag-text-secondary);
       background-color: var(--ag-bg-hover);
       border-radius: var(--ag-radius-lg);
+
+      .count-loading {
+        width: 10px;
+        height: 10px;
+        border: 1.5px solid var(--ag-border-color-light);
+        border-top-color: var(--ag-color-primary);
+        border-radius: var(--ag-radius-full);
+        animation: categorize-count-spin 0.8s linear infinite;
+      }
     }
 
     &.categorize-all {
@@ -258,6 +272,12 @@ const handleMouseenter = (e: MouseEvent, item: ICategorizeItem) => {
         height: 90px;
       }
     }
+  }
+}
+
+@keyframes categorize-count-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

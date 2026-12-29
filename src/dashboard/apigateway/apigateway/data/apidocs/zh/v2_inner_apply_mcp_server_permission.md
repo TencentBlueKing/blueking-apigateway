@@ -1,6 +1,6 @@
 ### 描述
 
-MCPServer 申请权限/批量申请权限
+为目标应用申请一个或多个 MCP Server 的访问权限。成功时返回 HTTP 200，单个申请也返回数组。
 
 ### 输入参数
 
@@ -8,8 +8,8 @@ MCPServer 申请权限/批量申请权限
 
 | 参数名称 | 参数类型 | 必选 | 描述 |
 |---|---|---|---|
-| target_app_code | string | 是 | 申请权限的应用，应与当前请求应用一致 |
-| mcp_server_ids | array[int] | 是 | MCPServer ID 列表，最多 50 个 |
+| target_app_code | string | 是 | 申请权限的目标应用编码 |
+| mcp_server_ids | array[int] | 是 | MCP Server ID 列表，至少 1 个，最多 50 个 |
 | applied_by | string | 是 | 申请人 |
 | reason | string | 是 | 申请理由 |
 
@@ -18,7 +18,7 @@ MCPServer 申请权限/批量申请权限
 ```json
 {
   "target_app_code": "test-app",
-  "mcp_server_ids": [1, 2],
+  "mcp_server_ids": [1],
   "applied_by": "admin",
   "reason": "test"
 }
@@ -53,5 +53,5 @@ MCPServer 申请权限/批量申请权限
 | record_id | int | 申请记录 ID |
 | bk_app_code | string | 蓝鲸应用 ID |
 | mcp_server_id | int | MCPServer ID |
-| itsm_ticket_id | string | 关联的 ITSM 工单 ID |
+| itsm_ticket_id | string | 关联的 ITSM 工单 ID，未关联时为空字符串 |
 | approval_url | string | 权限审批 URL；当存在 ITSM 工单时返回 ITSM 单据中心链接，否则返回 MCPServer 权限审批页 URL |

@@ -4,6 +4,13 @@ Check the owning Open, Inner or Sync route and its permissions. Similar gateway
 URLs serve different callers. Test affected query bounds, visibility, lookup
 scope, response shape and permissions.
 
+## E2E coverage
+
+When adding or removing a v2 API, update the
+[Bruno E2E suite](../../../../../../test/README.md#api-v2-业务回归) in the same change.
+Match by HTTP method and path. Add or remove the corresponding `.bru` request,
+its `requests.js` mapping and its steps in `plan.js` or `integrations.js`.
+
 ## Lists and lookup
 
 - Preserve existing response shapes. Inner permission resources and Open MCP

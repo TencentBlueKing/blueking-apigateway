@@ -494,16 +494,11 @@ export const useResourceFilters = (options: IUseResourceFiltersOptions) => {
   let lastDispatchedQueryKey = '';
 
   const authFilterOptions = computed(() => getResourceAuthFilterOptions(t));
-  const authTypeFilterList = computed(() => [
-    {
-      label: 'All',
-      checkAll: true,
-    },
-    ...authFilterOptions.value.map(item => ({
+  const authTypeFilterList = computed(() =>
+    authFilterOptions.value.map(item => ({
       label: item.name,
       value: item.id,
-    })),
-  ]);
+    })));
 
   const searchData = computed<ISearchItem[]>(() => [
     {

@@ -46,6 +46,9 @@ HEADER_BKAPI_AUTHORIZATION = "X-Bkapi-Authorization"
 # release gateway interval
 RELEASE_GATEWAY_INTERVAL_SECOND = 15
 
+# bk app code
+APP_CODE_PATTERN = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+
 # 网关名正则
 GATEWAY_NAME_PATTERN = re.compile(r"^[a-z][a-z0-9-]{2,29}$")
 

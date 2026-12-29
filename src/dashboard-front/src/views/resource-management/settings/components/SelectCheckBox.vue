@@ -93,7 +93,8 @@
             @click="stopEvent"
             @change="(v: string, e: Event) => handleChange(option, v, e)"
             @blur="stopEvent"
-            @enter="() => updateOption(option)"
+            @keydown="(v: string, e: KeyboardEvent) => handleEditInputKeydown(option, v, e)"
+            @enter="(v: string, e: KeyboardEvent) => handleEditInputEnter(option, v, e)"
           />
         </div>
       </template>
@@ -106,19 +107,26 @@
         >
           <BkInput
             ref="inputRef"
-            v-model="optionName"
+            :model-value="optionName"
             class="w-95%!"
             size="small"
+            :disabled="isAddingOption"
             :placeholder="t('请输入标签，enter保存')"
-            @enter="addOption"
+            @update:model-value="handleOptionNameUpdate"
+            @compositionstart="handleCompositionStart"
+            @compositionend="handleCompositionEnd"
+            @keydown="handleAddInputKeydown"
+            @enter="handleAddInputEnter"
           />
         </div>
         <div
           v-else
-          class="flex items-center justify-center color-#63656e cursor-pointer"
+          class="flex items-center justify-center color-#63656e"
+          :class="isAddingOption ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'"
         >
           <div
             class="flex items-center justify-center"
+            :aria-disabled="isAddingOption"
             @click="handleShowEdit"
           >
             <AgIcon
@@ -158,7 +166,7 @@ interface IProps {
 }
 
 const {
-  modelValue = [],
+  modelValue = undefined,
   curSelectLabelIds = [],
   // 当前选中的label
   resourceId = 0,
@@ -181,10 +189,12 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const gatewayId = useRouteParams('id', 0, { transform: Number });
 
-const curLabelIds = ref<number[]>([...curSelectLabelIds]);
+const curLabelIds = ref<number[]>([...(modelValue !== undefined ? modelValue : curSelectLabelIds)]);
 const curLabelIdsbackUp = ref<number[]>([...curLabelIds.value]);
-const showEdit = ref(false);
-const optionName = ref('');
+const showEdit = shallowRef(false);
+const optionName = shallowRef('');
+const isComposing = shallowRef(false);
+const isAddingOption = shallowRef(false);
 const inputRef = useTemplateRef<IBkInputInstance>('inputRef');
 const selectRef = useTemplateRef<{ showPopover?: () => void }>('selectRef');
 // eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref
@@ -194,35 +204,79 @@ const isIconClick = ref(false); // 是否点击了icon
 const _forceFocus = ref(forceFocus);
 const isUpdatingOption = ref(false);
 
+const isSameIdArray = (a: number[], b: number[]) => (
+  a.length === b.length && a.every((id, index) => id === b[index])
+);
+
 // 相同的标签
 const isSameLabels = computed(() => {
-  const curLabelIdsString = JSON.stringify(curLabelIds.value.sort());
-  const curLabelIdsbackUpString = JSON.stringify(curLabelIdsbackUp.value.sort());
+  const curLabelIdsString = JSON.stringify([...curLabelIds.value].sort((a, b) => a - b));
+  const curLabelIdsbackUpString = JSON.stringify([...curLabelIdsbackUp.value].sort((a, b) => a - b));
   return curLabelIdsString === curLabelIdsbackUpString;
 });
 
-// 赋值给select curLabelIds
+// 受控模式（传入 v-model）：同步外部已选标签 ID（含资源详情延迟挂载后的初始值与清空场景）
 watch(
   () => modelValue,
-  () => {
-    if (modelValue.length) {
-      curLabelIds.value = modelValue;
+  (newValue) => {
+    if (newValue === undefined) {
+      return;
+    }
+    if (!isSameIdArray(curLabelIds.value, newValue)) {
+      curLabelIds.value = [...newValue];
     }
   },
+  {
+    immediate: true,
+    deep: true,
+  },
+);
+
+// 非受控内联编辑模式（仅传 curSelectLabelIds）：外部切换标签初始值时同步选中态与对比基线
+watch(
+  () => curSelectLabelIds,
+  (newValue) => {
+    if (modelValue !== undefined) {
+      return;
+    }
+    const nextIds = newValue ?? [];
+    if (!isSameIdArray(curLabelIds.value, nextIds)) {
+      curLabelIds.value = [...nextIds];
+    }
+    if (!isSameIdArray(curLabelIdsbackUp.value, nextIds)) {
+      curLabelIdsbackUp.value = [...nextIds];
+    }
+  },
+  { deep: true },
 );
 
 watch(
   () => curLabelIds.value,
   () => {
-    emit('update:modelValue', curLabelIds.value || []);
+    if (modelValue !== undefined) {
+      emit('update:modelValue', curLabelIds.value || []);
+    }
   },
+  { deep: true },
 );
 
-//
+const resetAddInput = () => {
+  showEdit.value = false;
+  optionName.value = '';
+  isComposing.value = false;
+};
+
+// 仅在新增输入框处于编辑态时同步输入值，避免 v-if 卸载聚焦输入框触发原生 change 回写旧值
+const handleOptionNameUpdate = (value: string | number) => {
+  if (!showEdit.value) {
+    return;
+  }
+  optionName.value = String(value ?? '');
+};
+
 const handleToggle = async (v: boolean) => {
   if (!v) {
-    showEdit.value = false;
-    optionName.value = '';
+    resetAddInput();
     // 面板收起后去掉强制 focus 态
     _forceFocus.value = false;
   }
@@ -256,26 +310,108 @@ const handleToggle = async (v: boolean) => {
   }, 500);
 };
 
+// 跟踪输入法合成状态，避免 IME 上屏后 BkInput 未同步 modelValue 导致回车读到空串
+const handleCompositionStart = () => {
+  isComposing.value = true;
+};
+
+const handleCompositionEnd = (e: CompositionEvent) => {
+  isComposing.value = false;
+  if (!showEdit.value) {
+    return;
+  }
+  const target = e.target as HTMLInputElement | null;
+  if (target && typeof target.value === 'string') {
+    optionName.value = target.value;
+  }
+};
+
 // 新增标签
-const addOption = async () => {
-  const optionNameTmp = optionName.value.trim();
-  if (optionNameTmp) {
-    const ret = await createLabel(gatewayId.value, { name: optionNameTmp });
+const addOption = async (value?: string, e?: KeyboardEvent) => {
+  if (e?.isComposing || isComposing.value || isAddingOption.value) {
+    return;
+  }
+  const rawName = typeof value === 'string' ? value : optionName.value;
+  const optionNameTmp = rawName.trim();
+  if (!optionNameTmp) {
+    return;
+  }
+  const currentGatewayId = gatewayId.value;
+  isAddingOption.value = true;
+  try {
+    let ret: { id: number };
+    try {
+      ret = await createLabel(currentGatewayId, { name: optionNameTmp });
+    }
+    catch {
+      // 创建标签接口失败提示由全局拦截器处理，保留当前输入方便用户修改重试
+      return;
+    }
+
     Message({
       message: t('标签新建成功'),
       theme: 'success',
       width: 'auto',
     });
-    optionName.value = '';
+    // 创建成功后立即退出编辑态并清空输入，防止卸载时原生 change 写回旧标签名
+    resetAddInput();
+
     if (curLabelIds.value.length < 10 && !bathEdit) {
-      curLabelIds.value.push(ret.id);
-      if (!isAdd) {
-        await updateResourceLabels(gatewayId.value, resourceId, { label_ids: curLabelIds.value });
+      const nextLabelIds = curLabelIds.value.includes(ret.id)
+        ? [...curLabelIds.value]
+        : [...curLabelIds.value, ret.id];
+      if (isAdd) {
+        curLabelIds.value = nextLabelIds;
+      }
+      else {
+        try {
+          await updateResourceLabels(currentGatewayId, resourceId, { label_ids: nextLabelIds });
+          if (!curLabelIds.value.includes(ret.id)) {
+            curLabelIds.value = [...curLabelIds.value, ret.id];
+          }
+        }
+        catch {
+          // 资源标签关联失败提示由全局拦截器处理，不写入本地选中态，但仍触发 added 刷新已创建的标签列表
+        }
       }
     }
     emit('added', ret.id);
   }
-  showEdit.value = false;
+  finally {
+    isAddingOption.value = false;
+  }
+};
+
+const handleAddInputEnter = (value: string, e?: KeyboardEvent) => {
+  addOption(value, e);
+};
+
+// BkInput 内置仅识别主键盘 Enter，补充兼容小键盘 NumpadEnter
+const handleAddInputKeydown = (value: string, e?: KeyboardEvent) => {
+  if (e?.code === 'NumpadEnter' && !e.isComposing && !isComposing.value) {
+    e.preventDefault();
+    addOption(value, e);
+  }
+};
+
+const handleEditInputEnter = (option: ILabelOption, value: string, e?: KeyboardEvent) => {
+  if (e?.isComposing) {
+    return;
+  }
+  if (typeof value === 'string') {
+    option.name = value;
+  }
+  updateOption(option);
+};
+
+const handleEditInputKeydown = (option: ILabelOption, value: string, e?: KeyboardEvent) => {
+  if (e?.code === 'NumpadEnter' && !e.isComposing) {
+    e.preventDefault();
+    if (typeof value === 'string') {
+      option.name = value;
+    }
+    updateOption(option);
+  }
 };
 
 const handleChange = async (option: ILabelOption, v: string, e: Event) => {
@@ -329,6 +465,11 @@ const updateOption = async (option: ILabelOption) => {
 
 // 展示新建标签input
 const handleShowEdit = () => {
+  if (isAddingOption.value) {
+    return;
+  }
+  optionName.value = '';
+  isComposing.value = false;
   showEdit.value = true;
   setTimeout(() => {
     inputRef.value?.focus?.();

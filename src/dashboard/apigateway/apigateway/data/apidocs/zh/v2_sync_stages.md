@@ -1,6 +1,10 @@
 ### 描述
 
-同步网关环境，如果环境不存在，创建环境，如果已存在，则更新。
+同步网关环境。环境不存在时创建，已存在时更新。
+
+- 普通网关必须提供 `backends`，不能传 `ai_backends`。
+- AI 网关创建环境时，`backends` 和 `ai_backends` 至少提供一项。更新时可以只修改环境信息。
+- 两个列表只要传入就不能为空。下方同时配置两类后端的示例适用于 AI 网关。
 
 
 ### 输入参数
@@ -19,7 +23,7 @@
 | `description`    | string         | 否   | 中文描述（例如 `"预发布环境"`）                                      |
 | `description_en`| string         | 否   | 英文描述（例如 `"Staging Env"`）                                     |
 | `vars`           | object         | 否   | 环境变量（键值对均为字符串类型，示例：`{ "api_sub_path": "/test" }`）|
-| `backends`       | array[object]  | 否   | 普通后端服务配置列表，参考下方 **backends 参数说明**                 |
+| `backends`       | array[object]  | 条件必填 | 普通网关必填，参考下方 **backends 参数说明** |
 | `ai_backends`    | array[object]  | 否   | 模型服务配置列表，仅 AI 网关支持                                    |
 | `plugin_configs` | array[object]  | 否   | 插件配置列表，参考下方 **plugin_configs 参数说明**                   |
 
@@ -38,15 +42,22 @@ config 参数说明（属于 backends）
 | 参数名称        | 参数类型       | 必选 | 描述                                                                 |
 | --------------- | -------------- | ---- | -------------------------------------------------------------------- |
 | `timeout`       | integer        | 是   | 超时时间（单位：秒，例如 `60`）                                      |
-| `loadbalance`   | string         | 是   | 负载均衡类型，可选值：`roundrobin`                                   |
-| `hosts`         | array[object]  | 是   | 后端服务地址列表，参考下方 **hosts 参数说明**                        |
+| `loadbalance` | string | 是 | 支持 `roundrobin`、`weighted-roundrobin`、`chash`、`ewma`、`least_conn` |
+| `hash_on` | string | 条件必填 | `chash` 必填，支持 `vars`、`header`、`cookie`、`vars_combinations` |
+| `key` | string | 条件必填 | `chash` 必填。使用 `vars_combinations` 时须以 `$` 开头 |
+| `checks` | object | 否 | 健康检查，可传 `null`。配置时须提供主动检查 `active`，可选被动检查 `passive` |
+| `hosts` | array[object] | 是 | 至少提供一个后端服务地址，参考下方 **hosts 参数说明** |
+
+主动和被动检查均支持 `type`（默认 `http`，也支持 `https`、`tcp`）、`healthy` 和 `unhealthy`。主动检查还支持 `timeout`（秒）、`concurrency`（1 至 100）、`http_path` 和 `https_verify_certificate`。
+
+健康判定可设置成功次数 `successes`，异常判定可设置 `http_failures`、`tcp_failures`、`timeouts`。两类判定均可设置 `http_statuses`（200 至 599 的不重复状态码列表）。仅主动检查支持设置检查间隔 `interval`（秒）。
 
 hosts 参数说明（属于 config）
 
 | 参数名称  | 参数类型  | 必选 | 描述                                                               |
 | --------- | --------- | ---- | ------------------------------------------------------------------ |
 | `host`    | string    | 是   |以 http:// 或 https:// 开头的合法域名、service 地址或 ip:port |
-| `weight`  | integer   | 否   | 权重，取值范围 `1 ~ 100`（未提供时默认均衡分配）                   |
+| `weight` | integer | 条件必填 | 正整数。`roundrobin` 统一按 100 处理，其他负载均衡类型请显式传入权重 |
 
 ai_backends 参数说明
 

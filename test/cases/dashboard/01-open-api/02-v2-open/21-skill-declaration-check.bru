@@ -1,0 +1,46 @@
+meta {
+  name: openapi-v2-skill-declaration-check
+  type: http
+  seq: 21
+}
+
+post {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/open/skills/declaration/check/
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Bkapi-Authorization: {"bk_app_code": "{{bk_app_code}}", "bk_app_secret": "{{bk_app_secret}}"}
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    "Valid Skill declaration": (_context, assert, data, v, env, res) => {
+      assert(res.getBody()).to.eql({ data: {} });
+    },
+    "Skill declaration errors": ({ fields }, assert, data) => {
+      assert(data.error.details.map(item => item.field)).to.have.members(fields);
+      for (const item of data.error.details) {
+        assert(item.code).to.equal('INVALID_DECLARATION');
+        assert(item.file).to.equal('declaration.yaml');
+        assert(item.message).to.be.a('string').and.not.be.empty;
+      }
+    },
+    "Missing declaration parameter": (_context, assert, data) => {
+      assert(data.error.message).to.include('declaration');
+      assert(data.error.details).to.be.undefined;
+    },
+  });
+}

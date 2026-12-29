@@ -476,7 +476,10 @@ def get_cli_function_overview(lang: str = "ZH") -> list[dict]:
             {"service": "API Gateway", "title": "Discover All Gateways and Interfaces, Query Logs"},
             {
                 "service": "Monitor",
-                "title": "Log search, metric queries, alerts and events, traces and profiling, dashboards",
+                "title": (
+                    "Search logs, query metrics, alerts and events, analyze traces and performance profiles, "
+                    "and configure dashboards, alert rules, data collection, uptime checks and recording rules"
+                ),
             },
             {
                 "service": "AIDev",
@@ -500,7 +503,10 @@ def get_cli_function_overview(lang: str = "ZH") -> list[dict]:
             },
             {
                 "service": "SOPS",
-                "title": "Process templates, task execution, task queries, parameter filling, periodic tasks",
+                "title": (
+                    "Find projects, workflow templates and plugins, select execution schemes, set parameters, "
+                    "run tasks, check status and execution time, troubleshoot nodes and manage recurring tasks"
+                ),
             },
             {
                 "service": "NodeMan",
@@ -514,14 +520,26 @@ def get_cli_function_overview(lang: str = "ZH") -> list[dict]:
 
     return [
         {"service": "API 网关", "title": "发现所有网关及接口，查询日志"},
-        {"service": "监控平台", "title": "日志检索、指标查询、告警与事件、调用链与性能剖析、仪表盘"},
+        {
+            "service": "监控平台",
+            "title": (
+                "检索日志，查询指标、告警和事件，追踪调用链，剖析应用性能，"
+                "配置仪表盘、告警策略、数据采集、拨测任务和预计算规则"
+            ),
+        },
         {
             "service": "AIDev",
             "title": "空间、Skill、MCP、Prompt、智能体、知识库与知识文档、凭证与制品上传",
         },
         {"service": "配置平台", "title": "主机管理、业务拓扑、集群模块、动态分组、属性管理、关联查询"},
         {"service": "作业平台", "title": "脚本执行、文件分发、作业模板、定时任务、执行历史查询"},
-        {"service": "标准运维", "title": "流程模板、任务执行、任务查询、参数填充、周期任务"},
+        {
+            "service": "标准运维",
+            "title": (
+                "查找项目、流程模板和插件，选择执行方案，设置参数并运行任务，"
+                "查看任务状态和执行耗时，排查节点故障，管理周期任务"
+            ),
+        },
         {"service": "节点管理", "title": "Agent 安装、Agent 状态、插件管理、任务历史、云区域管理"},
         {"service": "开发者中心", "title": "创建应用、部署应用、查看访问地址"},
     ]

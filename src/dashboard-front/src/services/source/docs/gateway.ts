@@ -31,8 +31,6 @@ import type {
   IDocsGatewaysResourcesDocReadResponse,
   IDocsGatewaysResourcesListQuery,
   IDocsGatewaysResourcesListResponse,
-  IDocsGatewaysSdksUsageExampleReadQuery,
-  IDocsGatewaysSdksUsageExampleReadResponse,
   IDocsGatewaysStagesListQuery,
   IDocsGatewaysStagesListResponse,
   IDocsPermissionApplyInput,
@@ -53,7 +51,7 @@ export const getDocsGatewayList = (data: IDocsGatewaysListQuery = {}) =>
 /**
  * 获取网关文档详情
  * @param gatewayName 网关名称
- * @param data.source 访问来源，如 api_debug（在线调试）
+ * @param data 查询参数
  */
 export const getDocsGatewayDetail = (gatewayName: string, data: IDocsGatewaysReadQuery = {}) =>
   http.get<IDocsGatewaysReadResponse>(`${path}/${gatewayName}/`, data);
@@ -86,14 +84,6 @@ export const getDocsResourceDoc = (
  */
 export const getDocsStageList = (gatewayName: string, data: IDocsGatewaysStagesListQuery = {}) =>
   http.get<IDocsGatewaysStagesListResponse[]>(`${path}/${gatewayName}/stages/`, data);
-
-/**
- * 获取网关 SDK 的调用示例
- * @param gatewayName 网关名称
- * @param data 查询参数
- */
-export const getDocsSDKUsageExample = (gatewayName: string, data: IDocsGatewaysSdksUsageExampleReadQuery) =>
-  http.get<IDocsGatewaysSdksUsageExampleReadResponse>(`${path}/${gatewayName}/sdks/usage-example/`, data);
 
 /**
  * 从文档页申请当前资源的调用权限

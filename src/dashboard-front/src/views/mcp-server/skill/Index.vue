@@ -18,25 +18,48 @@
 
 <template>
   <div class="p-24px">
-    <div class="flex justify-between items-center mb-16px">
-      <BkButton
-        v-if="canManageSkill"
-        class="min-w-88px"
-        theme="primary"
-        @click="handleUpload"
-      >
-        {{ t('上传 Skill') }}
-      </BkButton>
-      <BkSearchSelect
-        v-model="searchValues"
-        class="w-420px bg-#fff"
-        clearable
-        unique-select
-        value-behavior="need-key"
-        :data="searchData"
-        :placeholder="t('搜索 Skill 名称、描述、标签')"
-      />
-    </div>
+    <McpServerToolbar
+      v-model:search-value="searchValues"
+      class="mb-16px"
+      :placeholder="t('搜索 Skill 名称、描述、标签')"
+      :search-data="searchData"
+      :is-show-publish-time="false"
+      :show-batch-copy="false"
+    >
+      <template #mcpServerBtn>
+        <BkButton
+          v-if="canManageSkill"
+          class="min-w-88px"
+          theme="primary"
+          @click="handleUpload"
+        >
+          {{ t('上传 Skill') }}
+        </BkButton>
+      </template>
+      <template #mcpServerTab>
+        <div class="flex mcp-server-tab">
+          <div
+            v-for="tab of SKILL_STATUS_TAB_LIST"
+            :key="tab.id"
+            v-bk-tooltips="{
+              content: archiveTip,
+              disabled: tab.id !== 'archived',
+              placement: 'bottom',
+            }"
+            class="flex items-center mcp-server-tab-item"
+            :class="{ 'is-active': tab.id === activeStatusTab }"
+            @click.stop="handleStatusTabChange(tab.id)"
+          >
+            <span
+              v-if="tab.id !== 'all'"
+              class="ag-dot mr-6px shrink-0 box-border border border-solid"
+              :class="tab.id === 'archived' ? 'border-#c4c6cc bg-#f5f7fa' : 'border-#2caf5e bg-#daf6e5'"
+            />
+            <div>{{ tab.name }}</div>
+          </div>
+        </div>
+      </template>
+    </McpServerToolbar>
     <div>
       <AgTable
         ref="tableRef"
@@ -53,7 +76,7 @@
             <AgTableEmpty
               :empty-type="hasSearch ? 'search-empty' : 'empty'"
               :title="hasSearch ? t('没有找到匹配的 Skill') : t('暂无 Skill')"
-              @clear-filter="searchValues = []"
+              @clear-filter="handleClearFilter"
             >
               <template #action>
                 <BkButton
@@ -81,10 +104,9 @@
 </template>
 
 <script setup lang="tsx">
-import { Message, SearchSelect } from 'bkui-vue';
-import type { ISearchItem } from 'bkui-vue/lib/search-select/utils';
+import { Message } from 'bkui-vue';
+import type { ISearchItem, ISearchValue } from 'bkui-vue/lib/search-select/utils';
 import { locale } from '@/locales';
-import type { ISearchSelect } from '@/types/common';
 import type { IGatewaySkillListItem, ISkillTag, SkillStatus } from '@/services/types/skill';
 import type { IGatewaySkillListQuery } from '@/services/types/gateway/skill';
 import { useGatewayRole } from '@/hooks/use-gateway-role';
@@ -99,14 +121,18 @@ import {
 import { useFeatureFlag } from '@/stores/useFeatureFlag';
 import { getRequestErrorMessage } from '@/utils/error';
 import { getSkillDisplayName } from '@/types/skill';
+import { SKILL_STATUS_TAB_LIST } from '@/constants';
 import AgOverflowTags from '@/components/base/ag-overflow-tags/Index.vue';
-import AgTable, { type ITableColumn } from '@/components/base/ag-table';
+import AgTable, {
+  type IAgTableInstance,
+  type ITableColumn,
+  type TableRow,
+} from '@/components/base/ag-table';
 import AgTableEmpty from '@/components/base/ag-table-empty/Index.vue';
-import type { Component } from 'vue';
+import McpServerToolbar from '@/components/mcp/mcp-server-toolbar/Index.vue';
 import UploadSlider from '@/views/mcp-server/skill/components/UploadSlider.vue';
 
-// bkui-vue@3.0.10 上游组件类型声明与运行时 props 存在偏差，以 Component 声明避免误报
-const BkSearchSelect: Component = SearchSelect;
+type SkillStatusFilter = (typeof SKILL_STATUS_TAB_LIST)[number]['id'];
 
 const { t } = useI18n();
 const route = useRoute();
@@ -116,22 +142,24 @@ const { currentRole } = useGatewayRole();
 
 const canManageSkill = computed(() => currentRole.value === 'administrator');
 
-const tableRef = useTemplateRef('tableRef');
+const tableRef = useTemplateRef<IAgTableInstance<IGatewaySkillListItem>>('tableRef');
 const uploadRef = useTemplateRef<InstanceType<typeof UploadSlider>>('uploadRef');
-const searchValues = ref<ISearchSelect[]>([]);
+const searchValues = ref<ISearchValue[]>([]);
 const tableData = ref([]);
 const tagOptions = ref<ISkillTag[]>([]);
+const activeStatusTab = ref<SkillStatusFilter>('all');
 
 const gatewayId = computed(() => Number(route.params.id));
-type SkillSearchField = Pick<IGatewaySkillListQuery, 'keyword' | 'status' | 'tag'>;
+type SkillSearchField = Pick<IGatewaySkillListQuery, 'keyword' | 'tag'>;
 type SkillSearchParser = (value: string) => SkillSearchField;
 
 // 搜索项 id 到查询参数的映射，新增筛选项时只需在此登记
 const SEARCH_PARSERS: Record<string, SkillSearchParser> = {
   keyword: value => ({ keyword: value }),
-  status: value => ({ status: value as SkillStatus }),
   tag: value => ({ tag: value }),
 };
+
+const archiveTip = computed(() => t('已归档的 Skill 不会在市场中展示，但是仍可正常使用。'));
 
 const searchParams = computed<IGatewaySkillListQuery>(() => searchValues.value.reduce<IGatewaySkillListQuery>(
   (params, option) => {
@@ -147,7 +175,12 @@ const searchParams = computed<IGatewaySkillListQuery>(() => searchValues.value.r
   },
   {},
 ));
-const hasSearch = computed(() => Object.values(searchParams.value).some(Boolean));
+// 状态分段筛选与关键词、标签组合生效，选中「全部」时不传 status
+const queryParams = computed<IGatewaySkillListQuery>(() => ({
+  ...searchParams.value,
+  ...(activeStatusTab.value === 'all' ? {} : { status: activeStatusTab.value }),
+}));
+const hasSearch = computed(() => Object.values(queryParams.value).some(Boolean));
 const searchData = computed<ISearchItem[]>(() => [
   {
     name: t('模糊搜索'),
@@ -165,22 +198,6 @@ const searchData = computed<ISearchItem[]>(() => [
       id: tag.name,
     })),
   },
-  {
-    name: t('状态'),
-    id: 'status',
-    placeholder: t('请选择状态'),
-    multiple: false,
-    children: [
-      {
-        name: t('使用中'),
-        id: 'published',
-      },
-      {
-        name: t('已归档'),
-        id: 'archived',
-      },
-    ],
-  },
 ]);
 
 const renderSkillStatus = (status: SkillStatus) => {
@@ -194,7 +211,15 @@ const renderSkillStatus = (status: SkillStatus) => {
           archived ? 'border-#c4c6cc bg-#f5f7fa' : 'border-#2caf5e bg-#daf6e5',
         ]}
       />
-      <span>{archived ? t('已归档') : t('使用中')}</span>
+      <span
+        class={archived ? 'underline decoration-dashed underline-offset-4' : ''}
+        v-bk-tooltips={{
+          content: archiveTip.value,
+          disabled: !archived,
+        }}
+      >
+        {archived ? t('已归档') : t('使用中')}
+      </span>
     </div>
   );
 };
@@ -206,37 +231,106 @@ const renderUserColumn = (value?: string) => (
     : <span>{value || '--'}</span>
 );
 
+const handleCellLeave = (row: TableRow<IGatewaySkillListItem>) => {
+  tableRef.value?.handleCellLeave({ row });
+};
+
+// 两行截断的说明文本无法复用 AgTable 的单行 truncate 检测，按实际渲染高度判断是否溢出
+const handleClampedCellEnter = (event: MouseEvent, row: TableRow<IGatewaySkillListItem>) => {
+  const element = event.currentTarget as HTMLElement | null;
+  if (!element) {
+    return;
+  }
+  const isOverflow = element.scrollHeight > element.clientHeight;
+  if (row.isOverflow !== isOverflow) {
+    row.isOverflow = isOverflow;
+  }
+};
+
 const columns = computed<ITableColumn<IGatewaySkillListItem>[]>(() => [
   {
-    title: 'ID',
+    title: t('ID / 名称'),
     colKey: 'skill_id',
-    ellipsis: true,
-    width: 264,
-    cell: (_h, { row }) => (
-      <span
-        class="color-#3a84ff cursor-pointer"
-        onClick={() => handleView(row.skill_id)}
-      >
-        {row.skill_id}
-      </span>
-    ),
+    width: 240,
+    ellipsis: false,
+    cell: (_h, { row }) => {
+      const displayName = getSkillDisplayName(row, locale.value);
+      return (
+        <div class="flex flex-col min-w-0">
+          <span
+            class="color-#3a84ff cursor-pointer truncate"
+            v-bk-tooltips={{
+              content: row.skill_id,
+              placement: 'top',
+              disabled: !row.isOverflow,
+              extCls: 'max-w-480px break-all',
+            }}
+            onClick={() => handleView(row.skill_id)}
+            onMouseenter={(e: MouseEvent) => {
+              tableRef.value?.handleCellEnter({
+                e,
+                row,
+              });
+            }}
+            onMouseleave={() => handleCellLeave(row)}
+          >
+            {row.skill_id}
+          </span>
+          <span
+            class="truncate"
+            v-bk-tooltips={{
+              content: displayName,
+              placement: 'top',
+              disabled: !row.isOverflow,
+              extCls: 'max-w-480px break-all',
+            }}
+            onMouseenter={(e: MouseEvent) => {
+              tableRef.value?.handleCellEnter({
+                e,
+                row,
+              });
+            }}
+            onMouseleave={() => handleCellLeave(row)}
+          >
+            {displayName}
+          </span>
+        </div>
+      );
+    },
   },
   {
-    title: t('名称'),
-    colKey: 'display_name',
-    ellipsis: true,
-    cell: (_h, { row }) => <span>{getSkillDisplayName(row, locale.value)}</span>,
+    title: t('状态'),
+    colKey: 'status',
+    width: 100,
+    ellipsis: false,
+    cell: (_h, { row }) => renderSkillStatus(row.status),
   },
   {
     title: t('说明'),
     colKey: 'description',
-    ellipsis: true,
-    cell: (_h, { row }) => <span>{row.description || '--'}</span>,
+    ellipsis: false,
+    cell: (_h, { row }) => (
+      <div class="w-full">
+        <div
+          class="line-clamp-2 break-words"
+          v-bk-tooltips={{
+            content: row.description,
+            placement: 'top',
+            disabled: !row.isOverflow,
+            extCls: 'max-w-480px break-all',
+          }}
+          onMouseenter={(e: MouseEvent) => handleClampedCellEnter(e, row)}
+          onMouseleave={() => handleCellLeave(row)}
+        >
+          {row.description || '--'}
+        </div>
+      </div>
+    ),
   },
   {
     title: t('标签'),
     colKey: 'tags',
-    width: 160,
+    width: 140,
     cell: (_h, { row }) => (
       row.tags?.length
         ? (
@@ -250,24 +344,18 @@ const columns = computed<ITableColumn<IGatewaySkillListItem>[]>(() => [
   {
     title: t('版本'),
     colKey: 'version',
-    width: 120,
-  },
-  {
-    title: t('状态'),
-    colKey: 'status',
-    width: 110,
-    cell: (_h, { row }) => renderSkillStatus(row.status),
+    width: 100,
   },
   {
     title: t('更新人'),
     colKey: 'updated_by',
-    width: 140,
+    width: 120,
     cell: (_h, { row }) => renderUserColumn(row.updated_by),
   },
   {
     title: t('更新时间'),
     colKey: 'updated_time',
-    width: 220,
+    width: 200,
   },
   {
     title: t('操作'),
@@ -370,12 +458,12 @@ const columns = computed<ITableColumn<IGatewaySkillListItem>[]>(() => [
   },
 ]);
 
-const getList = () => tableRef.value?.fetchData({ ...searchParams.value }, { resetPage: true });
+const getList = () => tableRef.value?.fetchData({ ...queryParams.value }, { resetPage: true });
 
 const getTableData = (params: IGatewaySkillListQuery = {}) =>
   getSkillList(gatewayId.value, {
     ...params,
-    ...searchParams.value,
+    ...queryParams.value,
   });
 
 const getTagOptions = async () => {
@@ -389,6 +477,18 @@ const getTagOptions = async () => {
 
 const handleUpload = () => {
   uploadRef.value?.show();
+};
+
+const handleStatusTabChange = (status: SkillStatusFilter) => {
+  if (activeStatusTab.value === status) {
+    return;
+  }
+  activeStatusTab.value = status;
+};
+
+const handleClearFilter = () => {
+  activeStatusTab.value = 'all';
+  searchValues.value = [];
 };
 
 const handleUpdate = (skill: IGatewaySkillListItem) => {
@@ -494,7 +594,7 @@ const refresh = () => {
   getTagOptions();
 };
 
-watch(searchValues, () => {
+watch([searchValues, activeStatusTab], () => {
   getList();
 }, { deep: true });
 

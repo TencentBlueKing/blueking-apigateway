@@ -89,7 +89,7 @@
           v-else
           class="guide-step"
         >
-          <p>{{ t('默认装到当前线上版本') }}</p>
+          <p>{{ t('执行以下命令，安装当前线上版本（v{version}）', { version: skill.version }) }}</p>
           <div class="code-block">
             {{ cliInstallCommand }}
             <AgIcon
@@ -173,7 +173,7 @@ const installPrompt = computed(() => t('请根据 {url} 安装 Skill「{name}」
   skillId: skill.skillId,
 }));
 
-const cliInstallCommand = computed(() => `bk-cli skills install skillhub: ${skill.skillId}`);
+const cliInstallCommand = computed(() => `bk-cli skills install skillhub:${skill.skillId}`);
 
 watch(() => skill.skillId, () => {
   activeTab.value = 'universal';
@@ -181,6 +181,8 @@ watch(() => skill.skillId, () => {
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
 .config-aside {
   display: flex;
   flex-direction: column;
@@ -231,6 +233,8 @@ watch(() => skill.skillId, () => {
     min-height: 0;
     overflow: auto;
 
+    @include custom-scrollbar;
+
     // 弹窗自带左右内边距，这里只保留上下间距
     &.is-flush {
       padding-right: 0;
@@ -251,7 +255,6 @@ watch(() => skill.skillId, () => {
 
     p {
       font-size: var(--ag-font-size-base);
-      font-weight: 700;
       line-height: 22px;
       color: var(--ag-text-secondary);
     }

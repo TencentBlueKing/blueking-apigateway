@@ -57,7 +57,7 @@ test.describe('功能: 1.25 MCP 认证配置与市场', () => {
         }
         await page.getByText('使用指引', { exact: true }).click();
         if (personalClient) await expect(page.locator('.content-view')).toContainText('Authorization: Bearer <your_personal_token>');
-        await page.goto(`${base}/mcp-market`);
+        await page.goto(`${base}/agent/mcp-market`);
         const filtered = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/mcp-marketplace/servers/')
           && new URL(r.url()).searchParams.get('keyword') === name);
         await page.getByPlaceholder('搜索 MCP 名称、展示名、描述').fill(name);

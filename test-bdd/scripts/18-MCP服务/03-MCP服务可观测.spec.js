@@ -4,11 +4,13 @@
 const { test, expect } = require('../../runtime/bdd-test');
 const {
   getGatewayId,
+  getFeatureFlags,
   navigateToGatewayPage,
 } = require('../../runtime/helpers');
 
 test.describe('功能: MCP服务 - MCP Server可观测', () => {
   test('场景: 查看 MCP Server 可观测页面', async ({ page }) => {
+    test.skip(!(await getFeatureFlags(page)).ENABLE_MCP_SERVER_OBSERVABILITY, 'ENABLE_MCP_SERVER_OBSERVABILITY 未启用');
     const gatewayId = getGatewayId();
 
     await navigateToGatewayPage(page, gatewayId, '可观测', '/mcp/observability');

@@ -158,15 +158,18 @@ export const USAGE_GUIDE_LIST = [
   },
 ];
 
+export const MCP_PROTOCOL_SSE = 'sse';
+export const MCP_PROTOCOL_STREAMABLE_HTTP = 'streamable_http';
+
 // MCPSever连接方式
 export const MCP_PROTOCOL_TYPE = [
   {
     label: 'Streamable HTTP',
-    value: 'streamable_http',
+    value: MCP_PROTOCOL_STREAMABLE_HTTP,
   },
   {
     label: 'SSE',
-    value: 'sse',
+    value: MCP_PROTOCOL_SSE,
   },
 ];
 
@@ -340,6 +343,10 @@ export const RESOURCE_TYPE_LIST = [
   },
 ];
 
+// MCP市场 环境筛选的「全部环境」哨兵值：环境名必须以字母开头（后端 STAGE_NAME_PATTERN），
+// 该值不可能与真实环境重名，避免真实环境 all 被当作默认未筛选
+export const MCP_MARKET_ALL_STAGE = '__all__';
+
 // MCP市场 来源选项卡
 export const MCP_MARKET_SOURCE_TAB_LIST = [
   {
@@ -377,5 +384,21 @@ export const SKILL_MARKET_SORT_LIST = [
   {
     id: 'name' as const,
     label: t('字母 A-Z'),
+  },
+];
+
+// 网关 Skill 列表 状态选项卡：all 不传 status，其余与后端 status 取值保持一致
+export const SKILL_STATUS_TAB_LIST = [
+  {
+    id: 'all' as const,
+    name: t('全部'),
+  },
+  {
+    id: 'published' as const,
+    name: t('使用中'),
+  },
+  {
+    id: 'archived' as const,
+    name: t('已归档'),
   },
 ];

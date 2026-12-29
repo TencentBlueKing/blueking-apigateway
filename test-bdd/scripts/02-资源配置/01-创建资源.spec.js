@@ -29,23 +29,29 @@ test.describe('功能: 资源配置 - 创建资源', () => {
     expect(created.path).toBe(`/bdd/${name}/`);
   });
 
-  test('场景: 名称校验', async ({ page }) => {
-    const form = page.locator('.content-view');
-    await page.getByRole('button', { name: '提交', exact: true }).click();
-    await expect(form.locator('.bk-form-error').filter({ hasText: /名称/ })).toBeVisible();
-    await page.locator('input[placeholder*="字母"]').first().fill('invalid-name-#$%');
-    await page.getByRole('button', { name: '提交', exact: true }).click();
-    await expect(form.locator('.bk-form-error').filter({ hasText: /字母|名称/ }).first()).toBeVisible();
-    await expect(page).toHaveURL(new RegExp('/resource/create$'));
+  test.describe('非法名称', () => {
+    test.use({ expectedPageErrors: ['由字母、数字、下划线（_）组成，首字符必须是字母，长度小于256个字符'] });
+    test('场景: 名称校验', async ({ page }) => {
+      const form = page.locator('.content-view');
+      await page.getByRole('button', { name: '提交', exact: true }).click();
+      await expect(form.locator('.bk-form-error').filter({ hasText: /名称/ })).toBeVisible();
+      await page.locator('input[placeholder*="字母"]').first().fill('invalid-name-#$%');
+      await page.getByRole('button', { name: '提交', exact: true }).click();
+      await expect(form.locator('.bk-form-error').filter({ hasText: /字母|名称/ }).first()).toBeVisible();
+      await expect(page).toHaveURL(new RegExp('/resource/create$'));
+    });
   });
 
-  test('场景: 请求配置', async ({ page }) => {
-    await page.locator('input[placeholder*="字母"]').first().fill(createTestIdentifier('bdd_invalid_path'));
-    const paths = page.locator('input[placeholder*="斜线"]');
-    await paths.first().fill('https://example.com/not-a-path');
-    await paths.last().fill('/get');
-    await page.getByRole('button', { name: '提交', exact: true }).click();
-    await expect(page.locator('.content-view .bk-form-error').filter({ hasText: /路径|斜线|URL/ }).first()).toBeVisible();
-    await expect(page).toHaveURL(new RegExp('/resource/create$'));
+  test.describe('非法路径', () => {
+    test.use({ expectedPageErrors: ['斜线(/)开头的合法URL路径，不包含http(s)开头的域名'] });
+    test('场景: 请求配置', async ({ page }) => {
+      await page.locator('input[placeholder*="字母"]').first().fill(createTestIdentifier('bdd_invalid_path'));
+      const paths = page.locator('input[placeholder*="斜线"]');
+      await paths.first().fill('https://example.com/not-a-path');
+      await paths.last().fill('/get');
+      await page.getByRole('button', { name: '提交', exact: true }).click();
+      await expect(page.locator('.content-view .bk-form-error').filter({ hasText: /路径|斜线|URL/ }).first()).toBeVisible();
+      await expect(page).toHaveURL(new RegExp('/resource/create$'));
+    });
   });
 });

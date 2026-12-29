@@ -19,14 +19,48 @@
 
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
-from apigateway.core.constants import ReleaseHistoryStatusEnum, StageStatusEnum
+from django.utils import timezone
+
+from apigateway.core.constants import (
+    EVENT_FAIL_INTERVAL_TIME,
+    PublishSourceEnum,
+    ReleaseHistoryStatusEnum,
+    StageStatusEnum,
+)
 from apigateway.core.models import PublishEvent, Release, ReleaseHistory
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_WAIT_RELEASE_TIMEOUT = 150
+
+
+def wait_gateway_disable(gateway_id: int, *, timeout: int) -> bool:
+    """Give in-flight disable reports a single bounded window before deleting their FK targets."""
+    histories = list(
+        ReleaseHistory.objects.filter(
+            gateway_id=gateway_id,
+            source=PublishSourceEnum.GATEWAY_DISABLE.value,
+            created_time__gte=timezone.now() - timedelta(seconds=EVENT_FAIL_INTERVAL_TIME),
+        )
+    )
+    if not histories:
+        return True
+
+    deadline = time.monotonic() + timeout
+    while True:
+        events = PublishEvent.objects.get_release_history_id_to_latest_publish_event_map([h.pk for h in histories])
+        if all(
+            h.get_status(events.get(h.pk))
+            in (ReleaseHistoryStatusEnum.SUCCESS.value, ReleaseHistoryStatusEnum.FAILURE.value)
+            for h in histories
+        ):
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        time.sleep(min(remaining, 0.25))
 
 
 def wait_release_done(release_history_id: int, timeout: int = DEFAULT_WAIT_RELEASE_TIMEOUT) -> str:

@@ -182,16 +182,24 @@ const routerViewWrapperClass = computed(() => {
 
           .bk-badge-main {
             position: absolute;
-            top: 6px;
+            top: 50%;
             left: 56px;
+            display: inline-flex;
+            align-items: center;
+            line-height: 1;
+            transform: translateY(-50%);
 
             .bk-badge {
-              min-width: 18px;
-              height: 18px;
-              padding: 0 2px;
+              display: inline-flex;
+              align-items: center;
+              justify-content: center;
+              min-width: 14px;
+              height: 14px;
+              padding: 0 3px;
               font-size: var(--ag-font-size-xs);
-              line-height: 14px;
+              line-height: 1;
               background-color: var(--ag-color-danger-hover);
+              border: none;
             }
           }
         }
