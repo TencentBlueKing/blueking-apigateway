@@ -28,6 +28,7 @@ from django.utils.translation import gettext as _
 from requests.structures import CaseInsensitiveDict
 
 from apigateway.common.constants import HEADER_BKAPI_AUTHORIZATION
+from apigateway.common.tenant.constants import TenantModeEnum
 from apigateway.service.resource import get_resource_url_tmpl
 from apigateway.service.utils import get_resource_url
 from apigateway.utils.sensitive_cleaner import SensitiveCleaner
@@ -78,11 +79,15 @@ class PreparedRequestHeaders:
         authorization: Optional[Dict[str, Any]] = None,
         authorization_from_cookies: Optional[Dict[str, Any]] = None,
         *,
-        allow_tenant_header: bool = False,
+        gateway_tenant_mode: Optional[str] = None,
+        gateway_tenant_id: str = "",
     ):
         self._headers = CaseInsensitiveDict(headers or {})
         self._headers.pop("Host", None)
-        if not allow_tenant_header:
+        # 单租户网关只使用网关所属租户，不能由调试表单指定。
+        if gateway_tenant_mode == TenantModeEnum.SINGLE.value and gateway_tenant_id:
+            self._headers["X-Bk-Tenant-Id"] = gateway_tenant_id
+        elif gateway_tenant_mode != TenantModeEnum.GLOBAL.value:
             self._headers.pop("X-Bk-Tenant-Id", None)
 
         authorization = self._prepare_bkapi_authorization(authorization or {}, authorization_from_cookies or {})
