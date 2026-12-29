@@ -77,7 +77,7 @@ class TestAPITestAPIView:
         ("multi_tenant", "tenant_mode", "test_app", "expected_tenant", "should_grant"),
         [
             (True, TenantModeEnum.GLOBAL.value, ("test-app", "test-secret"), "test-tenant", True),
-            (True, TenantModeEnum.SINGLE.value, ("test-app", "test-secret"), None, True),
+            (True, TenantModeEnum.SINGLE.value, ("test-app", "test-secret"), "gateway-tenant", True),
             (False, TenantModeEnum.GLOBAL.value, ("test-app", "test-secret"), None, True),
             (False, TenantModeEnum.SINGLE.value, ("", ""), None, False),
             (False, TenantModeEnum.SINGLE.value, ("test-app", ""), None, False),
@@ -104,8 +104,7 @@ class TestAPITestAPIView:
         settings.API_RESOURCE_URL_TMPL = "https://example.com/{api_name}/{stage_name}/{resource_path}"
         settings.DEFAULT_TEST_APP = {"bk_app_code": test_app[0], "bk_app_secret": test_app[1]}
         fake_gateway.tenant_mode = tenant_mode
-        if tenant_mode == TenantModeEnum.GLOBAL.value:
-            fake_gateway.tenant_id = ""
+        fake_gateway.tenant_id = "gateway-tenant" if tenant_mode == TenantModeEnum.SINGLE.value else ""
         fake_gateway.save(update_fields=["tenant_mode", "tenant_id"])
         grant = mocker.patch(
             "apigateway.apis.web.api_test.views.ResourcePermissionHandler.grant_or_renewal_expire_soon"
@@ -135,6 +134,12 @@ class TestAPITestAPIView:
         outgoing_headers = responses.calls[0].request.headers
         assert "Host" not in outgoing_headers
         assert outgoing_headers.get("X-Bk-Tenant-Id") == expected_tenant
+        assert APIDebugHistory.objects.get().request["headers"]["x-BK-tenant-ID"] == "test-tenant"
+        curl = response.json()["data"]["curl"].lower()
+        if expected_tenant:
+            assert f"x-bk-tenant-id: {expected_tenant}" in curl
+        else:
+            assert "x-bk-tenant-id" not in curl
         assert outgoing_headers["X-Trace"] == "test-trace"
         assert grant.call_count == int(should_grant)
 
