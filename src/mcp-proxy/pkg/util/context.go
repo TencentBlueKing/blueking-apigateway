@@ -154,6 +154,12 @@ func GetMCPServerIDFromContext(ctx context.Context) int {
 	return 0
 }
 
+// GetMCPProtocolTypeFromContext gets the transport set by the proxy handler.
+func GetMCPProtocolTypeFromContext(ctx context.Context) string {
+	protocolType, _ := ctx.Value(constant.MCPProtocolType).(string)
+	return protocolType
+}
+
 // SetGatewayID ...
 func SetGatewayID(c *gin.Context, gatewayID int) {
 	c.Set(string(constant.GatewayID), gatewayID)

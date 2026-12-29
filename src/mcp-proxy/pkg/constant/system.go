@@ -56,6 +56,7 @@ const (
 	BkGatewayPrivateKey CtxKey = "bk_gateway_private_key" // 存储私钥，用于延迟签发 inner JWT
 	MCPServerID         CtxKey = "mcp_server_id"
 	MCPServerName       CtxKey = "mcp_server_name"
+	MCPProtocolType     CtxKey = "protocol_type"
 	GatewayID           CtxKey = "gateway_id"
 	GatewayName         CtxKey = "gateway_name"
 	RequestID           CtxKey = "request_id"

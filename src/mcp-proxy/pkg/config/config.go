@@ -287,6 +287,8 @@ type McpServer struct {
 	InnerJwtExpireTime          time.Duration
 	EncryptKey                  string
 	CryptoNonce                 string
+	// EnableProtocol20260728 enables MCP protocol 2026-07-28 for Streamable HTTP by default.
+	EnableProtocol20260728 bool
 	// MaxConcurrentPrefetch limits the number of concurrent goroutines when prefetching server configs.
 	// Defaults to 20 if not set.
 	MaxConcurrentPrefetch int
@@ -360,6 +362,9 @@ type Config struct {
 
 // Load will load config from viper
 func Load(v *viper.Viper) (*Config, error) {
+	// Set the default before decoding so an explicit false still disables the protocol.
+	v.SetDefault("mcpServer.enableProtocol20260728", true)
+
 	var cfg *Config
 	// 将配置信息绑定到结构体上
 	if err := v.Unmarshal(&cfg); err != nil {

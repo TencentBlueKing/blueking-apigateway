@@ -52,7 +52,7 @@ L4 的 fast、full 模式和 L5 共用业务请求。发布子集和 Compose 专
 [执行计划](cases/dashboard/03-v2-native/plan.js)。集群账号、配置和清理要求见
 [L5 API v2 业务回归](l5/README.md#api-v2-业务回归)。
 
-API v2 的 90 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
+API v2 的 92 个注册方法以 Bruno 原生请求报告核对。MCP SSE 的用户态和应用态长连接、会话消息及两条旧消息地址合计六个注册方法暂缓。Streamable HTTP 继续验证两种身份、工具调用及 GET 返回 `405`。
 
 ESB 在 API v2 链路中验证系统、组件、申请记录和权限续期。两个依赖旧版
 ESB 代理发布的 smoke 用例已移出 collection，涉及旧 `compapi` 和

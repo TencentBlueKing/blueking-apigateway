@@ -396,16 +396,12 @@ func applyServerChange(
 	}
 
 	// 处理协议类型变化（需要在主线程中执行 delete）
-	if mcpProxy.IsMCPServerExist(svr.Name) {
-		existingServer := mcpProxy.GetMCPServer(svr.Name)
-		if existingServer.GetProtocolType() != svr.GetProtocolType() {
-			mcpProxy.DeleteMCPServer(svr.Name)
-		} else {
-			existingServer.SetDescription(svr.Description)
-		}
+	if existingServer := mcpProxy.GetMCPServer(svr.Name); existingServer != nil &&
+		existingServer.GetProtocolType() != svr.GetProtocolType() {
+		mcpProxy.DeleteMCPServer(svr.Name)
 	}
 
-	// 工具集合和配置均未变化时，仅刷新描述和 Prompts
+	// 工具集合和配置均未变化时，仅刷新 Prompts
 	if result.skipped {
 		prompts := loadMCPServerPrompts(ctx, svr.ID)
 		mcpProxy.UpdateMCPServerPrompts(svr.Name, prompts)

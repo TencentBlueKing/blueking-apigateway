@@ -83,7 +83,7 @@ func operationIDs(n int) []string {
 // setupProxyWithServers pre-populates an MCPProxy with `count` MCP servers,
 // each having `toolsPerServer` tools and the given resource version.
 func setupProxyWithServers(count, toolsPerServer, resourceVersion int) *proxy.MCPProxy {
-	p := proxy.NewMCPProxy("", "")
+	p := proxy.NewMCPProxy("", "", false)
 	spec := buildOpenAPISpec(toolsPerServer)
 	ops := operationIDs(toolsPerServer)
 	for i := 0; i < count; i++ {
@@ -174,7 +174,7 @@ func BenchmarkCheckNeedLoad_NewTool(b *testing.B) {
 
 // BenchmarkCheckNeedLoad_NewServer benchmarks checkNeedLoad for a new server (doesn't exist yet).
 func BenchmarkCheckNeedLoad_NewServer(b *testing.B) {
-	p := proxy.NewMCPProxy("", "")
+	p := proxy.NewMCPProxy("", "", false)
 	server := &model.MCPServer{Name: "nonexistent"}
 	release := &model.Release{ResourceVersionID: 1}
 
@@ -195,7 +195,7 @@ func BenchmarkAddMCPServerFromOpenAPISpec(b *testing.B) {
 
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				p := proxy.NewMCPProxy("", "")
+				p := proxy.NewMCPProxy("", "", false)
 				_ = p.AddMCPServerFromOpenAPISpec(
 					"bench-server", "", 1, spec, ops, nil, constant.MCPServerProtocolTypeSSE,
 					false,
@@ -214,7 +214,7 @@ func BenchmarkAddMCPServerFromOpenAPISpec_StreamableHTTP(b *testing.B) {
 
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				p := proxy.NewMCPProxy("", "")
+				p := proxy.NewMCPProxy("", "", false)
 				_ = p.AddMCPServerFromOpenAPISpec(
 					"bench-server",
 					"",
@@ -270,7 +270,7 @@ func BenchmarkApplyServerChanges_AllError(b *testing.B) {
 
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				p := proxy.NewMCPProxy("", "")
+				p := proxy.NewMCPProxy("", "", false)
 				mcppkg.ApplyServerChangesForTest(ctx, p, results)
 			}
 		})
@@ -399,7 +399,7 @@ func BenchmarkAddMultipleServers(b *testing.B) {
 
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				p := proxy.NewMCPProxy("", "")
+				p := proxy.NewMCPProxy("", "", false)
 				for j := 0; j < numServers; j++ {
 					_ = p.AddMCPServerFromOpenAPISpec(
 						fmt.Sprintf(
@@ -435,7 +435,7 @@ func BenchmarkAddMCPServerWithToolNameMap(b *testing.B) {
 
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {
-				p := proxy.NewMCPProxy("", "")
+				p := proxy.NewMCPProxy("", "", false)
 				_ = p.AddMCPServerFromOpenAPISpec(
 					"bench-server",
 					"",

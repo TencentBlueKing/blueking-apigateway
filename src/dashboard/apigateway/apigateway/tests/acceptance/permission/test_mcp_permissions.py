@@ -140,3 +140,47 @@ def test_mcp_tenant_checks_are_atomic(app_client, permission_server, itsm_transp
         (REQUESTER, "system"),
         ("global-app", permission_server.gateway.tenant_id),
     ]
+
+
+@pytest.mark.acceptance("permission.mcp-auto-approval-grants-tools-without-a-reviewer")
+def test_mcp_auto_approval_grants_server_and_tools(
+    settings, app_client, gateway_admin_client, permission_server, fake_resource1
+):
+    settings.ENABLE_ITSM4_PERMISSION_APPLY = False
+    admin = gateway_admin_client(permission_server.gateway)
+    requester = app_client(REQUESTER)
+    platform = app_client("developer-center")
+    url = reverse(
+        "mcp_server.retrieve_update_destroy",
+        kwargs={"gateway_id": permission_server.gateway_id, "mcp_server_id": permission_server.id},
+    )
+
+    def toggle(enabled):
+        response = admin.patch(url, json={"permission_auto_approve_enabled": enabled})
+        assert response.status_code == 204, response.content
+        assert data(admin.get(url))["permission_auto_approve_enabled"] is enabled
+
+    assert data(admin.get(url))["permission_auto_approve_enabled"] is False
+    toggle(True)
+    (submitted,) = data(mcp_request(requester, permission_server))
+    lookup = reverse("openapi.v2.open.mcp_server.app.permissions.apply-records.lookup")
+    (record,) = data(requester.get(lookup, params={"bk_app_code": REQUESTER, "ids": submitted["record_id"]}))
+    assert (record["id"], record["status"], record["mcp_server"]["id"]) == (
+        submitted["record_id"],
+        "approved",
+        permission_server.id,
+    )
+    (grant,) = mcp_grants(requester)
+    assert (grant["mcp_server"]["id"], grant["grant_type"]) == (permission_server.id, "apply")
+    assert [
+        (item["resource_name"], item["grant_type"]) for item in mcp_resource_grants(platform, permission_server)
+    ] == [(fake_resource1.name, "sync")]
+
+    toggle(False)
+    assert mcp_grants(requester) == [grant]
+    second = app_client("second-app")
+    (manual,) = data(mcp_request(second, permission_server, app_code="second-app"))
+    (pending,) = data(second.get(lookup, params={"bk_app_code": "second-app", "ids": manual["record_id"]}))
+    assert (pending["id"], pending["status"]) == (manual["record_id"], "pending")
+    grants = reverse("openapi.v2.open.mcp_server.app.permissions.list")
+    assert data(second.get(grants, params={"bk_app_code": "second-app"}))["results"] == []

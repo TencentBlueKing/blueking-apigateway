@@ -25,5 +25,10 @@ tests {
     "MCP lookup returns the selected application state": ({ foreign, state, server }, assert, data, v) => {
       assert(data.map(row => [row.id, row.status, row.mcp_server.id])).to.eql(foreign ? [] : [[v.mcpApply, state, server(v).id]]);
     },
+    "MCP auto-approval records the reason": ({ autoServer }, assert, data, v) => {
+      assert(data.map(row => [row.id, row.status, row.mcp_server.id])).to.eql([[v.autoMcpApply, 'approved', autoServer(v).id]]);
+      assert(data[0].reason).to.equal(autoServer(v).name);
+      assert(data[0].comment).to.include('免审批');
+    },
   });
 }

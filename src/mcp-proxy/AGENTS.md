@@ -36,15 +36,17 @@ runs separate build and integration jobs. A focused run can target one package.
   alias. Keep conversion and loading tests aligned. [checkNeedLoad](pkg/mcp/mcp.go)
   currently reloads on version, protocol or raw response changes, or a missing
   desired tool name. Deselection alone or swapping aliases within the same name
-  set skips reload. Previously loaded tools can remain. Descriptions and prompts
-  still refresh. Removing a server must close sessions and clear its cache.
-- The next handshake reads [serverInfo.description](pkg/infra/proxy/server.go)
-  from memory, capped at 2048 Unicode code points. Tool descriptions come from
+  set skips reload. Previously loaded tools can remain. Prompts still refresh.
+  Removing a server must close sessions and clear its cache.
+- Set [serverInfo.description](pkg/infra/proxy/proxy.go) at SDK server creation,
+  capped at 2048 Unicode code points. Description edits and clears take effect
+  when the SDK server is recreated. Tool descriptions come from
   the versioned OpenAPI spec.
 - A protocol change recreates the SDK server. Empty protocol defaults to SSE.
   Streamable HTTP is stateless. Keep [cross-protocol tests](tests/integration/protocol_cross_test.go)
-  aligned. User and application routes share the [SSE handler](pkg/infra/proxy/proxy.go)
-  but restore gateway-stripped path prefixes from their respective URL templates.
+  aligned. User and application routes use separate
+  [SSE handlers](pkg/infra/proxy/proxy.go) and restore gateway-stripped path
+  prefixes from their respective URL templates.
 
 ## Calls and telemetry
 

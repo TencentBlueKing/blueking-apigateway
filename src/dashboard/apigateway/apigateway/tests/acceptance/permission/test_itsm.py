@@ -26,6 +26,7 @@ from apigateway.apps.permission.constants import GATEWAY_BACKFILL_TASK_NAME, MCP
 from apigateway.tests.acceptance.helpers import data
 
 from .http_helpers import (
+    APPLICANT,
     REQUESTER,
     app_grants,
     mcp_grants,
@@ -37,6 +38,18 @@ from .http_helpers import (
 )
 
 BACKFILL_TASKS = (GATEWAY_BACKFILL_TASK_NAME, MCP_BACKFILL_TASK_NAME)
+
+
+def _check_ticket(calls, record_id, kind, auto_approve, tenant_id):
+    (creation,) = calls
+    sent = json.loads(creation.request.body)
+    form = sent["form_data"]
+    assert (form["apply_record_id"], form["grant_dimension"]) == (record_id, kind)
+    if auto_approve:
+        assert creation.request.headers["X-Bk-Tenant-Id"] == tenant_id
+        assert form["instance_approvers"] == [APPLICANT]
+        assert form["ticket__title"].startswith("【免审批】")
+    return sent
 
 
 def _acknowledge_callback(itsm, url, body):
@@ -55,10 +68,19 @@ def _assert_approval_grants(issued, projected, kind, resource, server):
 
 
 @pytest.mark.acceptance("permission.itsm-validates-and-applies-callback-once")
-@pytest.mark.parametrize("kind", ["resource", "mcp_server"])
+@pytest.mark.parametrize(("kind", "auto_approve"), [("resource", False), ("mcp_server", False), ("mcp_server", True)])
 @pytest.mark.parametrize("decision", ["approved", "rejected"])
 def test_itsm_callback_validates_ticket_and_ignores_duplicates(
-    app_client, itsm_transport, fake_gateway, fake_resource1, permission_server, broker_sends, mocker, kind, decision
+    app_client,
+    itsm_transport,
+    fake_gateway,
+    fake_resource1,
+    permission_server,
+    broker_sends,
+    mocker,
+    kind,
+    auto_approve,
+    decision,
 ):
     # Redis only carries the external cancellation marker; no cancellation is in progress.
     mocker.patch.dict("apigateway.utils.redis_utils.REDIS_CLIENTS", {"default": fakeredis.FakeRedis()})
@@ -72,6 +94,8 @@ def test_itsm_callback_validates_ticket_and_ignores_duplicates(
         expected_task = GATEWAY_BACKFILL_TASK_NAME
         expected_kwargs = {"grant_dimension": kind, "record_id": record_id}
     else:
+        permission_server.permission_auto_approve_enabled = auto_approve
+        permission_server.save(update_fields=["permission_auto_approve_enabled"])
         record_id = data(mcp_request(requester, permission_server))[0]["record_id"]
         expected_task = MCP_BACKFILL_TASK_NAME
         expected_kwargs = {"apply_id": record_id}
@@ -81,12 +105,9 @@ def test_itsm_callback_validates_ticket_and_ignores_duplicates(
             return app_grants(requester), []
         return mcp_grants(requester), mcp_resource_grants(platform, permission_server)
 
-    (creation,) = calls
-    sent = json.loads(creation.request.body)
-    form = sent["form_data"]
-    assert (form["apply_record_id"], form["grant_dimension"]) == (record_id, kind)
+    sent = _check_ticket(calls, record_id, kind, auto_approve, fake_gateway.tenant_id)
     url = reverse("openapi.v2.inner.itsm.callback")
-    ticket = {"id": "acceptance-ticket", "approve_result": decision == "approved", "form_data": form}
+    ticket = {"id": "acceptance-ticket", "approve_result": decision == "approved", "form_data": sent["form_data"]}
     body = {"ticket": ticket, "callback_token": sent["callback_token"]}
 
     before = record_detail(platform, kind, record_id)

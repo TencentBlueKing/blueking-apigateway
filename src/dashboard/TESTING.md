@@ -62,12 +62,12 @@ Makefile 测试入口会加载 `apigateway/apigateway/conf/unittest_env` 并指�
 
 | 目录 | 重点回读的结果 |
 | --- | --- |
-| [permission](apigateway/apigateway/tests/acceptance/permission/) | 申请、部分审批、撤销、续期、撤权及 ITSM 重复回调后的单据和实际授权 |
+| [permission](apigateway/apigateway/tests/acceptance/permission/) | 申请、部分审批、MCP 免审批、撤销、续期、撤权及 ITSM 重复回调后的单据和实际授权 |
 | [gateway](apigateway/apigateway/tests/acceptance/gateway/) | 管理员交接、原会话权限和停用删除后的可见性 |
 | [resource](apigateway/apigateway/tests/acceptance/resource/) | 路由、插件、标签、文档、版本协议及 MCP 引用，检查失败后的原值和未选中资源 |
 | [release](apigateway/apigateway/tests/acceptance/release/) | 双环境快照、OAuth2 范围、重复发布、私有文档、下架联动和版本删除 |
 | [stage](apigateway/apigateway/tests/acceptance/stage/) | 环境变量和后端配置隔离、健康检查、AI 凭据掩码和引用保护 |
-| [mcp_server](apigateway/apigateway/tests/acceptance/mcp_server/) | 管理端编辑后不同调用者看到的服务、别名、标签和安装信息 |
+| [mcp_server](apigateway/apigateway/tests/acceptance/mcp_server/) | 管理端编辑后不同调用者看到的服务、别名、标签和安装信息，以及关联应用通过 Sync 读取已停用的私有服务配置 |
 | [skill](apigateway/apigateway/tests/acceptance/skill/) | 安装包内容、版本覆盖确认及归档前后的下载权限 |
 
 以下两项在 L2 跟踪，尚未确定的业务规则不计入 L3 验收。

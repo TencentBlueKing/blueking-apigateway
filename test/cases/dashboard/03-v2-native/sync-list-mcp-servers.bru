@@ -1,0 +1,44 @@
+meta {
+  name: sync-list-mcp-servers
+  type: http
+  seq: 101
+}
+
+get {
+  url: {{scheme}}://{{host}}/api/bk-apigateway/prod/api/v2/sync/gateways/{{gateway_name}}/mcp-servers/
+  body: none
+  auth: none
+}
+
+headers {
+  X-Bkapi-Authorization: {"bk_app_code":"{{bk_app_code}}","bk_app_secret":"{{bk_app_secret}}"}
+}
+
+script:pre-request {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  flow.prepare(bru, req);
+}
+
+tests {
+  const flow = require('./dashboard/03-v2-native/chain.js');
+  await flow.validate(bru, req, res, test, expect, {
+    'All managed MCP servers': ({ server }, assert, data, v) => {
+      assert(data.count).to.equal(2);
+      assert(data.results.map(item => item.id)).to.have.members([server(v).id, server(v, 'mcp', 'stopped').id]);
+      assert(data.results.map(item => item.status)).to.have.members([0, 1]);
+      for (const item of data.results) {
+        assert(item).to.have.all.keys('id', 'name', 'title', 'stage', 'status', 'updated_time');
+        assert(item.stage.name).to.equal('prod');
+        const short = item.status === 1 ? 'http' : 'stopped';
+        assert(item.name).to.equal(server(v, 'mcp', short).name);
+        assert(item.title).to.equal('E2E ' + short);
+      }
+    },
+    'Filtered stopped MCP server': ({ server }, assert, data, v) => {
+      assert(data.count).to.equal(1);
+      assert(data.results).to.have.length(1);
+      assert(data.results[0].id).to.equal(server(v, 'mcp', 'stopped').id);
+      assert(data.results[0].status).to.equal(0);
+    },
+  });
+}

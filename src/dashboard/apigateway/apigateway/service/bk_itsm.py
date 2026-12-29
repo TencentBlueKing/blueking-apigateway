@@ -125,6 +125,7 @@ class ItsmPermissionApplyHelper:
         approvers: Optional[List[str]] = None,
         callback_token: str = "",
         tenant_id: str = TENANT_ID_OPERATION,
+        is_auto_approve: bool = False,
     ) -> Dict[str, Any]:
         """
         创建网关权限申请 ITSM 工单
@@ -137,6 +138,7 @@ class ItsmPermissionApplyHelper:
         :param apply_record_id: 权限申请记录 ID
         :param apply_reason: 权限申请理由
         :param approvers: 审批人列表（必填且不能为空）
+        :param is_auto_approve: MCP Server 是否按免审批路径提单
         :return: ITSM 工单创建响应
         """
         if not self.is_ready():
@@ -160,6 +162,8 @@ class ItsmPermissionApplyHelper:
         )
 
         title = self._build_ticket_title(grant_dimension, gateway_name, bk_app_code, apply_resources)
+        if grant_dimension == FormattedGrantDimensionEnum.MCP_SERVER.value and is_auto_approve:
+            title = f"【免审批】{title}"
         form_data = {
             "ticket__title": title,
             "gateway_name": gateway_name,

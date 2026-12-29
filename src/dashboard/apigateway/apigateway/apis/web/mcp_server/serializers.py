@@ -270,6 +270,11 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
         default=False,
         help_text="是否返回原始响应，开启后 mcp-proxy 将直接返回 API 响应结果，不添加 request_id 等额外信息",
     )
+    permission_auto_approve_enabled = serializers.BooleanField(
+        required=False,
+        default=False,
+        help_text="是否开启免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过",
+    )
 
     class Meta:
         ref_name = "apigateway.apis.web.mcp_server.serializers.MCPServerCreateInputSLZ"
@@ -289,6 +294,7 @@ class MCPServerCreateInputSLZ(serializers.ModelSerializer):
             "oauth2_public_client_enabled",
             "oauth2_personal_client_enabled",
             "raw_response_enabled",
+            "permission_auto_approve_enabled",
         )
         lookup_field = "id"
         validators = [MCPServerValidator()]
@@ -398,6 +404,10 @@ class MCPServerBaseOutputSLZ(serializers.Serializer):
         read_only=True,
         help_text="是否返回原始响应，开启后 mcp-proxy 将直接返回 API 响应结果，不添加 request_id 等额外信息",
     )
+    permission_auto_approve_enabled = serializers.BooleanField(
+        read_only=True,
+        help_text="是否开启免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过",
+    )
 
     stage = serializers.SerializerMethodField(help_text="MCPServer 环境")
 
@@ -506,6 +516,10 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
         required=False,
         help_text="是否返回原始响应，开启后 mcp-proxy 将直接返回 API 响应结果，不添加 request_id 等额外信息",
     )
+    permission_auto_approve_enabled = serializers.BooleanField(
+        required=False,
+        help_text="是否开启免审批自动通过，开启后应用申请该 MCPServer 权限时将自动审批通过",
+    )
 
     def validate_resource_names(self, resource_names):
         """验证资源名称列表"""
@@ -558,6 +572,7 @@ class MCPServerUpdateInputSLZ(serializers.ModelSerializer):
             "oauth2_public_client_enabled",
             "oauth2_personal_client_enabled",
             "raw_response_enabled",
+            "permission_auto_approve_enabled",
         )
         lookup_field = "id"
 

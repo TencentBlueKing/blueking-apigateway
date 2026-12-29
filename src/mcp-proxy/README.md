@@ -2,6 +2,10 @@
 
 This project is a proxy for mcp
 
+[Go SDK v1.9.1 第一阶段升级说明和调用方兼容性检查](docs/go_sdk_v1_9_1_upgrade.md)
+
+用户态和应用态 Streamable HTTP 默认支持 `2026-07-28` 和原四版 MCP 协议。要恢复为仅支持原四版，在 `config.yaml` 中设置 `mcpServer.enableProtocol20260728: false` 并重启。旧式 SSE 始终保留四版。切换前请阅读[开关与回滚说明](docs/go_sdk_v1_9_1_upgrade.md#协议开关与回滚)。
+
 ## develop
 
 - `go >= 1.27.3` required

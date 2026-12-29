@@ -22,10 +22,11 @@ from django.urls import reverse
 
 from apigateway.apps.label.models import APILabel, ResourceLabel
 from apigateway.apps.mcp_server.constants import MCPServerProtocolTypeEnum, MCPServerStatusEnum
-from apigateway.apps.mcp_server.models import MCPServer
+from apigateway.apps.mcp_server.models import MCPServer, MCPServerAppPermission
 from apigateway.biz.resource_version import ResourceVersionHandler
 from apigateway.core.constants import ResourceVersionSchemaEnum
-from apigateway.core.models import Release, ResourceVersion
+from apigateway.core.models import GatewayRelatedApp, Release, ResourceVersion
+from apigateway.tests.acceptance.helpers import data
 
 
 @pytest.mark.acceptance("mcp-server.edits-preserve-tool-and-installation")
@@ -108,3 +109,39 @@ def test_description_edit_preserves_published_tool_and_installation_options(
     )
     assert batch.status_code == 200, batch.content
     assert batch.json()["data"] == [{"id": server.id, "name": server.name, "description": "Updated"}]
+
+
+@pytest.mark.acceptance("mcp-server.sync-requires-related-app-for-saved-configuration")
+def test_related_app_can_read_stopped_private_server_configuration(fake_gateway, fake_stage, app_client):
+    G(GatewayRelatedApp, gateway=fake_gateway, bk_app_code="orders-deployer")
+    server = G(
+        MCPServer,
+        gateway=fake_gateway,
+        stage=fake_stage,
+        name="orders-private",
+        is_public=False,
+        status=MCPServerStatusEnum.INACTIVE.value,
+        _resource_names="find_order@find_by_id",
+    )
+    G(MCPServer, gateway=fake_gateway, stage=fake_stage, name="orders-public", status=MCPServerStatusEnum.ACTIVE.value)
+    G(MCPServerAppPermission, mcp_server=server, bk_app_code="orders-reader", grant_type="apply")
+    deployer = app_client("orders-deployer")
+    other = app_client("orders-reader")
+    gateway = {"gateway_name": fake_gateway.name}
+    listing = reverse("openapi.v2.sync.gateway.mcp_servers.list", kwargs=gateway)
+    page = data(deployer.get(listing, params={"stage_name": fake_stage.name, "status": 0}))
+    assert page["count"] == 1
+    (item,) = page["results"]
+    assert (item["id"], item["name"], item["status"]) == (server.id, server.name, 0)
+    detail = reverse("openapi.v2.sync.gateway.mcp_servers.retrieve", kwargs={**gateway, "mcp_server_id": item["id"]})
+    saved = data(deployer.get(detail))
+    assert saved["id"] == server.id
+    assert saved["stage"] == item["stage"] == {"id": fake_stage.id, "name": fake_stage.name}
+    assert saved["is_public"] is False
+    assert saved["resource_names"] == ["find_order"]
+    assert saved["tool_names"] == ["find_by_id"]
+    assert "target_app_codes" not in saved
+    for url in (listing, detail):
+        denied = other.get(url)
+        assert denied.status_code == 403, denied.content
+        assert denied.json()["error"]["code"] == "NO_PERMISSION"
