@@ -12,10 +12,9 @@ bin/ginkgo -v pkg/core/committer
 ```
 
 - Run `make integration` for runtime wiring, real etcd watch or sync, version
-  probes, Docker startup or fixture changes. It builds the image and runs
-  [Docker Compose](tests/integration/docker-compose.yml). Check that specs ran,
-  their results and any leftover containers. In the [recipe](Makefile), cleanup
-  can mask setup failure and a failed Ginkgo run can skip cleanup.
+  probes, Docker startup or fixture changes. Each run starts a dedicated
+  [Compose project](tests/integration/docker-compose.yml) with the built image
+  and attempts cleanup on exit. Run serially on a host because the ports are fixed.
 - [CI](../../.github/workflows/operator.yaml) runs lint, a scan, unit tests and
   integration tests. For configuration changes, check both `config.yaml.tpl`
   and [configuration loading](pkg/config/config.go).
