@@ -98,6 +98,7 @@ export const buildMcpServerCreatePayload = (
     oauth2_public_client_enabled: formData.oauth2_public_client_enabled,
     oauth2_personal_client_enabled: formData.oauth2_personal_client_enabled,
     raw_response_enabled: formData.raw_response_enabled,
+    permission_auto_approve_enabled: formData.permission_auto_approve_enabled,
     labels: formData.labels,
     protocol_type: formData.protocol_type,
     ...buildResourceConfig(source),
@@ -118,6 +119,7 @@ export const buildMcpServerUpdatePayload = (
     oauth2_public_client_enabled: formData.oauth2_public_client_enabled,
     oauth2_personal_client_enabled: formData.oauth2_personal_client_enabled,
     raw_response_enabled: formData.raw_response_enabled,
+    permission_auto_approve_enabled: formData.permission_auto_approve_enabled,
     protocol_type: formData.protocol_type,
     labels: formData.labels,
   };

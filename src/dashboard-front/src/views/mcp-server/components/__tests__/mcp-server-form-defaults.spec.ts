@@ -32,6 +32,7 @@ describe('views/mcp-server/components/mcp-server-form-defaults', () => {
       oauth2_public_client_enabled: false,
       oauth2_personal_client_enabled: false,
       raw_response_enabled: true,
+      permission_auto_approve_enabled: false,
       labels: [],
       categories: [],
     });
@@ -42,5 +43,6 @@ describe('views/mcp-server/components/mcp-server-form-defaults', () => {
     expect(DEFAULT_MCP_FORM_DATA.oauth2_public_client_enabled).toBe(false);
     expect(DEFAULT_MCP_FORM_DATA.oauth2_personal_client_enabled).toBe(false);
     expect(DEFAULT_MCP_FORM_DATA.raw_response_enabled).toBe(true);
+    expect(DEFAULT_MCP_FORM_DATA.permission_auto_approve_enabled).toBe(false);
   });
 });

@@ -157,6 +157,16 @@
               </BkOverflowTitle>
             </div>
           </div>
+          <div class="info-item">
+            <div class="label">
+              {{ t('权限免审批') }}:
+            </div>
+            <div class="flex flex-wrap gap-8px lh-22px value">
+              <BkTag :theme="server?.permission_auto_approve_enabled ? 'success' : undefined">
+                {{ server?.permission_auto_approve_enabled ? t('已开启') : t('未开启') }}
+              </BkTag>
+            </div>
+          </div>
         </div>
         <div class="info-column">
           <div class="info-item">
@@ -358,6 +368,7 @@ const server = ref<IMCPServerRetrieveOutput>({
   is_featured: false,
   oauth2_public_client_enabled: false,
   raw_response_enabled: false,
+  permission_auto_approve_enabled: false,
   labels: [],
   resource_names: [],
   tool_names: [],

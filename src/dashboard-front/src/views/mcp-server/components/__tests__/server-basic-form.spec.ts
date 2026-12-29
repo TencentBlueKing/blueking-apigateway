@@ -17,10 +17,11 @@
  */
 
 /* eslint-disable vue/one-component-per-file */
-import { type ComputedRef, type InjectionKey, computed, defineComponent, h, inject, provide, reactive } from 'vue';
+import { type ComputedRef, type InjectionKey, computed, defineComponent, h, inject, nextTick, provide, reactive } from 'vue';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IMCPFormData } from '@/types/mcp-server';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { DEFAULT_MCP_FORM_DATA } from '../mcp-server-form-defaults';
 
 vi.mock('@/locales', () => ({
@@ -57,6 +58,10 @@ vi.mock('bkui-vue/lib/icon', () => ({
     name: 'InfoLine',
     template: '<i class="info-line" />',
   },
+}));
+
+vi.mock('@/utils/pop-info-box', () => ({
+  popInfoBox: vi.fn(),
 }));
 
 import ServerBasicForm from '../ServerBasicForm.vue';
@@ -135,7 +140,13 @@ const RadioStub = defineComponent({
 
 const FormItemStub = {
   name: 'BkFormItem',
-  template: '<div class="form-item"><slot name="label" /><slot /></div>',
+  props: {
+    label: {
+      type: String,
+      default: '',
+    },
+  },
+  template: '<div class="form-item">{{ label }}<slot name="label" /><slot /></div>',
 };
 
 const SelectStub = {
@@ -169,7 +180,13 @@ const SwitcherStub = {
       default: false,
     },
   },
-  template: '<button class="bk-switcher" type="button" :data-checked="String(Boolean(modelValue))" />',
+  emits: ['update:modelValue', 'change'],
+  template: `<button
+    class="bk-switcher"
+    type="button"
+    :data-checked="String(Boolean(modelValue))"
+    @click="$emit('update:modelValue', !modelValue); $emit('change', !modelValue)"
+  />`,
 };
 
 const AgIconStub = {
@@ -207,12 +224,14 @@ const createFormData = (overrides: Partial<IMCPFormData> = {}): IMCPFormData => 
 const mountForm = (options: {
   formData?: IMCPFormData
   isEditMode?: boolean
+  savedPermissionAutoApproveEnabled?: boolean
 } = {}) => {
   const formData = reactive(createFormData(options.formData));
   const wrapper = mount(ServerBasicForm, {
     props: {
       formData,
       isEditMode: options.isEditMode ?? false,
+      savedPermissionAutoApproveEnabled: options.savedPermissionAutoApproveEnabled ?? false,
       stageList: [],
       categoriesList: [],
     },
@@ -243,6 +262,71 @@ const findRadio = (wrapper: ReturnType<typeof mountForm>['wrapper'], value: stri
   .find(radio => radio.get('input').attributes('value') === value)!;
 
 describe('views/mcp-server/components/ServerBasicForm', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const findAutoApproveSwitch = (wrapper: ReturnType<typeof mountForm>['wrapper']) =>
+    wrapper.findAll('.form-item')
+      .find(item => item.text().includes('权限免审批'))!
+      .get('.bk-switcher');
+
+  it('新建态首次开启权限免审批弹出确认，取消时回退开关状态', async () => {
+    const { formData, wrapper } = mountForm();
+
+    await findAutoApproveSwitch(wrapper).trigger('click');
+
+    expect(popInfoBox).toHaveBeenCalledTimes(1);
+    const options = vi.mocked(popInfoBox).mock.calls[0][0];
+    expect(options.title).toBe('确定开启权限免审批？');
+    expect(options.confirmText).toBe('确认开启');
+    expect(formData.permission_auto_approve_enabled).toBe(true);
+
+    options.onCancel?.();
+    expect(formData.permission_auto_approve_enabled).toBe(false);
+  });
+
+  it('新建态开启后切回默认关闭状态不弹二次确认', async () => {
+    const { formData, wrapper } = mountForm({
+      formData: createFormData({ permission_auto_approve_enabled: true }),
+    });
+
+    await findAutoApproveSwitch(wrapper).trigger('click');
+
+    expect(popInfoBox).not.toHaveBeenCalled();
+    expect(formData.permission_auto_approve_enabled).toBe(false);
+  });
+
+  it('编辑线上已开启的免审批服务时关闭需确认，切回原状态不弹窗', async () => {
+    const { formData, wrapper } = mountForm({
+      isEditMode: true,
+      formData: createFormData({ permission_auto_approve_enabled: true }),
+      savedPermissionAutoApproveEnabled: true,
+    });
+
+    await findAutoApproveSwitch(wrapper).trigger('click');
+
+    expect(popInfoBox).toHaveBeenCalledTimes(1);
+    const options = vi.mocked(popInfoBox).mock.calls[0][0];
+    expect(options.title).toBe('确定关闭权限免审批？');
+    expect(options.confirmText).toBe('确认关闭');
+    options.onCancel?.();
+    expect(formData.permission_auto_approve_enabled).toBe(true);
+    await nextTick();
+
+    vi.clearAllMocks();
+    await findAutoApproveSwitch(wrapper).trigger('click');
+    expect(popInfoBox).toHaveBeenCalledTimes(1);
+    vi.mocked(popInfoBox).mock.calls[0][0].onConfirm?.();
+    expect(formData.permission_auto_approve_enabled).toBe(false);
+    await nextTick();
+
+    vi.clearAllMocks();
+    await findAutoApproveSwitch(wrapper).trigger('click');
+    expect(popInfoBox).not.toHaveBeenCalled();
+    expect(formData.permission_auto_approve_enabled).toBe(true);
+  });
+
   it('新建态默认选中 Streamable HTTP，SSE 选项禁用并说明不支持新建', () => {
     const { wrapper } = mountForm();
 

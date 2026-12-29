@@ -39,7 +39,7 @@
     >
       <BkFormItem
         property="application"
-        class="relative"
+        class="mb-0! relative"
       >
         <template #label>
           <span class="flex items-center">
@@ -89,6 +89,12 @@
           </template>
         </BkSelect>
       </BkFormItem>
+      <div
+        v-if="permissionAutoApproveEnabled"
+        class="text-12px color-#979ba5 lh-18px mt-4px"
+      >
+        {{ t('此 MCP Server 已开启权限免审批，提交后将自动审批通过。') }}
+      </div>
     </BkForm>
     <template #footer>
       <BkButton
@@ -126,6 +132,7 @@ interface IProps {
   mcpName?: string
   oauthEnabled?: boolean
   personalTokenEnabled?: boolean
+  permissionAutoApproveEnabled?: boolean
 }
 
 const isShow = defineModel<boolean>('isShow', { default: false });
@@ -135,6 +142,7 @@ const {
   mcpName = '',
   oauthEnabled = false,
   personalTokenEnabled = false,
+  permissionAutoApproveEnabled = false,
 } = defineProps<IProps>();
 
 const { t } = useI18n();
@@ -209,6 +217,11 @@ const handleApplyConfirm = async () => {
     });
     const [applyResult] = res as unknown as IMarketplacePermissionApplyOutput[];
 
+    // 申请接口成功仅代表申请已提交（ITSM 模式下由异步回调完成审批/授权），文案只描述自动审批预期
+    const applySuccessParams = {
+      name,
+      mcp: mcpName,
+    };
     itsmTicketUrl.value = applyResult?.itsm_ticket_url ?? '';
     isShow.value = false;
 
@@ -219,10 +232,9 @@ const handleApplyConfirm = async () => {
       content: () => (
         <div>
           <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
-            {t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。', {
-              name,
-              mcp: mcpName,
-            })}
+            {permissionAutoApproveEnabled
+              ? t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。该服务已开启权限免审批，将自动审批通过。', applySuccessParams)
+              : t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。', applySuccessParams)}
           </div>
           {
             itsmTicketUrl.value && (

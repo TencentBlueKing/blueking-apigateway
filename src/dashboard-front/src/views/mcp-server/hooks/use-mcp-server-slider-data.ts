@@ -121,6 +121,8 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
   const curPromptData = ref<Partial<IMCPServerPrompt>>({});
   const searchLoading = ref(false);
   const promptDetailLoading = ref(false);
+  // 线上已保存的免审批状态，用于判断切换开关是否需要二次确认
+  const savedPermissionAutoApproveEnabled = ref(DEFAULT_MCP_FORM_DATA.permission_auto_approve_enabled);
 
   const stage = computed(() => stageList.value.find(sg => sg.id === formData.value.stage_id));
 
@@ -157,6 +159,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
     hiddenCategoriesList.value = [];
     resourceNameList.value = [];
     curPromptData.value = {};
+    savedPermissionAutoApproveEnabled.value = DEFAULT_MCP_FORM_DATA.permission_auto_approve_enabled;
   };
 
   // 收集当前未提交的自定义工具别名（排除与资源原名一致的默认值），刷新候选列表时按资源 ID 保留
@@ -479,6 +482,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
         oauth2_personal_client_enabled = false,
         is_public = true,
         raw_response_enabled = false,
+        permission_auto_approve_enabled = DEFAULT_MCP_FORM_DATA.permission_auto_approve_enabled,
         stage: serverStage = { id: 0 },
         resource_names = [],
         tool_names = [],
@@ -497,10 +501,12 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
         oauth2_public_client_enabled,
         oauth2_personal_client_enabled,
         raw_response_enabled,
+        permission_auto_approve_enabled,
         stage_id: serverStage.id || 0,
         protocol_type,
         categories: (categories as IMCPServerCategory[]).map((item: IMCPServerCategory) => item.name || ''),
       };
+      savedPermissionAutoApproveEnabled.value = permission_auto_approve_enabled;
       // 离开确认基线取接口回显值，后续分片渲染期间的用户编辑不会被当作初始状态
       const initialFormData = cloneDeep(formData.value);
       // 缓存已存量的工具
@@ -543,6 +549,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
     catch {
       if (sessionId === sliderSessionId) {
         formData.value = cloneDeep(DEFAULT_MCP_FORM_DATA);
+        savedPermissionAutoApproveEnabled.value = DEFAULT_MCP_FORM_DATA.permission_auto_approve_enabled;
         initialSnapshot = {
           formData: cloneDeep(formData.value),
           toolSelections: [],
@@ -699,6 +706,7 @@ export function useMcpServerSliderData(options: IUseMcpServerSliderDataOptions) 
     curPromptData,
     searchLoading,
     promptDetailLoading,
+    savedPermissionAutoApproveEnabled,
     getDiffFormData,
     handleIsShowChange,
     fetchStageList,

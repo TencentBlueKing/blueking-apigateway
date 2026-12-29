@@ -233,6 +233,21 @@
     </span>
   </BkFormItem>
   <BkFormItem
+    :label="t('权限免审批')"
+    property="permission_auto_approve_enabled"
+  >
+    <BkSwitcher
+      v-model="formData.permission_auto_approve_enabled"
+      :disabled="noValidStage"
+      theme="primary"
+      class="mr-8px"
+      @change="handlePermissionAutoApproveChange"
+    />
+    <span class="text-12px color-#979ba5">
+      {{ t('开启后，蓝鲸应用申请此 MCP Server 权限时将自动审批通过，无需人工审核。') }}
+    </span>
+  </BkFormItem>
+  <BkFormItem
     :label="t('是否返回原始响应')"
     property="raw_response_enabled"
     required
@@ -259,6 +274,7 @@ import { MCP_PROTOCOL_SSE, MCP_PROTOCOL_TYPE } from '@/constants';
 import { useEnv } from '@/stores/useEnv';
 import { useGateway } from '@/stores/useGateway';
 import { copy } from '@/utils/copy';
+import { popInfoBox } from '@/utils/pop-info-box';
 import { splitByKeyword } from '@/utils/highlight-keyword';
 import type { Component } from 'vue';
 import { t } from '@/locales';
@@ -269,6 +285,8 @@ interface IProps {
   noValidStage?: boolean
   isEditMode?: boolean
   isShowSlider?: boolean
+  /** 线上已保存的免审批状态，新建态为 false；切回该状态时无需二次确认 */
+  savedPermissionAutoApproveEnabled?: boolean
 }
 
 interface IEmits { 'stage-change': [number] }
@@ -288,6 +306,7 @@ const {
   noValidStage = false,
   isEditMode = false,
   isShowSlider = false,
+  savedPermissionAutoApproveEnabled = false,
 } = defineProps<IProps>();
 
 const emit = defineEmits<IEmits>();
@@ -333,6 +352,29 @@ const formTrigger = computed(() => (isShowSlider ? 'change' : 'blur'));
 const handleStageSelectChange = (value: number) => {
   formData.value.stage_id = value;
   emit('stage-change', value);
+};
+
+/**
+ * 切换免审批开关时，仅当偏离线上已保存状态（或新建首次开启）才弹出二次确认；
+ * 取消或关闭弹窗时回退开关状态，避免界面与未提交数据不一致。
+ */
+const handlePermissionAutoApproveChange = (enabled: boolean) => {
+  if (enabled === savedPermissionAutoApproveEnabled) return;
+
+  popInfoBox({
+    isShow: true,
+    type: 'warning',
+    title: enabled ? t('确定开启权限免审批？') : t('确定关闭权限免审批？'),
+    subTitle: enabled
+      ? t('保存后，蓝鲸应用申请此服务权限时将自动审批通过，无需网关管理员人工审核。请确认服务内工具和提示模板不含敏感信息。')
+      : t('保存后，蓝鲸应用申请此服务权限将需要网关管理员人工审批，已获授权的应用不受影响。'),
+    confirmText: enabled ? t('确认开启') : t('确认关闭'),
+    cancelText: t('取消'),
+    confirmButtonTheme: 'primary',
+    onCancel: () => {
+      formData.value.permission_auto_approve_enabled = !enabled;
+    },
+  });
 };
 
 /**
