@@ -17,15 +17,16 @@
  */
 
 import type { App, Directive } from 'vue';
-import { bkEllipsis, bkTooltips } from 'bkui-vue';
+import { bkTooltips } from 'bkui-vue';
 // bkui-vue/lib/directives/index.js 漏引了 tooltips.less（.bk-popper.dark 的深色边框规则），按需样式下需显式补齐
 import 'bkui-vue/lib/directives/tooltips.css';
+import overflowTips from './overflow-tips';
 
 const directives: Record<string, Directive> = {
-  // 指令对象
+  // 常规提示气泡
   bkTooltips,
-  // 文本溢出
-  bkEllipsis,
+  // 文本溢出提示气泡
+  overflowTips,
 };
 
 export default {

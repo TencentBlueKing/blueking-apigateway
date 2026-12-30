@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file -- Browser tests use isolated component hosts. */
 import { defineComponent, h, nextTick, ref } from 'vue';
-import { Alert, Checkbox, OverflowTitle, Switcher, Tab } from 'bkui-vue';
+import { Alert, Checkbox, Switcher, Tab } from 'bkui-vue';
 import { describe, expect, it, vi } from 'vitest';
 import { renderWithApp } from '@/components/__tests__/browser-render';
 import {
@@ -15,7 +15,6 @@ import { openApiSchemaToState, requestParamsStateToValue } from '../request-para
 const components = {
   BkAlert: Alert,
   BkCheckbox: Checkbox,
-  BkOverflowTitle: OverflowTitle,
   BkSwitcher: Switcher,
   BkTab: Tab,
   BkTabPanel: Tab.TabPanel,
@@ -315,7 +314,7 @@ describe('parameter editor browser behavior', () => {
       const tableWrapper = screen.container.querySelector<HTMLElement>(selector)!;
       const scrollEl = tableWrapper.querySelector<HTMLElement>(`${selector}__scroll`)!;
       const nameHeader = tableWrapper.querySelector<HTMLElement>('th.name-column')!;
-      const nameTexts = [...tableWrapper.querySelectorAll<HTMLElement>('.field-name__text .text-ov')];
+      const nameTexts = [...tableWrapper.querySelectorAll<HTMLElement>('.field-name__text')];
 
       expect(nameTexts.length).toBeGreaterThanOrEqual(8);
       // 名称列随最大深度动态扩宽，且窄容器通过横向滚动承载而非挤压列宽
@@ -340,7 +339,7 @@ describe('parameter editor browser behavior', () => {
       }
 
       // 默认值列（Body）与说明列（Body + Response）的只读文本也保持单行省略
-      const overflowCells = [...tableWrapper.querySelectorAll<HTMLElement>('.readonly-value .text-ov')];
+      const overflowCells = [...tableWrapper.querySelectorAll<HTMLElement>('.readonly-value[data-overflow-tips-ellipsis]')];
       expect(overflowCells.length).toBeGreaterThan(0);
       overflowCells.forEach((textEl) => {
         const style = getComputedStyle(textEl);
@@ -424,7 +423,7 @@ describe('parameter editor browser behavior', () => {
       expect(deepInput.closest<HTMLElement>('.field-name__editor')!.getBoundingClientRect().width)
         .toBeGreaterThanOrEqual(SCHEMA_MIN_NAME_CONTENT_WIDTH - 1);
 
-      const arrayItemTexts = [...tableWrapper.querySelectorAll<HTMLElement>('tr.is-array-item .field-name__text .text-ov')];
+      const arrayItemTexts = [...tableWrapper.querySelectorAll<HTMLElement>('tr.is-array-item .field-name__text')];
       expect(arrayItemTexts.length).toBeGreaterThanOrEqual(2);
       arrayItemTexts.forEach((textEl) => {
         expect(getComputedStyle(textEl).whiteSpace).toBe('nowrap');

@@ -214,15 +214,17 @@
       </AgExpandableText>
 
       <div class="flex flex-wrap gap-8px items-baseline mt-12px">
-        <BkOverflowTitle
+        <BkTag
           v-if="server?.stage?.name"
-          type="tips"
-          class="max-w-full"
+          class="server-tag max-w-full bg-#e1ecff color-#1768ef hover:bg-#e1ecff"
         >
-          <BkTag class="w-full bg-#e1ecff color-#1768ef hover:bg-#e1ecff">
+          <span
+            v-overflow-tips
+            class="tag-label"
+          >
             {{ server?.stage?.name }}
-          </BkTag>
-        </BkOverflowTitle>
+          </span>
+        </BkTag>
 
         <BkTag
           v-if="showPublic"
@@ -236,14 +238,14 @@
             v-for="category of categoriesFilter"
             :key="category.id"
           >
-            <BkOverflowTitle
-              type="tips"
-              class="max-w-full"
-            >
-              <BkTag class="w-full color-#313238">
+            <BkTag class="server-tag max-w-full color-#313238">
+              <span
+                v-overflow-tips
+                class="tag-label"
+              >
                 {{ category.display_name }}
-              </BkTag>
-            </BkOverflowTitle>
+              </span>
+            </BkTag>
           </template>
         </template>
       </div>
@@ -546,6 +548,14 @@ onUnmounted(() => {
       left: 50%;
       transform: translate(-50%, -50%);
     }
+  }
+
+  .server-tag {
+    max-width: 100%;
+  }
+
+  .tag-label {
+    display: block;
   }
 
   &:hover,

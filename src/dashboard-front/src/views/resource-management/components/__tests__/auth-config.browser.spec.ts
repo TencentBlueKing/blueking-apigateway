@@ -963,15 +963,32 @@ describe('ResourceManagement / AuthConfig 浏览器组件测试', () => {
         .filter(msg => msg.includes('[Vue warn]'));
       expect(vueWarnings).toEqual([]);
 
-      // 窄容器下 AuthConfig 提示文本应经 BkOverflowTitle 发生单行截断并允许 hover 展示气泡
-      const hintText = screen.container.querySelector<HTMLElement>('.public-hint .text-ov');
+      // 窄容器下 AuthConfig 提示文本应经 v-overflow-tips 发生单行截断并允许 hover 展示气泡
+      const hintText = screen.container.querySelector<HTMLElement>('.public-hint');
       expect(hintText).not.toBeNull();
-      expect(hintText!.offsetWidth).toBeLessThan(hintText!.scrollWidth);
+      expect(hintText!.clientWidth).toBeLessThan(hintText!.scrollWidth);
 
+      // ResourceAuthSelector 顶排 3 张认证卡片副文案使用块级 <p>，不依赖父级 flex 也能稳定截断并展示气泡
+      const optionHints = [...screen.container.querySelectorAll<HTMLElement>('.auth-option-hint-text')];
+      expect(optionHints).toHaveLength(3);
+      optionHints.forEach((el) => {
+        expect(el.tagName).toBe('P');
+        expect(getComputedStyle(el).display).toBe('block');
+        expect(el.clientWidth).toBeLessThan(el.scrollWidth);
+      });
+
+      hintText!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
       await vi.waitFor(() => {
-        hintText!.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
         const visiblePopovers = [...document.querySelectorAll<HTMLElement>('.bk-popover.bk-pop2-content')]
           .filter(el => isElementVisible(el) && el.textContent?.includes('蓝鲸应用可在开发者中心申请本资源权限'));
+        expect(visiblePopovers.length).toBeGreaterThan(0);
+      }, { timeout: 2500 });
+
+      hintText!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      optionHints[0].dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      await vi.waitFor(() => {
+        const visiblePopovers = [...document.querySelectorAll<HTMLElement>('.bk-popover.bk-pop2-content')]
+          .filter(el => isElementVisible(el) && el.textContent?.includes('适用于需要校验用户身份的接口'));
         expect(visiblePopovers.length).toBeGreaterThan(0);
       }, { timeout: 2500 });
     });

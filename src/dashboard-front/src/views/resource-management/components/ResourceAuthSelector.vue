@@ -50,13 +50,12 @@
             {{ t('用户认证') }}
           </BkRadio>
           <div class="auth-hint auth-option-hint">
-            <BkOverflowTitle
-              type="tips"
-              resizeable
+            <p
+              v-overflow-tips
               class="auth-option-hint-text"
             >
               {{ t('适用于需要校验用户身份的接口') }}
-            </BkOverflowTitle>
+            </p>
           </div>
         </div>
         <div
@@ -68,13 +67,12 @@
             {{ t('应用认证') }}
           </BkRadio>
           <div class="auth-hint auth-option-hint">
-            <BkOverflowTitle
-              type="tips"
-              resizeable
+            <p
+              v-overflow-tips
               class="auth-option-hint-text"
             >
               {{ t('适用于需要校验应用身份的接口') }}
-            </BkOverflowTitle>
+            </p>
           </div>
         </div>
         <div
@@ -96,13 +94,12 @@
             {{ t('不认证') }}
           </BkRadio>
           <div class="auth-hint auth-option-hint">
-            <BkOverflowTitle
-              type="tips"
-              resizeable
+            <p
+              v-overflow-tips
               class="auth-option-hint-text"
             >
               {{ t('适用于完全无需校验的接口') }}
-            </BkOverflowTitle>
+            </p>
           </div>
         </div>
       </div>
@@ -127,14 +124,12 @@
               >
                 {{ option.label }}
               </BkCheckbox>
-              <BkOverflowTitle
-                :key="option.hint"
-                type="tips"
-                resizeable
+              <p
+                v-overflow-tips
                 class="auth-hint"
               >
                 {{ option.hint }}
-              </BkOverflowTitle>
+              </p>
             </div>
             <div
               v-if="option.value === 'oauth' && oauthEnabled"
@@ -360,8 +355,10 @@ onBeforeUnmount(() => finishOAuthRemoval(false, true));
 }
 
 .auth-option-hint-text {
+  display: block;
   flex: 1;
   min-width: 0;
+  margin: 0;
 }
 
 :deep(.bk-radio-label),

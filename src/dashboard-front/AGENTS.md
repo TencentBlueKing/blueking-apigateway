@@ -38,6 +38,7 @@ CI 还运行 `pnpm report:tokens`，仅提示样式变量问题。组件复用�
 - 可选布尔属性缺省时可能变成 `false`，需区分未设置和显式关闭时保留第三种状态。可重排列表使用稳定业务键。
 - 切换筛选或路由后，旧响应不得覆盖新数据。卸载时清理轮询和订阅。
 - 人员选择用 `user-selector` 适配租户模式。富文本用 `v-bk-xss-html`。图表通过 `@/utils/echarts` 的 `createChart` 按需引入。
+- [文本溢出提示](docs/coding-style.md#文本溢出提示)统一使用全局指令 `v-overflow-tips`（默认自带单行省略并在 hover/focus 时按需测量，多行搭配 `line-clamp-*` 或 `.multiline`，完整配置项与样式分工见该小节），不再使用 `<BkOverflowTitle>`、`v-bk-overflow-tips` 或 `v-bk-ellipsis`；仅气泡内需渲染交互元素或富节点时使用 `<BkPopover>`。
 - [新窗口打开链接](docs/coding-style.md#外部链接与新窗口打开)统一通过 `@/utils/safe-open` 的 `openExternalLink` 打开，勿直接调用 `window.open`；原生 `<a target="_blank">` 补 `rel="noopener noreferrer"`，`<BkLink target="_blank">` 用 `@click.prevent="openExternalLink(...)"` 接管。
 - [前端字段加密](docs/frontend-encrypt.md)统一通过 `@/utils/frontend-encrypt` 的 `buildEncryptedFieldValue` 与 `getUtf8ByteLength` 处理（读取 `useEnv().env.FRONTEND_ENCRYPT`，兼容 HTTP/HTTPS，按 UTF-8 字节数校验 190 字节上限，开启状态下缺公钥或加密失败须阻断提交，不得静默回退明文）。
 - [国际化文案](docs/coding-style.md#国际化与静态词条约定)必须使用静态字面量 key（禁止动态拼 key、模板硬编码中文与 `te()/$te()`，`<I18nT>` 按需导入），同步维护 `src/locales/cn.json` 与 `en.json` 并保持同行号。图标生成物 `src/assets/bk_icon_font` 默认不手改。

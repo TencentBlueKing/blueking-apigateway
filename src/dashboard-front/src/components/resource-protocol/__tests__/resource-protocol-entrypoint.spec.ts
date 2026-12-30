@@ -96,10 +96,6 @@ const createMountGlobal = () => ({
       },
       template: '<option :value="id">{{ name }}</option>',
     },
-    BkOverflowTitle: {
-      name: 'BkOverflowTitle',
-      template: '<span><slot /></span>',
-    },
     BkSelect: {
       name: 'BkSelect',
       props: { modelValue: String },
@@ -122,7 +118,10 @@ const createMountGlobal = () => ({
       template: '<div class="bk-tab-panel-stub"><slot /></div>',
     },
   },
-  directives: { 'bk-tooltips': {} },
+  directives: {
+    'bk-tooltips': {},
+    'overflow-tips': {},
+  },
 });
 
 const NESTED_PROTOCOL_SCHEMA: ResourceProtocolSchema = {

@@ -20,13 +20,11 @@
           <div class="name">
             {{ name }}
           </div>
-          <div class="desc">
-            <BkOverflowTitle
-              resizeable
-              type="tips"
-            >
-              {{ desc }}
-            </BkOverflowTitle>
+          <div
+            v-overflow-tips
+            class="desc"
+          >
+            {{ desc }}
           </div>
         </div>
         <div

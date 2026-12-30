@@ -241,10 +241,6 @@ const mountServerTools = () => mount(ServerTools, {
         template: '<div class="bk-loading-stub"><slot /></div>',
       },
       BkOption: true,
-      BkOverflowTitle: {
-        name: 'BkOverflowTitle',
-        template: '<span><slot /></span>',
-      },
       BkResizeLayout: {
         name: 'BkResizeLayout',
         template: '<div class="bk-resize-layout-stub"><slot name="aside" /><slot name="main" /></div>',
@@ -257,6 +253,7 @@ const mountServerTools = () => mount(ServerTools, {
     directives: {
       'bkloading': {},
       'bk-tooltips': {},
+      'overflow-tips': {},
       'bk-xss-html': (el: HTMLElement, binding: { value?: string }) => {
         el.textContent = binding.value ?? '';
       },

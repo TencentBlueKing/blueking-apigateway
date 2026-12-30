@@ -26,18 +26,18 @@
         @click="goBack"
       />
       <div class="flex items-center w-full">
-        <BkOverflowTitle
-          type="tips"
-          class="truncate color-#313238 text-16px max-w-1/2"
+        <div
+          v-overflow-tips
+          class="color-#313238 text-16px max-w-1/2"
         >
           {{ mcpDetails?.title }}
-        </BkOverflowTitle>
-        <BkOverflowTitle
-          type="tips"
-          class="truncate color-#979ba5 text-14px ml-8px"
+        </div>
+        <div
+          v-overflow-tips
+          class="color-#979ba5 text-14px ml-8px"
         >
           ({{ mcpDetails?.name }})
-        </BkOverflowTitle>
+        </div>
       </div>
     </div>
 
@@ -46,18 +46,15 @@
         <div class="flex items-center justify-between header">
           <div class="flex items-center max-w-[calc(100%-300px)] gap-8px">
             <div class="flex items-center min-w-0 title">
-              <BkOverflowTitle
-                type="tips"
-                class="truncate"
-              >
+              <div v-overflow-tips>
                 {{ mcpDetails?.title }}
-              </BkOverflowTitle>
-              <BkOverflowTitle
-                type="tips"
-                class="truncate text-14px ml-4px"
+              </div>
+              <div
+                v-overflow-tips
+                class="text-14px ml-4px"
               >
                 ({{ mcpDetails?.name }})
-              </BkOverflowTitle>
+              </div>
             </div>
             <div class="flex items-center gap-8px flex-shrink-0">
               <BkTag

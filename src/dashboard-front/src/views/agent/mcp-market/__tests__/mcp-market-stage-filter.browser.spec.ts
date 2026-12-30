@@ -109,9 +109,9 @@ const mountMcpMarket = async (initialPath = '/mcp-market') => {
 
 const getTrigger = () => document.querySelector<HTMLButtonElement>('button[aria-pressed]');
 const getVisibleOptions = () => Array.from(document.querySelectorAll<HTMLElement>('.bk-select-option'))
-  .filter(option => option.style.display !== 'none' && option.querySelector('.text-ov'));
+  .filter(option => option.style.display !== 'none' && option.querySelector('[data-stage-option-label]'));
 const getOptionNames = () => getVisibleOptions()
-  .map(option => option.querySelector('.text-ov')?.textContent?.trim());
+  .map(option => option.querySelector('[data-stage-option-label]')?.textContent?.trim());
 const getOptionCounts = () => getVisibleOptions()
   .map(option => option.querySelector('span')?.textContent?.trim());
 

@@ -22,6 +22,7 @@ tags: [bkui, cheatsheet, props, pitfalls]
 | `BkDatePicker` | `shortcuts.value: []` / `type="datetime-range"` | `shortcuts.value: () => []` / `type="datetimerange"`（列表筛选优先复用 `useDatePicker`） |
 | 数据表格 | 业务列表页裸写 `<BkTable>` | 统一使用 `@/components/base/ag-table` 的泛型 `<AgTable>`；极简静态表用 `<BkTable>` 时远程分页需加 `remote-pagination` |
 | 人员选择 | 在页面里自行判断 `isTenantMode` | 统一使用 `@/components/user/user-selector/Index.vue`（`<UserSelector>`） |
+| 文本溢出提示 | `<BkOverflowTitle>` / `v-bk-overflow-tips` / `v-bk-ellipsis` | 统一使用全局指令 `v-overflow-tips`（默认单行截断，多行配合 `line-clamp-*` 或 `.multiline`；配置见 [编码规范](../../../docs/coding-style.md#文本溢出提示)） |
 | `BkLink` | 仅写 `<BkLink target="_blank" :href="url">` 或试图直接传 `rel`（`BkLink` 未声明 `rel` prop） | 保留 `:href="url"` 与 `target="_blank"`，同时加 `@click.prevent="openExternalLink(url)"`（从 `@/utils/safe-open` 导入） |
 
 ## 基础组件速查

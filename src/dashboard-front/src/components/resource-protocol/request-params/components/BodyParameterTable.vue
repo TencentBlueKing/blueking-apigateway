@@ -78,14 +78,13 @@
                 >
                   {{ getTypeInitial(item.row.type) }}
                 </span>
-                <BkOverflowTitle
+                <span
                   v-if="readonly || item.isRoot || item.isArrayItem"
+                  v-overflow-tips
                   class="field-name__text"
-                  type="tips"
-                  resizeable
                 >
                   {{ getFieldName(item) }}
-                </BkOverflowTitle>
+                </span>
                 <BkInput
                   v-else
                   v-model="item.row.name"
@@ -171,14 +170,10 @@
             >
               <div
                 v-if="readonly"
+                v-overflow-tips
                 class="readonly-value"
               >
-                <BkOverflowTitle
-                  type="tips"
-                  resizeable
-                >
-                  {{ formatValue(item.row.options.default) }}
-                </BkOverflowTitle>
+                {{ formatValue(item.row.options.default) }}
               </div>
               <span
                 v-else-if="['array', 'object', 'schema'].includes(item.row.type)"
@@ -211,14 +206,10 @@
             >
               <div
                 v-if="readonly"
+                v-overflow-tips
                 class="readonly-value"
               >
-                <BkOverflowTitle
-                  type="tips"
-                  resizeable
-                >
-                  {{ item.row.description || '--' }}
-                </BkOverflowTitle>
+                {{ item.row.description || '--' }}
               </div>
               <BkInput
                 v-else

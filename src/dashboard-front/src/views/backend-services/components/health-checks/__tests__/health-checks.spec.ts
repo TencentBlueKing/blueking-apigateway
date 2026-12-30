@@ -114,11 +114,11 @@ describe('views/backend-services/components/health-checks', () => {
         global: {
           directives: {
             'bk-tooltips': {},
+            'overflow-tips': {},
           },
           stubs: {
             AgIcon: true,
             BkCheckbox: BkCheckboxStub,
-            BkOverflowTitle: { template: '<span><slot /></span>' },
           },
         },
       });
@@ -169,11 +169,11 @@ describe('views/backend-services/components/health-checks', () => {
                 tooltipMap.set(el, binding.value);
               },
             },
+            'overflow-tips': {},
           },
           stubs: {
             AgIcon: true,
             BkCheckbox: BkCheckboxStub,
-            BkOverflowTitle: { template: '<span><slot /></span>' },
           },
         },
       });

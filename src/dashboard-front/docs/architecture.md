@@ -23,7 +23,7 @@ src/dashboard-front/
 │   │   ├── mcp/                # MCP Server 卡片、接入配置、调用链
 │   │   └── plugin/             # 插件管理（plugin-manage）与插件表单（plugin-form）
 │   ├── constants/              # 常量定义（插件示例、HTTP 头等）
-│   ├── directives/             # 自定义指令（bkTooltips、bkEllipsis）
+│   ├── directives/             # 自定义指令（bkTooltips、overflowTips）
 │   ├── enums/                  # TypeScript 枚举
 │   ├── hooks/                  # 共享组合式函数
 │   ├── images/                 # Logo 和图片资源
@@ -58,7 +58,7 @@ src/dashboard-front/
 
 ### 入口与引导
 
-- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、`bkui-vue` 按需注册插件（[src/plugins/bkui.ts](../src/plugins/bkui.ts)，仅全局注册 26 个高频基础组件及 `v-bkloading` 指令，不引入全量 `dist/style.css`）、vue-i18n、XSS 过滤指令，注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`，并向 `AgTable` 注入上下文（`AG_TABLE_CONTEXT_KEY`）以及通过 `registerHttpEnvProvider` 向 `services/http` 注入 `useEnv` 读取器（避免 HTTP 层与 `useEnv` 形成循环依赖）。
+- **`main.ts`** — 创建 Vue 应用，安装 Pinia、Vue Router、`bkui-vue` 按需注册插件（[src/plugins/bkui.ts](../src/plugins/bkui.ts)，仅全局注册 25 个高频基础组件及 `v-bkloading` 指令，不引入全量 `dist/style.css`）、vue-i18n、自定义指令（[src/directives/index.ts](../src/directives/index.ts)，全局注册 `v-bk-tooltips`、`v-overflow-tips`，另由插件注册 `v-bk-xss-html`），注册全局组件 `AgIcon`、`AgIconButton`、`AgCopyButton`，并向 `AgTable` 注入上下文（`AG_TABLE_CONTEXT_KEY`）以及通过 `registerHttpEnvProvider` 向 `services/http` 注入 `useEnv` 读取器（避免 HTTP 层与 `useEnv` 形成循环依赖）。
 - **`App.vue`** — 根布局，使用 `BkNavigation`（上下导航），包含顶部菜单、语言切换、帮助菜单、用户信息（头部组件位于 `src/layout/app-header/`）。路由变化时获取环境配置和用户信息，通过 Feature Flag 控制菜单显隐。
 
 ### 路径别名
