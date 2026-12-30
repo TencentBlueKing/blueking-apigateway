@@ -151,14 +151,87 @@ const envStore = useEnv();
 const hasAlternativeAuth = computed(() => oauthEnabled || personalTokenEnabled);
 
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
-const applicableApps = ref<IUserApplicationOutput[]>([]);
 const itsmTicketUrl = ref('');
-const isSubmitting = ref(false);
 const permissionFormData = ref<{
   application: string
 }>({
   application: '',
 });
+
+// 弹窗打开时自动拉取可申请应用列表，支持手动刷新并在关闭/卸载时自动清理过期请求
+const {
+  data: applicableApps,
+  loading: isRefreshingApps,
+  refresh: refreshApplicableApps,
+} = useAgRequest(
+  async () => (await getUserApplicationList()) ?? [],
+  {
+    initialData: () => [] as IUserApplicationOutput[],
+    enabled: isShow,
+    onError: () => {
+      applicableApps.value = [];
+    },
+  },
+);
+
+const {
+  loading: isSubmitting,
+  run: submitApplyPermission,
+} = useAgRequest(
+  async (bkAppCode: string, appName: string) => {
+    const res = await marketplacePermissionApply(mcpId, {
+      reason: t('申请权限'),
+      bk_app_code: bkAppCode,
+    });
+    const [applyResult] = res as unknown as IMarketplacePermissionApplyOutput[];
+    return {
+      appName,
+      ticketUrl: applyResult?.itsm_ticket_url ?? '',
+    };
+  },
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: ({ appName, ticketUrl }) => {
+      // 申请接口成功仅代表申请已提交（ITSM 模式下由异步回调完成审批/授权），文案只描述自动审批预期
+      const applySuccessParams = {
+        name: appName,
+        mcp: mcpName,
+      };
+      itsmTicketUrl.value = ticketUrl;
+      isShow.value = false;
+
+      InfoBox({
+        type: 'success',
+        title: t('权限申请已提交'),
+        confirmText: t('完成'),
+        content: () => (
+          <div>
+            <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
+              {permissionAutoApproveEnabled
+                ? t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。该服务已开启权限免审批，将自动审批通过。', applySuccessParams)
+                : t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。', applySuccessParams)}
+            </div>
+            {
+              itsmTicketUrl.value && (
+                <div
+                  class="color-#3a84ff font-size-14px cursor-pointer"
+                  onClick={() => openExternalLink(itsmTicketUrl.value, '_blank')}
+                >
+                  {t('查看审批进度')}
+                  <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />
+                </div>
+              )
+            }
+          </div>
+        ),
+      });
+    },
+    onError: (e) => {
+      console.error(e);
+    },
+  },
+);
 
 const rules = {
   application: [
@@ -174,28 +247,10 @@ const selectedAppName = computed(() => {
   return app?.name ?? '';
 });
 
-const getApplicableAppList = async () => {
-  try {
-    const res = await getUserApplicationList();
-    applicableApps.value = res ?? [];
-  }
-  catch {
-    applicableApps.value = [];
-  }
-};
-
-const isRefreshingApps = ref(false);
-
 // 手动刷新应用列表：新建应用后无需关闭弹窗即可拉取最新列表
-const handleRefreshApps = async () => {
+const handleRefreshApps = () => {
   if (isRefreshingApps.value) return;
-  isRefreshingApps.value = true;
-  try {
-    await getApplicableAppList();
-  }
-  finally {
-    isRefreshingApps.value = false;
-  }
+  refreshApplicableApps();
 };
 
 const handleCreateNewApp = () => {
@@ -206,57 +261,17 @@ const handleCreateNewApp = () => {
 };
 
 const handleApplyConfirm = async () => {
+  if (isSubmitting.value) {
+    return;
+  }
   try {
     await formRef.value?.validate();
-    const name = selectedAppName.value;
-    isSubmitting.value = true;
-
-    const res = await marketplacePermissionApply(mcpId, {
-      reason: t('申请权限'),
-      bk_app_code: permissionFormData.value.application,
-    });
-    const [applyResult] = res as unknown as IMarketplacePermissionApplyOutput[];
-
-    // 申请接口成功仅代表申请已提交（ITSM 模式下由异步回调完成审批/授权），文案只描述自动审批预期
-    const applySuccessParams = {
-      name,
-      mcp: mcpName,
-    };
-    itsmTicketUrl.value = applyResult?.itsm_ticket_url ?? '';
-    isShow.value = false;
-
-    InfoBox({
-      type: 'success',
-      title: t('权限申请已提交'),
-      confirmText: t('完成'),
-      content: () => (
-        <div>
-          <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
-            {permissionAutoApproveEnabled
-              ? t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。该服务已开启权限免审批，将自动审批通过。', applySuccessParams)
-              : t('申请成功后，{name} 应用将拥有 {mcp} MCP 所有工具的权限。权限审批通过后即可正常使用。', applySuccessParams)}
-          </div>
-          {
-            itsmTicketUrl.value && (
-              <div
-                class="color-#3a84ff font-size-14px cursor-pointer"
-                onClick={() => openExternalLink(itsmTicketUrl.value, '_blank')}
-              >
-                {t('查看审批进度')}
-                <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />
-              </div>
-            )
-          }
-        </div>
-      ),
-    });
   }
   catch (e) {
     console.error(e);
+    return;
   }
-  finally {
-    isSubmitting.value = false;
-  }
+  submitApplyPermission(permissionFormData.value.application, selectedAppName.value);
 };
 
 const handleCloseApplyPermissionDialog = () => {
@@ -264,15 +279,6 @@ const handleCloseApplyPermissionDialog = () => {
   permissionFormData.value.application = '';
   formRef.value?.clearValidate();
 };
-
-watch(
-  () => isShow.value,
-  (val: boolean) => {
-    if (val) {
-      getApplicableAppList();
-    }
-  },
-);
 </script>
 
 <style lang="scss" scoped>

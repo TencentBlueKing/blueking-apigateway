@@ -378,11 +378,41 @@ useMarkdownTables(markdownViewRef);
 
 const selectedToolSchema = ref<ResourceProtocolSchema>();
 const updatedTime = ref<string | null>(null);
-const isLoading = ref(false);
 const serverToolLoading = ref(true);
 const toolCollapseMargin = ref('');
 const isShowDoc = ref(false);
 const docContentRef = useTemplateRef<{ init: () => void }>('docContentRef');
+
+const clearToolDoc = () => {
+  selectedToolMarkdownHtml.value = '';
+  selectedToolSchema.value = undefined;
+  updatedTime.value = null;
+};
+
+// 快速切换工具时先清空上一工具正文与参数，并由 useAgRequest 自动丢弃过期响应
+const {
+  loading: isLoading,
+  runAsync: runToolDocAsync,
+  cancel: cancelToolDoc,
+} = useAgRequest(
+  (toolName: string) => (
+    page === 'market'
+      ? getMcpServerToolDoc(server.id, toolName)
+      : getServerToolDoc(gatewayId.value, server.id, toolName)
+  ),
+  {
+    immediate: false,
+    onBefore: clearToolDoc,
+    onSuccess: (res) => {
+      const { content, updated_time, schema } = res;
+      selectedToolMarkdownHtml.value = md.render(content);
+      updatedTime.value = updated_time;
+      selectedToolSchema.value = schema && typeof schema === 'object' ? schema : undefined;
+    },
+    // 失败时保持明确的空态，避免展示上一个工具的内容
+    onError: clearToolDoc,
+  },
+);
 
 const docGatewayId = computed(() => server?.gateway?.id || gatewayId.value);
 const docToolName = computed(() => selectedTool.value?.tool_name || selectedTool.value?.name || '');
@@ -504,9 +534,7 @@ const fetchToolList = async () => {
     }
     // 工具列表已就绪即解除 loading：工具文档是独立的慢请求，不应阻塞列表展示
     serverToolLoading.value = false;
-    if (selectedTool.value) {
-      await getDoc();
-    }
+    await getDoc();
   }
   catch {
     toolList.value = [];
@@ -522,17 +550,9 @@ const handleToolClick = async (resId: number, toolName: string) => {
     return;
   }
   isShowDoc.value = false;
-  try {
-    isLoading.value = true;
-    selectedToolName.value = toolName;
-    selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
-    if (selectedTool.value) {
-      await getDoc();
-    }
-  }
-  finally {
-    isLoading.value = false;
-  }
+  selectedToolName.value = toolName;
+  selectedTool.value = toolList.value.find(tool => tool.name === selectedToolName.value) ?? null;
+  await getDoc();
 
   // router.replace({
   //   name: route.name,
@@ -544,45 +564,14 @@ const handleToolClick = async (resId: number, toolName: string) => {
   // });
 };
 
-/** 文档请求序号：快速切换工具时丢弃过期响应，避免 A 的正文覆盖 B */
-let docRequestSeq = 0;
-
 const getDoc = async () => {
   const tool = selectedTool.value;
-  if (!tool) return;
-
-  const seq = ++docRequestSeq;
-  try {
-    isLoading.value = true;
-    // 切换工具时先清空上一工具的正文与参数，避免旧内容滞留
-    selectedToolMarkdownHtml.value = '';
-    selectedToolSchema.value = undefined;
-    updatedTime.value = null;
-
-    const res = page === 'market'
-      ? await getMcpServerToolDoc(server.id, tool.name)
-      : await getServerToolDoc(gatewayId.value, server.id, tool.name);
-
-    if (seq !== docRequestSeq) return;
-
-    const { content, updated_time, schema } = res;
-    selectedToolMarkdownHtml.value = md.render(content);
-    updatedTime.value = updated_time;
-    selectedToolSchema.value = schema && typeof schema === 'object' ? schema : undefined;
+  if (!tool) {
+    cancelToolDoc();
+    clearToolDoc();
+    return;
   }
-  catch {
-    // 失败时保持明确的空态，避免展示上一个工具的内容
-    if (seq === docRequestSeq) {
-      selectedToolMarkdownHtml.value = '';
-      selectedToolSchema.value = undefined;
-      updatedTime.value = null;
-    }
-  }
-  finally {
-    if (seq === docRequestSeq) {
-      isLoading.value = false;
-    }
-  }
+  await runToolDocAsync(tool.name).catch(() => undefined);
 };
 
 const initMarkdownHtml = (box: string) => {

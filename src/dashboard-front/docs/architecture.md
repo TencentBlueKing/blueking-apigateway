@@ -215,6 +215,7 @@ services/source/
 
 | Hook | 说明 |
 | --- | --- |
+| `use-ag-request` | 组件级轻量异步请求状态、双向防竞态、watch 联动、防抖与条件串行轮询（`useAgRequest` 已配置自动导入，[使用场景与边界](./coding-style.md#组件级异步请求)） |
 | `use-bk-user-display-name` | 多租户用户名显示配置 |
 | `use-date-picker` | 列表日期范围选择 |
 | `use-gateway-display-name-check` | 网关展示名查重 |

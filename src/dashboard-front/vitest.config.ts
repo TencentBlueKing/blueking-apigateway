@@ -53,6 +53,7 @@ export default defineConfig({
         'vue',
         'vue-router',
         { 'vue-i18n': ['useI18n'] },
+        { '@/hooks/use-ag-request': ['useAgRequest'] },
       ],
       // 测试环境不改写类型声明文件，避免产生无关改动
       dts: false,

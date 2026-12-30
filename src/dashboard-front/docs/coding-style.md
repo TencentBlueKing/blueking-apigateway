@@ -146,7 +146,8 @@ export const createXxx = (gatewayId: number, data: IXxxInputSLZ) =>
   - 跨模块共享 Store 放 `src/stores/useXxx.ts` 并按具体路径直引（禁止建 `index.ts` 桶文件），单模块私有 Store 就近放在模块目录；Store 内调用 `src/services/source/` 封装函数，不手写裸 URL；组件内解构 state/getters 须用 `storeToRefs(store)`；禁止在非 `<script setup>` 模块顶层调用 `useXxx()`。
 - **Composable 与 Provide / Inject**：
   - 仅含响应式状态或生命周期的逻辑抽为 `use-*.ts`，纯无状态计算放 `src/utils/`；单模块私有放模块 `hooks/`（如 [use-mcp-permission.ts](../src/views/mcp-server/hooks/use-mcp-permission.ts)、[use-market-query-filter.ts](../src/views/agent/hooks/use-market-query-filter.ts)），被 2 个以上顶层模块复用再上提至 `src/hooks/` 并同步 [architecture.md](./architecture.md#7-组合式函数) 清单。
-  - Composable 返回包含 `ref` 的普通对象（禁止直接 `return reactive(...)`），对外只读状态用 `readonly()` 包装，复用型入参使用 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`，内部监听器/定时器/请求在 `onUnmounted` / `onScopeDispose` 中清理。
+  - Composable 返回包含 `ref` 的普通对象（禁止直接 `return reactive(...)`），对外只读状态用 `readonly()` 或只读 `computed()` 包装，复用型入参使用 `MaybeRefOrGetter<T>` + `toValue()`/`toRef()`，内部监听器/定时器/请求在 `onUnmounted` / `onScopeDispose` 中清理。
+  - **组件级异步请求**：常规请求样板优先使用已自动导入的 `useAgRequest`（实现见 [use-ag-request.ts](../src/hooks/use-ag-request.ts)），适用场景、代码位置及应避开的模块见[组件级异步请求](#组件级异步请求)。
   - 多层级 `provide`/`inject` 必须使用强类型 `InjectionKey<IXxxContext>`，对外暴露 `readonly` 状态与变更方法。
 - **路由模块**：在视图目录新建 `routes.ts`（或 `route.ts`），默认导出 `getXxxRoutes(): RouteRecordRaw[]`（参考 [agent/routes.ts](../src/views/agent/routes.ts)），在 [src/router/index.ts](../src/router/index.ts) 注册；页面入口命名为大写 `Index.vue`。
 - **静态图片**：统一存放于 `src/images/`（全局复用图置根目录，成组业务专属图按模块归入一级 `kebab-case` 子目录，如 `agent/`、`bk-cli/`、`gateway/`）；文件名强制小写 `kebab-case` 且扩展名小写（由 `pnpm check:conventions` 校验），多语言变体显式使用 `-zh` / `-en`，版本变体用语义后缀（如 `-te` / `-default`）取代数字编号；优先采用 WebP 或精简 SVG，组件内 `import` 变量名统一 `camelCase`。
@@ -255,6 +256,61 @@ function getMethodLabel(method: 'personal' | 'oauth', translate: (key: string) =
 >
   {{ description }}
 </p>
+```
+
+### 组件级异步请求
+
+`useAgRequest`（实现见 [use-ag-request.ts](../src/hooks/use-ag-request.ts)）已在 [vite.config.ts](../vite.config.ts) 与 [vitest.config.ts](../vitest.config.ts) 配置 `AutoImport`，业务组件与业务 Hook 中可直接调用，无需手写 `import`。`service` 同步调用栈内发出的 `GET` 请求会由 [request.ts](../src/services/http/lib/request.ts) 自动挂载当前 `AbortSignal`，在竞态覆写、手动 `cancel()` / `reset()`、门控关闭或组件卸载时中止底层网络连接；写请求（`POST`/`PUT`/`PATCH`/`DELETE`）与文件下载（`GET` + `responseType: 'blob'`）不会自动中断。
+
+- **适用场景**：
+  - **常规读取与依赖联动**：自动维护 `data` / `loading` / `error`，通过 `watch` 与 `initialData` 消除手工 `requestSeq` 与 `try/catch/finally` 样板。
+  - **弹窗 / 抽屉 / 折叠面板按需加载**：通过 `enabled` 控制何时拉取（关闭时自动中止在途请求），切换目标不希望闪现旧数据时配合 `keepPreviousData: false` 或关闭时调用 `reset()`。
+  - **表单与操作防连点提交**：设置 `immediate: false` 与 `concurrency: 'drop'`，在途期间自动忽略重复点击。
+  - **远程搜索防抖**：通过 `debounceMs` 合并高频输入并自动丢弃过期响应。
+  - **条件串行轮询**：通过 `pollingInterval: (data, error) => number | false` 按结果动态续轮或自动停止，默认切后台标签页暂停、切回恢复、连续失败超限停止（`pollingMaxErrors` 默认 `0`）且卸载自动清理。
+- **应避开的模块与场景**：
+  - **纯工具层与通用基础组件（ESLint 强制拦截）**：`src/utils/` 与 `src/components/base/`（含 `AgTable`、`AgCodeEditor` 等）禁止显式导入或隐式调用 `useAgRequest`，保持工具纯无状态与基础组件业务解耦。
+  - **跨组件共享状态 / 全局缓存**：`useAgRequest` 仅面向单组件作用域，不维护跨组件缓存；网关详情、环境列表、全局配置、权限角色等共享状态仍归 `src/stores/`（Pinia Store）。
+  - **`AgTable` 远程分页列表**：表格分页、筛选与排序已由内置 `use-table-data-source.ts` 托管，勿在外部重复包裹 `useAgRequest`。
+  - **复杂领域状态机**：自带多会话隔离、共享在途 Promise 去重或复杂多阶段编排的模块（如 `useGatewayRole`、`useStageOverview`、`useResourceDoc`、`useGatewayReleasingStatus` 等）保持独立实现，不强行迁移。
+  - **API 服务定义层**：`src/services/source/` 仅声明纯 HTTP 调用函数，不嵌套 Composable。
+- **代码组织与防竞态细节**：
+  - 在 `<script setup>` 中将 `useAgRequest` 前置到顶部状态声明区（紧跟 `props` / `emits` / `store` 与基础输入 `ref` 之后、业务方法之前），让读者第一时间看清组件核心 `data` / `loading` 来源；较长的 `onSuccess` / `onError` 回调可通过下方 `function` 声明承接。
+  - 避免在 `service` 内 `await` 之后直接改写外部响应式状态（过期请求虽不会触发 `onSuccess`，但 `service` 函数体仍会执行完）；应将结果 `return` 交由 `data` 或 `onSuccess` 统一落盘。
+  - 仅 `service` 首个 `await` 之前同步发出的 `GET` 请求会自动继承 `AbortSignal`（多步串行 `await` 后的请求仍由请求序号防止过期回写，但不自动中断底层连接）；`service` 内勿直接调用带跨组件“共享在途 Promise 去重”的 Store 方法，以免单组件取消或卸载中止其他消费者共享的请求。
+  - `initialData` 若为普通对象或嵌套结构，请统一传入工厂函数（如 `() => ({ list: [], total: 0 })`），避免原地修改污染 `reset()` 后的初始值（仅数组字面量会自动浅复制）。
+  - 返回的 `data` 刻意保留为可写 `ShallowRef`（其余派生状态 `loading` / `error` / `polling` / `params` 均为只读），便于业务在 `onError` 中清空或做局部回写；注意后续成功响应或 `reset()` 会覆盖该值。
+  - `runAsync` 被 `drop` 忽略、被取代或组件已卸载时返回 `undefined`，与无返回体的成功结果（如 `204`）无法区分，且此时写请求可能已生效。需据此决定能否关闭确认框等后续动作时，先用 `loading` 拦截重复提交，再以是否抛错判断（参考 [EditMember.vue](../src/views/member-management/components/EditMember.vue)），勿写 `Boolean(await runAsync(...))`。
+- **错误处理与上报**：hook 内部区分代码错误与接口错误并统一分流上报，业务侧无需再为此手写 `console.error`。
+  - **回调抛错**（`onSuccess` / `onError` / `onFinally` / `pollingInterval`）：同步抛错或 `async` 回调返回的被拒绝 Promise 均经浏览器的 `reportError` 单独上报（控制台可见完整堆栈，后续接入前端监控可直接收到），不改变请求结果。`onSuccess` 抛错时 `error` 仍为 `null`、`runAsync` 仍正常返回；`pollingInterval` 抛错时停止轮询。
+  - **请求发出前抛错**（`onBefore` / `initialData` 工厂）：请求不会发出，按请求失败处理并经 `reportError` 上报。
+  - **`service` 内的代码错误**（如数据转换时的 `TypeError`）：按请求失败处理，无论是否提供 `onError` 或由 `runAsync` 捕获，均经 `reportError` 上报。
+  - **接口错误**：提供 `onError` 或由 `runAsync` / `refreshAsync` 抛给调用方自行处理时不再额外记录；未提供 `onError` 且经 `run` / `refresh` / 自动触发吞掉拒绝时，通过 `console.error` 输出错误来源与原始错误（不触发全局 `error` / `pageerror` 事件，避免误伤预期 4xx/5xx 流程与 BDD 守卫）。设置了 `catchError: true` 的接口没有全局提示，须在 `onError` 中给出用户反馈。
+  - **不上报**：请求取消（含 `RequestError('CANCEL')` 与 `DOMException('AbortError')`）、被取代或组件卸载后的错误。
+  - 用例模拟接口失败时使用 [RequestError](../src/services/http/lib/request-error.ts) 或后端错误体 `{ error: { code, message } }`，普通 `Error` 会被识别为代码错误。
+
+```typescript
+// 1. 依赖联动读取（前置在顶部状态区，自动防竞态与卸载清理）
+const { data: members, loading, refreshAsync } = useAgRequest(
+  () => getGatewayMemberList(apigwId.value),
+  {
+    initialData: () => [] as IMember[],
+    watch: apigwId,
+  },
+);
+
+// 2. 防连点表单提交
+const { loading: submitting, run: submitForm } = useAgRequest(
+  (payload: IFormPayload) => updateItem(apigwId.value, payload),
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: () => {
+      isShow.value = false;
+      emit('done');
+    },
+  },
+);
 ```
 
 ---

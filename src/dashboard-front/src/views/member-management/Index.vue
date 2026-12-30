@@ -126,14 +126,27 @@ const isAddShow = ref(false);
 const isChangeShow = ref(false);
 const isModelShow = ref(false);
 const changeMember = ref<IMember>();
-const members = ref<IMember[]>([]);
 const displayMembers = ref<IMember[]>([]);
-const loading = ref(false);
-
-let requestId = 0;
 
 const apigwId = computed(() => Number(route.params.id));
 const currentUsername = computed(() => userStore.info.username);
+
+const {
+  data: members,
+  loading,
+  refreshAsync: refreshMembersAsync,
+} = useAgRequest(
+  () => getGatewayMemberList(apigwId.value),
+  {
+    initialData: () => [] as IMember[],
+    watch: apigwId,
+    onError: () => {
+      // 错误由统一 HTTP 封装提示，不保留可能过期的成员数据。
+      members.value = [];
+    },
+  },
+);
+
 const adminCount = computed(() => members.value.filter(member => member.role === 'administrator').length);
 
 const roleTabs = computed(() => [
@@ -222,7 +235,6 @@ watch(apigwId, () => {
   members.value = [];
   isAddShow.value = false;
   isChangeShow.value = false;
-  fetchMembers();
 });
 
 const handleAdd = () => {
@@ -231,28 +243,6 @@ const handleAdd = () => {
 
 const handleViewPermissionModel = () => {
   isModelShow.value = true;
-};
-
-const fetchMembers = async () => {
-  const currentRequestId = ++requestId;
-  loading.value = true;
-  try {
-    const result = await getGatewayMemberList(apigwId.value);
-    if (currentRequestId === requestId) {
-      members.value = result;
-    }
-  }
-  catch {
-    // 错误由统一 HTTP 封装提示，不保留可能过期的成员数据。
-    if (currentRequestId === requestId) {
-      members.value = [];
-    }
-  }
-  finally {
-    if (currentRequestId === requestId) {
-      loading.value = false;
-    }
-  }
 };
 
 const handleMembersChanged = async (member?: IMember) => {
@@ -278,7 +268,7 @@ const handleMembersChanged = async (member?: IMember) => {
       });
       return;
     }
-    await Promise.all([fetchMembers(), gatewayStore.fetchGatewayDetail(id)]);
+    await Promise.all([refreshMembersAsync().catch(() => undefined), gatewayStore.fetchGatewayDetail(id)]);
   }
   catch (error) {
     if (currentRoute !== router.currentRoute.value) {
@@ -336,12 +326,6 @@ const handleDelete = (row: IMember) => {
     beforeClose: action => action === 'confirm' ? persist() : true,
   });
 };
-
-onMounted(fetchMembers);
-
-onUnmounted(() => {
-  requestId += 1;
-});
 
 </script>
 

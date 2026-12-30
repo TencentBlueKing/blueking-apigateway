@@ -128,7 +128,6 @@ const userStore = useUserInfo();
 const featureFlagStore = useFeatureFlag();
 const { initSidebarFormData, isSidebarClosed } = useSidebar();
 
-const submitting = ref(false);
 const formData = ref<{
   username: string
   role: MemberRole
@@ -140,6 +139,25 @@ const formData = ref<{
 const apigwId = computed(() => Number(route.params.id));
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 const currentUsername = computed(() => userStore.info.username);
+
+const {
+  loading: submitting,
+  runAsync: submitMemberRoleAsync,
+} = useAgRequest(
+  (memberId: number, role: MemberRole) => patchGatewayMember(apigwId.value, memberId, { role }),
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: (updatedMember) => {
+      isShow.value = false;
+      Message({
+        theme: 'success',
+        message: t('角色变更成功'),
+      });
+      emit('done', updatedMember);
+    },
+  },
+);
 
 const summaryText = computed(() => {
   if (formData.value.role === 'administrator') {
@@ -179,23 +197,14 @@ const persist = async (memberId: number, role: MemberRole) => {
   if (submitting.value) {
     return false;
   }
-  submitting.value = true;
   try {
-    const updatedMember = await patchGatewayMember(apigwId.value, memberId, { role });
-    isShow.value = false;
-    Message({
-      theme: 'success',
-      message: t('角色变更成功'),
-    });
-    emit('done', updatedMember);
+    // 组件卸载后 runAsync 返回 undefined，但变更可能已生效，因此以是否抛错而非返回值判断能否关闭确认框
+    await submitMemberRoleAsync(memberId, role);
     return true;
   }
   catch {
     // 错误由统一 HTTP 封装提示，保留表单/确认框以便重试。
     return false;
-  }
-  finally {
-    submitting.value = false;
   }
 };
 

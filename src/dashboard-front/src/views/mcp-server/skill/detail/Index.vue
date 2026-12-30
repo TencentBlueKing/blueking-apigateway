@@ -113,13 +113,29 @@ const loading = ref(false);
 const versionsLoading = ref(false);
 const skill = ref<IGatewaySkillDetail>();
 const versions = ref<ISkillVersion[]>([]);
-const files = ref<ISkillFile[]>([]);
 const selectedVersion = ref('');
-const filesLoading = ref(false);
 
 const uploadRef = useTemplateRef<InstanceType<typeof UploadSlider>>('uploadRef');
 
 const isPublished = computed(() => skill.value?.status !== 'archived');
+
+// 连续切换版本时先清空旧版本文件并丢弃迟到响应（成功或失败），避免旧内容回写当前视图
+const {
+  data: files,
+  loading: filesLoading,
+  runAsync: loadFilesAsync,
+  reset: resetFiles,
+} = useAgRequest(
+  async () => {
+    const result = await getSkillFiles(gatewayId.value, skillId.value, selectedVersion.value || undefined);
+    return result.files || [];
+  },
+  {
+    immediate: false,
+    initialData: () => [] as ISkillFile[],
+    keepPreviousData: false,
+  },
+);
 
 const detailData = computed<IMarketSkillView | undefined>(() => (
   skill.value
@@ -130,32 +146,11 @@ const detailData = computed<IMarketSkillView | undefined>(() => (
     : undefined
 ));
 
-// 文件取数序号：连续切换版本时，迟到的旧响应（成功或失败）都不允许回写当前内容
-let filesRequestSeq = 0;
-
 const loadFiles = async () => {
   if (!skillId.value) {
     return;
   }
-  const requestId = ++filesRequestSeq;
-  // 先清空旧版本文件并进入加载态，避免把上一个版本的内容当成当前版本展示
-  files.value = [];
-  filesLoading.value = true;
-  try {
-    const result = await getSkillFiles(gatewayId.value, skillId.value, selectedVersion.value || undefined);
-    if (requestId !== filesRequestSeq) return;
-    files.value = result.files || [];
-  }
-  catch {
-    if (requestId !== filesRequestSeq) return;
-    files.value = [];
-  }
-  finally {
-    // 仅最新请求可以结束加载态，迟到的旧响应不得取消新请求的 loading
-    if (requestId === filesRequestSeq) {
-      filesLoading.value = false;
-    }
-  }
+  await loadFilesAsync().catch(() => undefined);
 };
 
 const fetchSkillDetail = async () => {
@@ -174,7 +169,7 @@ const fetchSkillDetail = async () => {
     selectedVersion.value = '';
     // 详情失败（403 无权限 / 404 不存在）时不再请求文件内容，避免二次报错并给出明确提示
     if (detailResult.status === 'rejected') {
-      files.value = [];
+      resetFiles();
       const reason = detailResult.reason as {
         error?: { message?: string }
         message?: string

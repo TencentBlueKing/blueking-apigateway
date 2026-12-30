@@ -95,8 +95,9 @@
                 v-bk-xss-html="markdownHtml"
                 class="ag-markdown-view"
               />
+              <!-- 折叠时会取消未完成的请求，此时尚未确认有无文档，不展示空态 -->
               <BkException
-                v-else-if="!isLoading"
+                v-else-if="!isLoading && isDocExpanded"
                 scene="part"
                 type="empty"
                 :description="t('没有对应文档')"
@@ -146,17 +147,22 @@ const {
 const { t } = useI18n();
 const curTab = inject(docTabKey);
 
-const markdownHtml = ref('');
 const renderHtmlIndex = ref(0);
 const markdownRef = useTemplateRef<HTMLElement>('markdownRef');
 
 useMarkdownTables(markdownRef);
 
-const isLoading = ref(false);
 const activeDocPanels = ref<string[]>(defaultExpandDoc ? ['sdk-doc'] : []);
+const isDocExpanded = computed(() => activeDocPanels.value.includes('sdk-doc'));
 
 const markdownId = 'gateway-sdk-instruction-markdown';
-let sdkDocRequestId = 0;
+
+const md = new MarkdownIt({
+  linkify: false,
+  html: true,
+  breaks: true,
+  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
+});
 
 const currentSdkItem = computed(() => sdks.find(item => item.language === language.value) ?? null);
 
@@ -175,6 +181,33 @@ const curSdk = computed<ISdk | null>(() => {
     sdk_description: nested.sdk_description || item.sdk_description,
   };
 });
+
+const {
+  data: markdownHtml,
+  loading: isLoading,
+  reset: resetSdkDoc,
+} = useAgRequest(
+  async () => {
+    const lang = language.value as IDocsSdksDocReadQuery['language'];
+    const res = curTab?.value === 'component'
+      ? await getESBSDKDoc(board, { language: lang })
+      : await getGatewaySDKDoc({ language: lang });
+    return md.render(res?.content || '');
+  },
+  {
+    initialData: '',
+    enabled: () => isDocExpanded.value && Boolean(curSdk.value),
+    watch: [language, () => curTab?.value, currentSdkItem, () => board],
+    onSuccess: async () => {
+      renderHtmlIndex.value += 1;
+      await nextTick();
+      bindCopyButtons();
+    },
+    onError: () => {
+      markdownHtml.value = '';
+    },
+  },
+);
 
 const sdkUrl = computed(() => curSdk.value?.url || '');
 const installCommand = computed(() => curSdk.value?.install_command || '');
@@ -197,20 +230,13 @@ const curSdkDoc = computed<ISdkDoc | null>(() => {
   };
 });
 
-const md = new MarkdownIt({
-  linkify: false,
-  html: true,
-  breaks: true,
-  highlight: (str: string, lang: string) => highlightCode(str, lang, true),
-});
-
 const handleDownload = () => {
   if (sdkUrl.value) {
     openExternalLink(sdkUrl.value);
   }
 };
 
-const bindCopyButtons = () => {
+function bindCopyButtons() {
   const markdownDom = document.getElementById(markdownId);
   markdownDom?.querySelectorAll('a').forEach((item) => {
     item.target = '_blank';
@@ -228,52 +254,13 @@ const bindCopyButtons = () => {
     parentDiv.appendChild(createCodeCopyButton(code, t('复制')));
     parentDiv.appendChild(item);
   });
-};
+}
 
-const fetchSdkDoc = async () => {
-  const requestId = ++sdkDocRequestId;
-  if (!curSdk.value) {
-    markdownHtml.value = '';
-    isLoading.value = false;
-    return;
+watch(curSdk, (sdk) => {
+  if (!sdk) {
+    resetSdkDoc();
   }
-  isLoading.value = true;
-  try {
-    const lang = language.value as IDocsSdksDocReadQuery['language'];
-    const res = curTab?.value === 'component'
-      ? await getESBSDKDoc(board, { language: lang })
-      : await getGatewaySDKDoc({ language: lang });
-    if (requestId !== sdkDocRequestId) {
-      return;
-    }
-    markdownHtml.value = md.render(res?.content || '');
-    renderHtmlIndex.value += 1;
-    await nextTick();
-    bindCopyButtons();
-  }
-  catch {
-    if (requestId === sdkDocRequestId) {
-      markdownHtml.value = '';
-    }
-  }
-  finally {
-    if (requestId === sdkDocRequestId) {
-      isLoading.value = false;
-    }
-  }
-};
-
-const isDocExpanded = computed(() => activeDocPanels.value.includes('sdk-doc'));
-
-watch(
-  [isDocExpanded, language, () => curTab?.value, currentSdkItem, () => board],
-  ([expanded]) => {
-    if (expanded) {
-      fetchSdkDoc();
-    }
-  },
-  { immediate: true },
-);
+});
 </script>
 
 <style scoped lang="scss">

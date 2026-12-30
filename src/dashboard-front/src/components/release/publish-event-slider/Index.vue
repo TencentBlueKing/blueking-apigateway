@@ -126,15 +126,116 @@ const apigwId = computed(() => +route.params?.id);
 
 const isShow = ref(false);
 
-const logDetails = ref<IReleaseHistoryEventRetrieveOutput>();
 const state = reactive({
   objectSteps: [] as IStep[],
   totalDuration: 0,
 });
 const logBody = ref('');
 
-// 发布日志轮询定时器：同一时间只保留一个
-let timeId: ReturnType<typeof setInterval> | undefined;
+// 发布进行中时按 2s 串行轮询，关闭抽屉、标签页切后台或离开页面时自动暂停/清理
+const { data: logDetails } = useAgRequest(
+  () => getReleaseEvents(apigwId.value, historyId!),
+  {
+    enabled: () => isShow.value && Boolean(historyId),
+    watch: () => historyId,
+    pollingInterval: response => (response?.status === 'doing' ? 2_000 : false),
+    onSuccess: updateLogTimeline,
+  },
+);
+
+// 记录已通过轮询结果派发过 release-success 的发布记录 ID，避免重开已成功的同一记录抽屉时重复触发父级刷新
+let lastSuccessHistoryId: number | undefined;
+
+// 根据最新发布事件渲染步骤时间轴与日志内容
+function updateLogTimeline(response: IReleaseHistoryEventRetrieveOutput) {
+  stageStore.setDoing(response.status === 'doing');
+  if (response.status === 'success' && lastSuccessHistoryId !== historyId) {
+    lastSuccessHistoryId = historyId;
+    emit('release-success');
+  }
+
+  // 整理步骤
+  state.objectSteps = [];
+  state.totalDuration = 0;
+  logBody.value = '';
+
+  // 展示数据面
+  if (response.data_plane?.id) {
+    logBody.value += `[data_plane: ${response.data_plane.name}]\n\n`;
+  }
+
+  const events = response.events || [];
+  const eventTemplates = response.events_template || [];
+
+  // 生成步骤节点
+  state.objectSteps = eventTemplates.map((eventTemplate) => {
+    const step: IStep = {
+      size: 'large',
+      tag: eventTemplate.description,
+    };
+    const currentEvents = events.filter(event => event.step === eventTemplate.step);
+    let status: 'doing' | 'success' | 'failure';
+
+    // 根据步骤状态赋予不同的图标样式
+    if (currentEvents.some(event => event.status === 'failure')) {
+      step.color = 'red';
+      status = 'failure';
+    }
+    else if (currentEvents.some(event => event.status === 'success')) {
+      step.color = 'green';
+      step.filled = true;
+      status = 'success';
+    }
+    else {
+      status = 'doing';
+      // 整个发布任务在进行中时才处理图标样式
+      if (response.status === 'doing') {
+        // 给已结束步骤的下一个在 doing 状态的步骤显示加载图标
+        const prevEvents = events.filter(event => event.step === eventTemplate.step - 1);
+        if (prevEvents.find(event => event.status === 'success' || event.status === 'failure')) {
+          step.color = 'blue';
+          step.icon = Spinner;
+        }
+      }
+    }
+
+    // 计算每个步骤使用的时间
+    const startTime = dayjs(currentEvents.find(event => event.status === 'doing')?.created_time);
+    let duration = 0;
+    const nextEvents = events.filter(event => event.step === eventTemplate.step + 1);
+
+    // 当前步骤未完成，则计算当前步骤已使用的时间
+    if (status === 'doing') {
+      duration = dayjs().diff(startTime, 's', true) || 0;
+    }
+    else {
+      // 如果当前步骤已结束，则用下一个步骤的开始时间计算时间差
+      if (nextEvents.length) {
+        const endTime = dayjs(nextEvents.find(event => event.status === 'doing')?.created_time);
+        duration = endTime.diff(startTime, 's', true) || 0;
+      }
+      else {
+        // 没有下一个步骤就用当前步骤自己的 created_time 计算时间差
+        const endTime = dayjs(currentEvents.find(event => event.status === 'success' || event.status === 'failure')?.created_time);
+        duration = endTime.diff(startTime, 's', true) || 0;
+      }
+    }
+
+    // 步骤展示文本
+    const fixedDuration = +duration.toFixed(2);
+    step.content = `<span style="font-size: 12px;">${fixedDuration} s</span>`;
+    // 计算总耗时
+    state.totalDuration += fixedDuration;
+
+    // 步骤日志
+    const stepLogs = currentEvents.map(event => (event.status === 'failure'
+      ? `  err_msg: ${event.detail?.err_msg ?? 'unknown error'}`
+      : `${event.created_time}  ${event.name}  ${event.status}`));
+
+    logBody.value += `${stepLogs.join('\n')}\n\n`;
+    return step;
+  });
+}
 
 watch(
   isShow,
@@ -145,143 +246,12 @@ watch(
     if (!isShow.value && logDetails.value?.status !== 'success') {
       emit('release-doing');
     }
-    if (!isShow.value) {
-      stopPolling();
-    }
   },
 );
-
-watch(
-  () => historyId,
-  () => {
-    if (historyId && isShow.value) {
-      // 切换到新的发布记录前先停止旧的轮询，避免多个定时器同时请求
-      stopPolling();
-      getLogsList();
-      timeId = setInterval(() => {
-        getLogsList();
-      }, 1000 * 2);
-    }
-  },
-);
-
-const stopPolling = () => {
-  if (timeId) {
-    clearInterval(timeId);
-    timeId = undefined;
-  }
-};
-
-// 获取日志列表
-const getLogsList = async () => {
-  try {
-    const response = await getReleaseEvents(apigwId.value, historyId!);
-    stageStore.setDoing(true);
-    if (response.status !== 'doing') {
-      stageStore.setDoing(false);
-      if (['success'].includes(response.status)) {
-        emit('release-success');
-      }
-      stopPolling();
-    }
-
-    logDetails.value = response;
-
-    // 整理步骤
-    state.objectSteps = [];
-    state.totalDuration = 0;
-    logBody.value = '';
-
-    // 展示数据面
-    if (response.data_plane?.id) {
-      logBody.value += `[data_plane: ${response.data_plane.name}]\n\n`;
-    }
-
-    const events = response.events || [];
-    const eventTemplates = response.events_template || [];
-
-    // 生成步骤节点
-    state.objectSteps = eventTemplates.map((eventTemplate) => {
-      const step: IStep = {
-        size: 'large',
-        tag: eventTemplate.description,
-      };
-      const currentEvents = events.filter(event => event.step === eventTemplate.step);
-      let status: 'doing' | 'success' | 'failure';
-
-      // 根据步骤状态赋予不同的图标样式
-      if (currentEvents.some(event => event.status === 'failure')) {
-        step.color = 'red';
-        status = 'failure';
-      }
-      else if (currentEvents.some(event => event.status === 'success')) {
-        step.color = 'green';
-        step.filled = true;
-        status = 'success';
-      }
-      else {
-        status = 'doing';
-        // 整个发布任务在进行中时才处理图标样式
-        if (logDetails.value?.status === 'doing') {
-          // 给已结束步骤的下一个在 doing 状态的步骤显示加载图标
-          const prevEvents = events.filter(event => event.step === eventTemplate.step - 1);
-          if (prevEvents.find(event => event.status === 'success' || event.status === 'failure')) {
-            step.color = 'blue';
-            step.icon = Spinner;
-          }
-        }
-      }
-
-      // 计算每个步骤使用的时间
-      const startTime = dayjs(currentEvents.find(event => event.status === 'doing')?.created_time);
-      let duration = 0;
-      const nextEvents = events.filter(event => event.step === eventTemplate.step + 1);
-
-      // 当前步骤未完成，则计算当前步骤已使用的时间
-      if (status === 'doing') {
-        duration = dayjs().diff(startTime, 's', true) || 0;
-      }
-      else {
-        // 如果当前步骤已结束，则用下一个步骤的开始时间计算时间差
-        if (nextEvents.length) {
-          const endTime = dayjs(nextEvents.find(event => event.status === 'doing')?.created_time);
-          duration = endTime.diff(startTime, 's', true) || 0;
-        }
-        else {
-          // 没有下一个步骤就用当前步骤自己的 created_time 计算时间差
-          const endTime = dayjs(currentEvents.find(event => event.status === 'success' || event.status === 'failure')?.created_time);
-          duration = endTime.diff(startTime, 's', true) || 0;
-        }
-      }
-
-      // 步骤展示文本
-      const fixedDuration = +duration.toFixed(2);
-      step.content = `<span style="font-size: 12px;">${fixedDuration} s</span>`;
-      // 计算总耗时
-      state.totalDuration += fixedDuration;
-
-      // 步骤日志
-      const stepLogs = currentEvents.map(event => (event.status === 'failure'
-        ? `  err_msg: ${event.detail?.err_msg ?? 'unknown error'}`
-        : `${event.created_time}  ${event.name}  ${event.status}`));
-
-      logBody.value += `${stepLogs.join('\n')}\n\n`;
-      return step;
-    });
-  }
-  catch {
-    stopPolling();
-  }
-};
 
 const showSideslider = () => {
   isShow.value = true;
 };
-
-// 侧栏随页面卸载时停止轮询
-onBeforeUnmount(() => {
-  stopPolling();
-});
 
 defineExpose({ showSideslider });
 </script>

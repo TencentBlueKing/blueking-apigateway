@@ -156,12 +156,12 @@ const router = useRouter();
 const { t } = useI18n();
 const gatewayStore = useGateway();
 
-const isDataLoading = ref<boolean>(false);
-const requestId = ref<string>('');
-const details = ref<IQueryLogDetails>({
+const createEmptyDetails = (): IQueryLogDetails => ({
   fields: [],
   result: {},
 });
+
+const requestId = ref<string>('');
 const tableEmptyConf = ref<{
   emptyType: 'error' | 'empty' | 'search-empty' | 'searchEmpty' | undefined
   isAbnormal: boolean
@@ -170,11 +170,43 @@ const tableEmptyConf = ref<{
   isAbnormal: false,
 });
 
+const {
+  data: details,
+  loading: isDataLoading,
+  run: fetchDetailData,
+  reset: resetDetailData,
+} = useAgRequest(
+  async (id: string): Promise<IQueryLogDetails> => {
+    const res = await queryAccessLogByRequestId(id);
+    return {
+      result: (res.results?.[0] as unknown as IQueryLogDetails['result']) || {},
+      fields: res.fields ?? [],
+    };
+  },
+  {
+    immediate: false,
+    initialData: createEmptyDetails,
+    onError: (error) => {
+      console.error(error);
+      details.value = createEmptyDetails();
+    },
+    onFinally: updateTableEmptyConfig,
+  },
+);
+
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
 
 const isEmpty = computed(() => {
   return !Object.keys(details.value.result)?.length;
 });
+
+function updateTableEmptyConfig() {
+  if (requestId.value) {
+    tableEmptyConf.value.emptyType = 'searchEmpty';
+    return;
+  }
+  tableEmptyConf.value.emptyType = undefined;
+}
 
 onMounted(() => {
   init();
@@ -191,49 +223,20 @@ const init = () => {
 
 const handleClear = () => {
   requestId.value = '';
-  details.value = {
-    fields: [],
-    result: {},
-  };
+  resetDetailData();
   updateTableEmptyConfig();
 };
 
-const getDetailData = async () => {
+const getDetailData = () => {
   if (!requestId.value) {
     handleClear();
     return;
   }
-
-  isDataLoading.value = true;
-
-  try {
-    const res = await queryAccessLogByRequestId(requestId.value);
-    details.value.result = (res.results?.[0] as unknown as IQueryLogDetails['result']) || {};
-    details.value.fields = res.fields ?? [];
-  }
-  catch (error) {
-    console.error(error);
-    details.value = {
-      fields: [],
-      result: {},
-    };
-  }
-  finally {
-    isDataLoading.value = false;
-    updateTableEmptyConfig();
-  }
+  fetchDetailData(requestId.value);
 };
 
 const refreshData = () => {
   handleClear();
-};
-
-const updateTableEmptyConfig = () => {
-  if (requestId.value) {
-    tableEmptyConf.value.emptyType = 'searchEmpty';
-    return;
-  }
-  tableEmptyConf.value.emptyType = undefined;
 };
 
 const formatValue = (value: unknown, field: string) => {

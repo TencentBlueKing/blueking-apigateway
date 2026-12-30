@@ -113,11 +113,42 @@ const { t } = useI18n();
 
 const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
 const markdownRef = useTemplateRef<IMarkdownEditorInstance>('markdownRef');
-const submitLoading = ref(false);
 const isSubfield = ref(true);
 const defaultFormData = ref({ content: '' });
 // 仅作为抽屉内部表单状态使用，避免未绑定父 v-model 时 defineModel(Object) 丢失深层响应式
 const formData = ref({ content: '' });
+const serverId = computed(() => Number(route.params.serverId));
+
+const {
+  loading: submitLoading,
+  run: submitGuideDoc,
+} = useAgRequest(
+  async (payload: { content: string }, isAdd: boolean) => {
+    if (isAdd) {
+      await addCustomServerGuideDoc(gatewayId, serverId.value, payload);
+    }
+    else {
+      await updateCustomServerGuideDoc(gatewayId, serverId.value, payload);
+    }
+    return {
+      content: payload.content,
+      isAdd,
+    };
+  },
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: ({ content, isAdd }) => {
+      Message({
+        message: isAdd ? t('新增成功') : t('编辑成功'),
+        theme: 'success',
+      });
+      handleCancel();
+      emit('confirm', content ?? '');
+    },
+  },
+);
+
 const rules = reactive({
   content: [
     {
@@ -150,11 +181,9 @@ const customToolbars: IMarkdownEditorToolbars = {
   redo: true,
 };
 
-const serverId = computed(() => Number(route.params.serverId));
-
-const setFormData = ({ content }: { content: string }) => {
+function setFormData({ content }: { content: string }) {
   [defaultFormData.value, formData.value] = [cloneDeep({ content }), cloneDeep({ content })];
-};
+}
 
 watch(() => markdownText, (newVal: string) => {
   setFormData({ content: newVal });
@@ -170,34 +199,21 @@ const handleConfirm = async () => {
   }
   try {
     await formRef.value?.validate();
-    submitLoading.value = true;
-    const isAdd = GuideType.ADD === guideType;
-    if (isAdd) {
-      await addCustomServerGuideDoc(gatewayId, serverId.value, formData.value);
-    }
-    else {
-      await updateCustomServerGuideDoc(gatewayId, serverId.value, formData.value);
-    }
-    Message({
-      message: isAdd ? t('新增成功') : t('编辑成功'),
-      theme: 'success',
-    });
-    handleCancel();
-    emit('confirm', formData.value.content ?? '');
   }
-  finally {
-    submitLoading.value = false;
+  catch {
+    return;
   }
+  submitGuideDoc({ content: formData.value.content }, GuideType.ADD === guideType);
 };
 
-const handleCancel = () => {
+function handleCancel() {
   nextTick(() => {
     markdownRef.value?.exitFullscreen();
     setFormData(defaultFormData.value);
     formRef.value?.clearValidate();
     isShow.value = false;
   });
-};
+}
 </script>
 
 <style lang="scss" scoped>

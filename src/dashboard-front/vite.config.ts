@@ -63,6 +63,7 @@ export default defineConfig(({ mode, command }) => {
           'vue',
           'vue-router',
           { 'vue-i18n': ['useI18n'] },
+          { '@/hooks/use-ag-request': ['useAgRequest'] },
         ],
         dts: './src/types/auto-imports.d.ts',
         viteOptimizeDeps: true,
