@@ -17,9 +17,13 @@
 #
 import logging
 import os
+import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
+import bkapi_client_generator
 from bkapi_client_generator import generate_markdown
 from jinja2 import FileSystemLoader
 from jinja2.exceptions import TemplateNotFound, TemplatesNotFound, TemplateSyntaxError
@@ -120,3 +124,60 @@ class OpenAPIToMarkdownGenerator:
                 output=os.path.join(output_dir, "docs.md"),
             )
             return read_file(doc_filepath).decode().strip()
+
+    def generate_batch(self) -> dict[tuple[str, str], str]:
+        """Render several operations with the installed template, or signal a single-operation retry."""
+        package = Path(bkapi_client_generator.__file__).parent
+        marker = uuid4().hex
+        try:
+            template = (package / "templates" / "markdown" / self.language.value / "docs.md.gotmpl").read_text()
+            # The generator sorts operations. Frame each section with its original method/path
+            # and reject any trailing shared models which cannot be assigned to one document.
+            start = "{{- range .Operations }}"
+            end = "{{- end }}{{/* end .Operations */}}"
+            if template.count(start) != 1 or template.count(end) != 1:
+                return {}
+            header = "{{range .ExtraSchemas}}{{.Name}} {{end}}\n{{.Method}} {{.Path}}\n"
+            template = template.replace(start, start + marker + header)
+            template = template.replace(end, end + marker)
+            with TemporaryDirectory() as directory:
+                root = Path(directory)
+                swagger = root / "swagger.yaml"
+                layout = root / "docs.md.gotmpl"
+                output = root / "docs.md"
+                swagger.write_text(self.openapi_data)
+                layout.write_text(template)
+                subprocess.run(
+                    [
+                        package / "bkapi-client-generator",
+                        "markdown",
+                        "--template",
+                        layout,
+                        "--output",
+                        output,
+                        "--swagger",
+                        swagger,
+                    ],
+                    check=True,
+                )
+                sections = output.read_bytes().decode().split(marker)
+        except OSError, UnicodeError, subprocess.CalledProcessError:
+            return {}
+
+        if sections[0].strip() or sections[-1].strip():
+            return {}
+        contents = {}
+        schema_names: set[str] = set()
+        for section in sections[1:-1]:
+            schemas, _, document = section.partition("\n")
+            # A shared generated type name can refer to different inline schemas.
+            if not schema_names.isdisjoint(schemas.split()):
+                return {}
+            schema_names.update(schemas.split())
+            header, _, body = document.partition("\n")
+            method, _, path = header.partition(" ")
+            key = (path, method.lower())
+            if key in contents or not body.strip():
+                return {}
+            contents[key] = body.strip()
+        return contents
