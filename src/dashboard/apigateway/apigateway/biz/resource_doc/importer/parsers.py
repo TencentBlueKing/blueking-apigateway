@@ -16,6 +16,8 @@
 # to the current version of the project delivered to anyone in the future.
 #
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
+from itertools import batched
 from tempfile import TemporaryDirectory
 from typing import IO, Any, AnyStr, Dict, List, Optional, Union
 
@@ -215,31 +217,46 @@ class OpenAPIParser(BaseParser):
         language: DocLanguageEnum,
         is_openapi_v2: bool,
     ) -> List[OpenAPIDoc]:
+        operations = [
+            (path, method, operation if is_openapi_v2 else convert_operation_v3_to_v2(operation))
+            for path, path_item in paths.items()
+            for method, operation in path_item.items()
+            if method != OpenAPIExtensionEnum.METHOD_ANY.value
+        ]
+        if not operations:
+            return []
+
+        batches = list(batched(operations, 4, strict=False))
+        if len(batches) == 1:
+            return self._render_batch(batches[0], language)
+
+        # Keep database reads and writes on the request thread. map preserves the input order.
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = pool.map(lambda batch: self._render_batch(batch, language), batches, buffersize=2)
+            return [doc for batch in results for doc in batch]
+
+    @staticmethod
+    def _render_batch(operations: tuple[tuple[str, str, dict], ...], language: DocLanguageEnum) -> list[OpenAPIDoc]:
+        contents = {}
+        if len(operations) > 1:
+            paths: dict[str, dict] = {}
+            for path, method, operation in operations:
+                paths.setdefault(path, {})[method] = operation
+            swagger = OpenAPIExportManager().get_swagger_by_paths(paths, OpenAPIFormatEnum.YAML)
+            contents = OpenAPIToMarkdownGenerator(swagger, language).generate_batch()
+            if contents.keys() != {(path, method) for path, method, _ in operations}:
+                contents = {}
+
         docs = []
-        for path, path_item in paths.items():
-            for method, original_operation in path_item.items():
-                if method == OpenAPIExtensionEnum.METHOD_ANY.value:
-                    continue
-
-                converted_operation = original_operation
-                if not is_openapi_v2:
-                    converted_operation = convert_operation_v3_to_v2(original_operation)
-
-                openapi = OpenAPIExportManager(title=converted_operation["operationId"]).get_swagger_by_paths(
-                    paths={
-                        path: {method: converted_operation},
-                    },
-                    openapi_format=OpenAPIFormatEnum.YAML,
-                )
-                docs.append(
-                    OpenAPIDoc(
-                        resource_name=converted_operation["operationId"],
-                        language=language,
-                        content=OpenAPIToMarkdownGenerator(openapi, language).generate_doc_content(),
-                        openapi=openapi,
-                    )
-                )
-
+        for path, method, operation in operations:
+            name = operation["operationId"]
+            openapi = OpenAPIExportManager(title=name).get_swagger_by_paths(
+                {path: {method: operation}}, OpenAPIFormatEnum.YAML
+            )
+            content = (
+                contents.get((path, method)) or OpenAPIToMarkdownGenerator(openapi, language).generate_doc_content()
+            )
+            docs.append(OpenAPIDoc(resource_name=name, language=language, content=content, openapi=openapi))
         return docs
 
     def _parse(self, openapi: str, language: DocLanguageEnum) -> List[OpenAPIDoc]:
