@@ -42,9 +42,10 @@
               extCls: 'gateway-select-popover',
             }"
             @change="() => handleGoPage(activeMenuKey)"
+            @toggle="isGatewaySelectOpen = $event"
           >
             <template #trigger>
-              <div class="gateway-select-trigger">
+              <div class="px-8px gateway-select-trigger">
                 <div
                   class="gateway-selector-prefix gateway-kind-icon"
                   :class="[getGatewayKind.color, getGatewayKind.bgColor]"
@@ -79,7 +80,7 @@
                 <AgIcon
                   name="down-small"
                   class="gateway-select-arrow"
-                  size="14"
+                  :class="{ 'is-open': isGatewaySelectOpen }"
                 />
               </div>
             </template>
@@ -331,6 +332,7 @@ const pageName = ref('');
 const gatewayId = ref(0);
 // 选择器内部会缓存选中项文案，列表数据变更后通过变更 key 重建，确保展示最新名称
 const gatewaySelectVersion = ref(0);
+const isGatewaySelectOpen = ref(false);
 
 const version113UpdateNoticeRef = useTemplateRef('version113UpdateNoticeRef');
 
@@ -823,9 +825,10 @@ const syncGatewayListItem = (gateway: SyncableGatewayFields) => {
     isChanged = true;
   }
   if (isChanged) {
-    // 替换数组引用并重建选择器，驱动下拉选项重新渲染
+    // 替换数组引用并重建选择器，驱动下拉选项重新渲染；同时复位展开态，避免箭头保持旋转但下拉已关闭
     gatewayList.value = [...gatewayList.value];
     gatewaySelectVersion.value += 1;
+    isGatewaySelectOpen.value = false;
   }
 };
 
@@ -1173,7 +1176,6 @@ onMounted(() => {
     align-items: center;
     width: 100%;
     height: 100%;
-    padding: 0 8px 0 6px;
     background-color: var(--ag-bg-hover);
     border-radius: var(--ag-radius-sm);
 
@@ -1208,10 +1210,14 @@ onMounted(() => {
 
     .gateway-select-arrow {
       flex: none;
-      padding-left: 4px;
       margin-left: auto;
-      font-size: 14px;
+      font-size: var(--ag-font-size-xl) !important;
       color: var(--ag-text-muted);
+      transition: transform var(--ag-transition-slow);
+
+      &.is-open {
+        transform: rotate(180deg);
+      }
     }
   }
 
