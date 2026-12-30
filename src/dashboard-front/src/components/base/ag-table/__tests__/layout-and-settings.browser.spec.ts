@@ -931,4 +931,69 @@ describe('AgTable 布局自适应、列设置与偏好缓存', () => {
       return contentEl.style.maxHeight === `${expected}px`;
     }, overrideFixture.errors, '显式 bottomOffset（12px）应覆盖外层 80px 自动测算');
   });
+
+  it('横向滚动时固定表头左右边界列的 ::before 遮罩保留 1px 底边距，不遮挡表头底边框', async () => {
+    const fixedCols = [
+      {
+        colKey: 'name',
+        title: '资源名称',
+        width: 150,
+        fixed: 'left' as const,
+      },
+      {
+        colKey: 'status',
+        title: '后端服务',
+        width: 180,
+      },
+      {
+        colKey: 'optional',
+        title: '前端请求路径',
+        width: 220,
+      },
+      {
+        colKey: 'act',
+        title: '操作',
+        width: 90,
+        fixed: 'right' as const,
+      },
+    ];
+
+    const fixedHeaderFixture = track(mountIsolated(() => h('div', {
+      style: { width: '420px' },
+    }, [
+      h(AgTable, {
+        tableData: createManyRows(),
+        localPage: true,
+        autoHeight: false,
+        maxHeight: 240,
+        showSettings: true,
+        cacheSettingsInLocalStorage: false,
+        columns: fixedCols,
+      }),
+    ])));
+
+    // 1. 初始停在最左端（scrollable-to-right）：右侧固定列表头（操作列）::before 应留出底部 1px
+    await waitUntil(() => {
+      const rightFixedTh = fixedHeaderFixture.container.querySelector<HTMLElement>(
+        '.t-table__header--fixed th.t-table__cell--fixed-right-first',
+      );
+      if (!rightFixedTh) return false;
+      const wrapper = fixedHeaderFixture.container.querySelector('.t-table__content--scrollable-to-right');
+      return Boolean(wrapper) && getComputedStyle(rightFixedTh, '::before').bottom === '1px';
+    }, fixedHeaderFixture.errors, '右侧固定表头边界列 ::before 应保留 bottom: 1px 以露出底边框');
+
+    // 2. 向右滚动触发 scrollable-to-left：左侧固定列表头（资源名称列）::before 同样应留出底部 1px
+    const contentEl = fixedHeaderFixture.container.querySelector<HTMLElement>('.t-table__content')!;
+    contentEl.scrollLeft = 80;
+    contentEl.dispatchEvent(new Event('scroll'));
+
+    await waitUntil(() => {
+      const leftFixedTh = fixedHeaderFixture.container.querySelector<HTMLElement>(
+        '.t-table__header--fixed th.t-table__cell--fixed-left-last',
+      );
+      if (!leftFixedTh) return false;
+      const wrapper = fixedHeaderFixture.container.querySelector('.t-table__content--scrollable-to-left');
+      return Boolean(wrapper) && getComputedStyle(leftFixedTh, '::before').bottom === '1px';
+    }, fixedHeaderFixture.errors, '左侧固定表头边界列 ::before 应保留 bottom: 1px 以露出底边框');
+  });
 });
