@@ -126,6 +126,7 @@ class MCPServerLogOutputSLZ(serializers.Serializer):
     status = serializers.CharField(
         required=False, allow_null=True, allow_blank=True, help_text="请求状态 (success/failed)"
     )
+    http_status = serializers.IntegerField(required=False, allow_null=True, help_text="HTTP 状态码")
     error = serializers.CharField(required=False, allow_null=True, allow_blank=True, help_text="错误信息")
 
     class Meta:

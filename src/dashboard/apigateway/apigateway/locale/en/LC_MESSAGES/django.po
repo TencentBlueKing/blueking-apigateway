@@ -2669,6 +2669,10 @@ msgstr "X-Request-ID"
 msgid "HTTP 方法"
 msgstr "HTTP method"
 
+#: apigateway/biz/mcp_server_log/constants.py:49
+msgid "HTTP 状态码"
+msgstr "HTTP status code"
+
 #: apigateway/biz/mcp_server_log/constants.py:59
 msgid "MCP Server ID"
 msgstr "MCP Server ID"

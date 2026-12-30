@@ -18,8 +18,6 @@
 import re
 from typing import Dict, List, Optional
 
-from .log_search import MCPServerLogSearchClient
-
 # latency 字符串(如 "37.36ms", "1.2s", "500µs") 转换为毫秒
 _LATENCY_PATTERN = re.compile(r"^([\d.]+)(µs|us|ms|s|m|h)$")
 
@@ -31,6 +29,23 @@ _UNIT_TO_MS = {
     "m": 60_000.0,
     "h": 3_600_000.0,
 }
+
+
+def parse_http_status(value: object) -> Optional[int]:
+    """解析整数或数字字符串形式的 HTTP 状态码"""
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        value = int(value)
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return None
+
+
+def normalize_log_status(status_value: object) -> str:
+    """将日志 status 统一为 success / failed"""
+    code = parse_http_status(status_value)
+    if code is not None:
+        return "success" if 200 <= code < 400 else "failed"
+    return status_value if isinstance(status_value, str) else ""
 
 
 def parse_latency_ms(latency_str: str) -> Optional[float]:
@@ -61,34 +76,3 @@ def calc_max_end_time(span_list: List[Dict], max_end: float = 0) -> float:
         # 递归计算子 span
         max_end = calc_max_end_time(span.get("children", []), max_end)
     return max_end
-
-
-def build_mcp_server_log_client(
-    gateway_name: str, data: dict, gateway_id: Optional[int] = None
-) -> MCPServerLogSearchClient:
-    """根据网关名称和查询参数构建 MCP Server 日志搜索客户端
-
-    Args:
-        gateway_name: 网关名称
-        data: 查询参数字典
-        gateway_id: 网关 ID，用于 ES 精确过滤（优先使用，比 gateway_name 更可靠）
-    """
-    return MCPServerLogSearchClient(
-        gateway_name=gateway_name,
-        gateway_id=gateway_id,
-        mcp_server_name=data.get("mcp_server_name"),
-        mcp_method=data.get("mcp_method"),
-        tool_name=data.get("tool_name"),
-        prompt_name=data.get("prompt_name"),
-        app_code=data.get("app_code"),
-        request_id=data.get("request_id"),
-        x_request_id=data.get("x_request_id"),
-        session_id=data.get("session_id"),
-        status=data.get("status"),
-        query=data.get("query"),
-        include_conditions=data.get("include_conditions"),
-        exclude_conditions=data.get("exclude_conditions"),
-        time_start=data.get("time_start"),
-        time_end=data.get("time_end"),
-        time_range=data.get("time_range"),
-    )

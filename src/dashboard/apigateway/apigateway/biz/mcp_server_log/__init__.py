@@ -22,7 +22,7 @@ from .chain_query import (
     search_chain_with_summary_by_any_id,
 )
 from .constants import MCP_SERVER_LOG_FIELDS
-from .utils import build_mcp_server_log_client
+from .log_search import build_mcp_server_log_client
 
 __all__ = [
     # constant

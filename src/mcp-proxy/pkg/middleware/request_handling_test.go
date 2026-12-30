@@ -94,7 +94,8 @@ var _ = Describe("Request handling", func() {
 			var fields map[string]any
 			Expect(json.Unmarshal([]byte(logged[0]), &fields)).To(Succeed())
 			Expect(fields).To(HaveKeyWithValue("x_request_id", "chain-id"))
-			Expect(fields).To(HaveKeyWithValue("status", float64(status)))
+			Expect(fields).To(HaveKeyWithValue("status", "failed"))
+			Expect(fields).To(HaveKeyWithValue("http_status", float64(status)))
 			Expect(fields).To(HaveKeyWithValue("latency", Not(BeEmpty())))
 			Expect(fields).NotTo(HaveKey("gateway_id"))
 
@@ -112,7 +113,12 @@ var _ = Describe("Request handling", func() {
 		},
 		Entry("missing token", "", nil, http.StatusUnauthorized),
 		Entry("SQL missing row", "not-for-telemetry", sql.ErrNoRows, http.StatusNotFound),
-		Entry("wrapped SQL missing row", "not-for-telemetry", fmt.Errorf("lookup: %w", sql.ErrNoRows), http.StatusNotFound),
+		Entry(
+			"wrapped SQL missing row",
+			"not-for-telemetry",
+			fmt.Errorf("lookup: %w", sql.ErrNoRows),
+			http.StatusNotFound,
+		),
 		Entry("GORM missing row", "not-for-telemetry", gorm.ErrRecordNotFound, http.StatusNotFound),
 		Entry(
 			"wrapped GORM missing row",
@@ -120,7 +126,12 @@ var _ = Describe("Request handling", func() {
 			fmt.Errorf("lookup: %w", gorm.ErrRecordNotFound),
 			http.StatusNotFound,
 		),
-		Entry("lookup failure", "not-for-telemetry", errors.New("not-for-telemetry"), http.StatusInternalServerError),
+		Entry(
+			"lookup failure",
+			"not-for-telemetry",
+			errors.New("not-for-telemetry"),
+			http.StatusInternalServerError,
+		),
 	)
 
 	Describe("HTTP metrics", func() {

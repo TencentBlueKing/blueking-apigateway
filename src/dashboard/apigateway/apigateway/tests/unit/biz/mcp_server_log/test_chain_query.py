@@ -25,6 +25,49 @@ from apigateway.biz.mcp_server_log.chain_search import MCPServerLogChainSearchCl
 from apigateway.biz.mcp_server_log.es_query import search_all_layers, search_by_upstream_request_id
 from apigateway.biz.mcp_server_log.gateway_log import search_gateway_log
 from apigateway.biz.mcp_server_log.log_search import MCPServerLogSearchClient
+from apigateway.biz.mcp_server_log.utils import parse_http_status
+
+
+@pytest.mark.parametrize(
+    ("source", "status", "http_status"),
+    [
+        ({"status": 200}, "success", 200),
+        ({"status": "302"}, "success", 302),
+        ({"__ext_json": {"status": "405"}}, "failed", 405),
+        ({"status": 413}, "failed", 413),
+        ({"status": "success", "http_status": 200}, "success", 200),
+        ({"__ext_json": {"status": "failed", "http_status": "405"}}, "failed", 405),
+        ({"mcp_method": "tools/call", "status": "success"}, "success", None),
+        ({"mcp_method": "tools/call", "status": "failed"}, "failed", None),
+        ({}, "", None),
+    ],
+)
+def test_log_display_separates_http_status(source, status, http_status):
+    log = MCPServerLogSearchClient()._to_log_display({"_source": source, "sort": [1700000000000]})
+    assert log["status"] == status
+    assert log["http_status"] == http_status
+
+
+@pytest.mark.parametrize("value", [None, True, False, 0, "0", -1, "", "failed", "200.0"])
+def test_parse_http_status_ignores_non_codes(value):
+    assert parse_http_status(value) is None
+
+
+@pytest.mark.parametrize(
+    ("status", "matching", "excluded"),
+    [("success", [200, 204, 302, 304], [400, 405]), ("failed", [400, 405, 429, 500, 504], [200, 302])],
+)
+def test_status_filter_matches_current_and_legacy_logs(status, matching, excluded):
+    query = MCPServerLogSearchClient(status=status)._build_base_search().to_dict()
+    condition = query["query"]["bool"]["filter"][0]["bool"]
+    assert condition["minimum_should_match"] == 1
+    for field in ("status", "__ext_json.status"):
+        assert {"term": {field: status}} in condition["should"]
+        codes = next(q["terms"][field] for q in condition["should"] if field in q.get("terms", {}))
+        for code in matching:
+            assert code in codes and str(code) in codes
+        for code in excluded:
+            assert code not in codes and str(code) not in codes
 
 
 def test_search_chain_by_any_id_tries_id_fallbacks(mocker):

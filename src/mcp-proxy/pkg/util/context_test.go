@@ -366,7 +366,10 @@ var _ = Describe("Context", func() {
 			util.SetMCPServerID(c, 1)
 			util.SetMCPServerName(c, "test-server")
 
-			util.SetBkApiAllowedHeaders(c, "X-Custom-Header, x-BkApI-JwT ,X-Bkapi-Authorization,X-Bk-Tenant-Id")
+			util.SetBkApiAllowedHeaders(
+				c,
+				"X-Custom-Header, x-BkApI-JwT ,X-Bkapi-Authorization,X-Bk-Tenant-Id",
+			)
 			Expect(util.GetBkApiAllowedHeaders(c.Request.Context())).To(Equal(map[string]string{
 				"X-Custom-Header": "custom-value",
 				"X-Bk-Tenant-Id":  "tenant",

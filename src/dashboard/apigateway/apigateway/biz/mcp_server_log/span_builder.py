@@ -19,7 +19,7 @@ import logging
 import re
 from typing import Dict, List, Optional
 
-from .utils import parse_latency_ms
+from .utils import parse_http_status, parse_latency_ms
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ def build_spans(http_logs: List[Dict], mcp_logs: List[Dict]) -> List[Dict]:
     if http_logs:
         log = http_logs[0]
         latency_ms = parse_latency_ms(log.get("latency", ""))
+        # 调用链 status 保持 HTTP 状态码，兼容旧日志
+        http_status = parse_http_status(log.get("http_status")) or parse_http_status(log.get("status"))
         http_entry = {
             "span_id": "http_entry",
             "parent_span_id": None,
@@ -44,12 +46,12 @@ def build_spans(http_logs: List[Dict], mcp_logs: List[Dict]) -> List[Dict]:
             "latency": log.get("latency", ""),
             "latency_ms": latency_ms,
             "start_offset_ms": 0,
-            "status": log.get("status"),
+            "status": http_status,
             "detail": {
                 "timestamp": log.get("timestamp"),
                 "method": log.get("method"),
                 "path": log.get("path"),
-                "status": log.get("status"),
+                "status": http_status,
                 "client_ip": log.get("client_ip"),
                 "app_code": log.get("app_code"),
                 "gateway_id": log.get("gateway_id"),
