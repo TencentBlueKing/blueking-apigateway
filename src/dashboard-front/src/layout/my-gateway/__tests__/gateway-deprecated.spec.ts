@@ -449,4 +449,38 @@ describe('layout/my-gateway 网关切换器弃用标记', () => {
     expect(wrapper.find('.gateway-select-trigger .gateway-deprecated-tag').exists()).toBe(false);
     expect(wrapper.find('.select-option .bk-tag[data-theme="danger"]').exists()).toBe(false);
   });
+
+  it('网关选择器展开与收起时箭头 is-open 类随 toggle 事件切换', async () => {
+    const { wrapper } = await mountLayout({ gateways: [createGateway()] });
+    const select = wrapper.getComponent(BkSelectStub);
+
+    expect(wrapper.get('.gateway-select-arrow').classes()).not.toContain('is-open');
+
+    select.vm.$emit('toggle', true);
+    await nextTick();
+    expect(wrapper.get('.gateway-select-arrow').classes()).toContain('is-open');
+
+    select.vm.$emit('toggle', false);
+    await nextTick();
+    expect(wrapper.get('.gateway-select-arrow').classes()).not.toContain('is-open');
+  });
+
+  it('网关信息变更重建选择器时复位展开态，避免箭头保持旋转', async () => {
+    const { wrapper, gatewayStore } = await mountLayout({ gateways: [createGateway()] });
+    wrapper.getComponent(BkSelectStub).vm.$emit('toggle', true);
+    await nextTick();
+    expect(wrapper.get('.gateway-select-arrow').classes()).toContain('is-open');
+
+    gatewayStore.setCurrentGateway({
+      id: 1,
+      kind: 0,
+      status: 1,
+      display_name: '订单中心（新）',
+    });
+    await nextTick();
+    await flushPromises();
+
+    expect(wrapper.get('.gateway-select-trigger .gateway-select-name').text()).toBe('订单中心（新） (demo)');
+    expect(wrapper.get('.gateway-select-arrow').classes()).not.toContain('is-open');
+  });
 });
