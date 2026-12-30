@@ -222,6 +222,24 @@ const BkButtonStub = defineComponent({
   },
 });
 
+const BkLoadingStub = defineComponent({
+  name: 'BkLoadingStub',
+
+  props: {
+    loading: {
+      type: Boolean,
+      default: false,
+    },
+  },
+
+  setup(props) {
+    return () => h('div', {
+      'data-testid': 'init-loading',
+      'data-loading': String(props.loading),
+    });
+  },
+});
+
 const makeViewStub = (testId: string) => defineComponent({
   name: `View_${testId}`,
 
@@ -320,6 +338,7 @@ const mountAppAt = async (initialPath = '/create-gateway') => {
         BkNavigation: BkNavigationStub,
         BkException: BkExceptionStub,
         BkButton: BkButtonStub,
+        BkLoading: BkLoadingStub,
       },
     },
   });
@@ -351,6 +370,45 @@ describe('App.vue 核心初始化门禁与重试', () => {
     vi.restoreAllMocks();
   });
 
+  it('核心配置初始化在途期间在内容区直接展示 BkLoading，全部就绪后卸载并挂载业务页', async () => {
+    const userDeferred = createDeferred<typeof DEFAULT_USER_INFO>();
+    const envDeferred = createDeferred<typeof DEFAULT_ENV_VARS>();
+    const flagsDeferred = createDeferred<typeof DEFAULT_FEATURE_FLAGS>();
+    getUserInfoMock.mockReturnValueOnce(userDeferred.promise);
+    getEnvVarsMock.mockReturnValueOnce(envDeferred.promise);
+    getFeatureFlagsMock.mockReturnValueOnce(flagsDeferred.promise);
+
+    const { wrapper } = await mountAppAt('/create-gateway');
+
+    // 1. userinfo 在途：内容区直接显示 BkLoading，顶栏处于禁用态
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="init-loading"]').attributes('data-loading')).toBe('true');
+    expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="help-menu"]').attributes('data-disabled')).toBe('true');
+    expect(wrapper.find('[data-testid="user-menu"]').attributes('data-disabled')).toBe('true');
+
+    // 2. userinfo 已返回但 env-vars 仍在途：仍保持内容区 loading
+    userDeferred.resolve(DEFAULT_USER_INFO);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
+
+    // 3. env-vars 已返回但 feature-flags 仍在途：仍保持内容区 loading
+    envDeferred.resolve(DEFAULT_ENV_VARS);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
+
+    // 4. feature-flags 返回后就绪：卸载 loading 并挂载业务页
+    flagsDeferred.resolve(DEFAULT_FEATURE_FLAGS);
+    await flushPromises();
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(true);
+
+    wrapper.unmount();
+  });
+
   it('启动时串行初始化一次核心配置，就绪后挂载业务页与顶栏组件；后续切路由不再重复请求三个接口', async () => {
     const callOrder: string[] = [];
     getUserInfoMock.mockImplementationOnce(async () => {
@@ -370,6 +428,7 @@ describe('App.vue 核心初始化门禁与重试', () => {
     await flushPromises();
 
     expect(callOrder).toEqual(['userinfo', 'env-vars', 'feature-flags']);
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="help-menu"]').attributes('data-disabled')).toBe('false');
@@ -422,6 +481,7 @@ describe('App.vue 核心初始化门禁与重试', () => {
     expect(fetchConfigMock).not.toHaveBeenCalled();
 
     // 阻断 RouterView；保留顶栏业务菜单、HelpMenu、UserMenu 但全部处于禁用态
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="help-menu"]').attributes('data-disabled')).toBe('true');
     expect(wrapper.find('[data-testid="user-menu"]').attributes('data-disabled')).toBe('true');
@@ -473,11 +533,13 @@ describe('App.vue 核心初始化门禁与重试', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(true);
 
-    // 连续点击两次重试按钮，仅发起一次重试请求
+    // 连续点击两次重试按钮，仅发起一次重试请求；重试期间维持错误页与按钮 loading，不切回内容区 BkLoading
     await wrapper.find('[data-testid="init-retry-btn"]').trigger('click');
     await wrapper.find('[data-testid="init-retry-btn"]').trigger('click');
     await flushPromises();
 
+    expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="init-retry-btn"]').attributes('data-loading')).toBe('true');
     expect(getUserInfoMock).toHaveBeenCalledTimes(2);
     expect(getEnvVarsMock).toHaveBeenCalledTimes(2);
@@ -485,6 +547,7 @@ describe('App.vue 核心初始化门禁与重试', () => {
     retryEnvDeferred.resolve(DEFAULT_ENV_VARS);
     await flushPromises();
 
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="help-menu"]').attributes('data-disabled')).toBe('false');
@@ -544,11 +607,12 @@ describe('App.vue 核心初始化门禁与重试', () => {
     });
     const loginRedirectCase = await mountAppAt('/create-gateway');
     await flushPromises();
+    expect(loginRedirectCase.wrapper.find('[data-testid="init-loading"]').exists()).toBe(true);
     expect(loginRedirectCase.wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(false);
     expect(loginRedirectCase.wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
     loginRedirectCase.wrapper.unmount();
 
-    // 2. 非过期初始化请求被取消（CANCEL）→ 同样切入报错页提供重试入口，避免永久停留在空白 loading
+    // 2. 非过期初始化请求被取消（CANCEL）→ 同样切入报错页提供重试入口，避免永久停留在初始化 loading
     getUserInfoMock.mockRejectedValueOnce({ code: 'CANCEL' });
     const cancelCase = await mountAppAt('/create-gateway');
     await flushPromises();

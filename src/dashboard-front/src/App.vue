@@ -127,6 +127,12 @@
               {{ t('重试') }}
             </BkButton>
           </div>
+          <div
+            v-else
+            class="flex items-center justify-center h-full"
+          >
+            <BkLoading loading />
+          </div>
         </div>
       </BkNavigation>
     </div>

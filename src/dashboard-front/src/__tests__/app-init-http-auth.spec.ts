@@ -227,6 +227,24 @@ const BkButtonStub = defineComponent({
   },
 });
 
+const BkLoadingStub = defineComponent({
+  name: 'BkLoadingStub',
+
+  props: {
+    loading: {
+      type: Boolean,
+      default: false,
+    },
+  },
+
+  setup(props) {
+    return () => h('div', {
+      'data-testid': 'init-loading',
+      'data-loading': String(props.loading),
+    });
+  },
+});
+
 /**
  * 装配全新独立的 axios、真实 responseMiddleware、Pinia 与路由，
  * 通过自定义 axios adapter 精确控制每个后端接口的 HTTP 状态与响应体。
@@ -326,6 +344,7 @@ const setupRealHttpEnv = async (
           BkNavigation: BkNavigationStub,
           BkException: BkExceptionStub,
           BkButton: BkButtonStub,
+          BkLoading: BkLoadingStub,
         },
       },
     });
@@ -416,6 +435,7 @@ describe('App.vue 与真实 HTTP 响应拦截器的 401 登录分支联动', () 
     expect(window.location.href).toBe(
       'https://login.example.com/plain/?is_from_logout=1&c_url=https%3A%2F%2Fapigw.example.com%2Fcreate-gateway',
     );
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="view-create-gateway"]').exists()).toBe(false);
 
@@ -505,9 +525,10 @@ describe('App.vue 与真实 HTTP 响应拦截器的 401 登录分支联动', () 
     const wrapper = await mountApp('/agent/skill-market');
     await flushPromises();
 
-    // 拦截器走登录小窗而非整页跳转，且 App 必须展示错误页与重试按钮，避免停留在空白 loading
+    // 拦截器走登录小窗而非整页跳转，且 App 必须展示错误页与重试按钮，避免停留在初始化 loading
     expect(showLoginModalMock).toHaveBeenCalledTimes(1);
     expect(window.location.href).toBe(initialHref);
+    expect(wrapper.find('[data-testid="init-loading"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="init-error-exception"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="view-skill-market"]').exists()).toBe(false);
 
