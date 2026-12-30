@@ -523,7 +523,6 @@ $view-height-fallback: calc(100vh - var(--ag-header-height) - var(--ag-content-h
     flex-direction: column;
     min-height: 0;
     padding: 24px;
-    background-color: var(--ag-bg-page);
 
     .base-info {
       box-sizing: border-box;

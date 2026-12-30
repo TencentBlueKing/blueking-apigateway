@@ -37,7 +37,6 @@
         <BkTag
           v-if="skill.status === 'archived'"
           theme="warning"
-          class="h-18px"
         >
           {{ t('已归档') }}
         </BkTag>
