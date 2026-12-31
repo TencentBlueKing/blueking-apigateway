@@ -190,7 +190,7 @@ services/source/
 
 ## 6. 组件体系 (`src/components/`)
 
-- **`base/`**：与业务无关的基础组件（常用 `ag-` 前缀但不强制；`ag-` 前缀仅限 `base/` 使用），不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（Monaco）、`ag-markdown-editor`（基于 `markdown-it` 的轻量双栏编辑器，懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
+- **`base/`**：与业务无关的基础组件（常用 `ag-` 前缀但不强制；`ag-` 前缀仅限 `base/` 使用），不调用业务接口。包括 `ag-icon`、`ag-icon-button`、`ag-copy-button`、`ag-table`、`ag-table-empty`、`ag-sideslider`、`ag-dropdown`、`ag-code-editor`（CodeMirror 6）、`ag-markdown-editor`（基于 `markdown-it` 的轻量双栏编辑器，懒加载）、`ag-markdown-viewer`、`ag-expandable-text`、`ag-status-dot`、`ag-overflow-tags`。
 - **`base/ag-table/`**：
   - `use-table-data-source.ts` 统一管理静态数据、本地分页和远程请求；`selection/use-row-selection.ts` 与 `selection/row-selection-column.tsx` 管理行选择；`settings/use-table-settings.ts` 与 `settings/table-preferences.ts` 管理列偏好并兼容旧版行高；`use-table-layout.ts` 根据真实 DOM 剩余高度或外部固定 `maxHeight` 动态计算内容区最大高度并估算首屏条数（传 `:auto-height="false"` 或 `max-height="none"` 可关闭）。
   - `AgTable` 采用 `<script setup generic="TRow extends TableRowData = TableRowData">`，对外统一从 `@/components/base/ag-table` 导入组件与泛型类型（`ITableColumn<TRow>`、`TableRow<TRow>`、`IAgTableInstance<TRow>`、`defineTableColumns` 及筛选/排序/展开/行事件相关类型）；模板引用统一使用 `useTemplateRef<IAgTableInstance<TRow>>('tableRef')`（不要用 `InstanceType<typeof AgTable>`）。完整 API 见 [AgTable README](../src/components/base/ag-table/README.md)。
@@ -298,7 +298,7 @@ DTO 文件路径与对应的 `services/source/` 业务模块一致。查询参�
 
 - **`unit`**：匹配 `src/**/*.{test,spec}.{ts,tsx}`（排除 `*.browser.*`）与 `scripts/**/*.{test,spec}.{ts,tsx}`（排除 `scripts/e2e/**`），默认在 `happy-dom` 环境下运行，纯 Node 用例可按文件通过 `// @vitest-environment node` 覆盖。
 - **`browser`**：匹配 `src/**/*.browser.{test,spec}.{ts,tsx}`，使用 `@vitest/browser-playwright` 在真实无头 Chromium（视口 `1280×920`）中运行，覆盖基础组件与核心业务表单（`AgTable` 回归用例位于 `src/components/base/ag-table/__tests__/*.browser.spec.ts`）。执行 `pnpm test:browser` 或 `pnpm test:ag-table` 时，通过 `scripts/browser-executable.mjs` 优先使用 `CHROME_BIN`，其次使用 Playwright Chromium 或自动回退至本机 Chrome。
-- **`subpath`（生产构建产物子路径部署基线）**：通过 `pnpm test:subpath` 运行 `scripts/e2e/subpath-deploy.spec.ts`（需先执行 `pnpm build-only` 生成 `dist/`）。测试通过 `scripts/subpath-deploy-harness.mjs` 模拟 Nginx 子路径挂载与 `bin/entrypoint.sh` 占位符替换契约，离线驱动无头 Chromium 验证根路径（`/`）、带/不带尾斜杠子路径（`/apigw/`、`/apigw`）及多级嵌套子路径（`/bk/apigw/`）下的首屏挂载、静态资源防逃逸、深层路由刷新、Monaco Worker、多语言按 Cookie 按需加载与首屏加载链路基线。
+- **`subpath`（生产构建产物子路径部署基线）**：通过 `pnpm test:subpath` 运行 `scripts/e2e/subpath-deploy.spec.ts`（需先执行 `pnpm build-only` 生成 `dist/`）。测试通过 `scripts/subpath-deploy-harness.mjs` 模拟 Nginx 子路径挂载与 `bin/entrypoint.sh` 占位符替换契约，离线驱动无头 Chromium 验证根路径（`/`）、带/不带尾斜杠子路径（`/apigw/`、`/apigw`）及多级嵌套子路径（`/bk/apigw/`）下的首屏挂载、静态资源防逃逸、深层路由刷新、代码编辑器异步分包加载、多语言按 Cookie 按需加载与首屏加载链路基线。
 - **浏览器测试挂载辅助**：`src/components/__tests__/browser-render.ts` 提供 `renderWithApp`，统一装配 Pinia、与生产一致的按需 `bkuiPlugin`（不引入全量 `bkui-vue/dist/style.css`）、`i18n`、`BkXssFilterDirective`、自定义指令及全局基础组件（`AgIcon`、`AgIconButton`、`AgCopyButton`）。新增或修改浏览器组件测试时，须检查运行输出的 `stderr` 无 `[Vue warn]: Failed to resolve component` 告警：若被测页面或其子组件使用了未在 `src/plugins/bkui.ts` 全局注册的低频 `bkui-vue` 组件，应在组件内按需局部导入（而非补充全局兜底）；若引入了未预构建的新依赖（如 `@vueuse/components`），须同步补充到 `vitest.config.ts` 中 `browser` project 的 `optimizeDeps.include`，避免冷启动中途触发依赖重载中断测试。
 
 ---

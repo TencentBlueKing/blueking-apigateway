@@ -16,7 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
-import type { IRange } from 'monaco-editor';
+import type { ICodeEditorRange } from '@/components/base/ag-code-editor/types';
 import type { GatewayPermissionKey } from '@/constants/gateway-permission';
 import type {
   IAgTableInstance,
@@ -133,7 +133,7 @@ export interface IExportParams {
 
 export type ReturnRecordType<T, U> = Record<string, (arg?: T) => U>;
 
-// monaco editor 代码错误高亮要用的类型
+// 代码编辑器错误高亮要用的类型
 export type CodeErrorMsgType = 'All' | 'Error' | 'Warning';
 
 // 错误原因类型
@@ -141,7 +141,7 @@ export type ErrorReasonType = {
   json_path?: string // JSON路径，可能为空
   message: string // 错误信息
   level: CodeErrorMsgType // 错误级别
-  range?: IRange // 源码范围，可能为空
+  range?: ICodeEditorRange // 源码范围，可能为空
 };
 
 // 模板 ref 指向的 AgTable 实例（泛型化后通过显式暴露接口推导，避免 InstanceType 失效）。

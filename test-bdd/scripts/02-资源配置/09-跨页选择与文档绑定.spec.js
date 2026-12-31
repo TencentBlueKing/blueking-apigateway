@@ -214,7 +214,7 @@ test.describe('功能: 资源配置 - 跨页选择与文档绑定', () => {
       await page.getByRole('radio', { name: /Swagger/ }).click();
       await page.locator('input[type=file]').setInputFiles({ name: 'owned-doc.json', mimeType: 'application/json',
         buffer: Buffer.from(JSON.stringify(document)) });
-      await expect(page.locator('.monaco-editor .view-lines')).toContainText(target.name);
+      await expect(page.locator('.cm-editor .cm-content')).toContainText(target.name);
       await page.getByRole('button', { name: '下一步', exact: true }).click();
       const row = page.locator('.import-docs-container tr').filter({ hasText: target.path });
       await expect(row).toHaveCount(1);

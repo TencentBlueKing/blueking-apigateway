@@ -77,7 +77,6 @@
         <main class="flex-1 min-h-0">
           <AgCodeEditor
             ref="editorRef"
-            :minimap="false"
             :model-value="source"
             language="json"
             @change="handleEditorChange"
@@ -168,7 +167,7 @@ watch(visible, async (value) => {
   editorRef.value?.setValue(source.value);
 });
 
-/** 读取本地 JSON 文件，完成大小与内容检查后写入 Monaco 编辑器。 */
+/** 读取本地 JSON 文件，完成大小与内容检查后写入代码编辑器。 */
 const handleImportJSON = async () => {
   try {
     await open();
@@ -276,7 +275,7 @@ const handleLoadExample = () => {
   editorRef.value?.setValue(text);
 };
 
-/** 调用 Monaco 的文档格式化能力整理当前 JSON。 */
+/** 调用代码编辑器的文档格式化能力整理当前 JSON。 */
 const handleFormat = () => {
   editorRef.value?.handleFormat();
 };

@@ -18,8 +18,8 @@ test.describe('功能: 在线调试 - API在线调试（模拟上游）', () => 
       expect(JSON.parse(payload.body)).toEqual(JSON.parse(body));
       const response = page.locator('.response-container');
       await expect(response.locator('.response-status')).toContainText('200');
-      // Switching tabs unmounts Monaco. Wait for Pretty to finish formatting first.
-      await expect(response.locator('.response-content .view-line')).toHaveText([
+      // Switching tabs unmounts the code editor. Wait for Pretty to finish formatting first.
+      await expect(response.locator('.response-content .cm-line')).toHaveText([
         '{', '"result": "bdd-debug-ok"', '}',
       ]);
       await response.getByText('Headers', { exact: true }).click();
@@ -37,7 +37,7 @@ test.describe('功能: 在线调试 - API在线调试（模拟上游）', () => 
     await send(page, fixture);
     const response = page.locator('.response-container');
     await expect(response.locator('.response-status .error')).toHaveText('500');
-    await expect(response.locator('.response-content .view-lines')).toContainText('bdd-controlled-upstream-failure');
+    await expect(response.locator('.response-content .cm-content')).toContainText('bdd-controlled-upstream-failure');
   });
 
   test('场景: 资源关键字筛选排除不匹配项并可恢复', async ({ page }, testInfo) => {

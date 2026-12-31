@@ -280,7 +280,6 @@
 
 <script setup lang="ts">
 import { Upload as BkUpload, Message, type ResizeLayout } from 'bkui-vue';
-import type { editor } from 'monaco-editor';
 import { CollapseLeft, PlayShape, Share, Success } from 'bkui-vue/lib/icon';
 import AgCodeEditor from '@/components/base/ag-code-editor/Index.vue';
 import { useEnv } from '@/stores/useEnv';
@@ -355,7 +354,7 @@ watch(() => validationFailure, (failure) => {
     return;
   }
 
-  errorReasons.value = getValidationErrors(failure.error, failure.content, resourceEditorRef.value?.getModel());
+  errorReasons.value = getValidationErrors(failure.error, failure.content, resourceEditorRef.value);
   updateEditorDecorations();
   updateEditorMarkers();
   isErrorConsoleCollapsed.value = errorReasons.value.length === 0;
@@ -395,7 +394,7 @@ const clearEditorErrors = () => {
 const getValidationErrors = (
   error: IImportCheckError | undefined,
   content: string,
-  model: editor.ITextModel | null | undefined,
+  editorInstance: InstanceType<typeof AgCodeEditor> | null | undefined,
 ): ErrorReasonType[] => {
   if (error?.code !== 'INVALID' || error.message !== 'validate fail') {
     return [{
@@ -404,7 +403,7 @@ const getValidationErrors = (
     }];
   }
 
-  const locateError = model?.getValue() === content ? createImportErrorLocator(content) : undefined;
+  const locateError = editorInstance?.getValue() === content ? createImportErrorLocator(content) : undefined;
   return (error.data ?? []).map(({ json_path, message }) => {
     const reason: ErrorReasonType = {
       json_path,
@@ -412,15 +411,17 @@ const getValidationErrors = (
       level: 'Error',
     };
     const offsets = locateError?.(json_path);
-    if (model && offsets) {
-      const start = model.getPositionAt(offsets[0]);
-      const end = model.getPositionAt(offsets[1]);
-      reason.range = {
-        startLineNumber: start.lineNumber,
-        startColumn: start.column,
-        endLineNumber: end.lineNumber,
-        endColumn: end.column,
-      };
+    if (editorInstance && offsets) {
+      const start = editorInstance.getPositionAt(offsets[0]);
+      const end = editorInstance.getPositionAt(offsets[1]);
+      if (start && end) {
+        reason.range = {
+          startLineNumber: start.lineNumber,
+          startColumn: start.column,
+          endLineNumber: end.lineNumber,
+          endColumn: end.column,
+        };
+      }
     }
     return reason;
   });
@@ -428,14 +429,14 @@ const getValidationErrors = (
 
 const getSourceSnapshot = () => {
   const content = editorText.value;
-  const model = resourceEditorRef.value?.getModel();
-  const version = model?.getVersionId();
+  const editorInstance = resourceEditorRef.value;
+  const version = editorInstance?.getVersionId();
 
   return {
     content,
     isCurrent: () => editorText.value === content
-      && model === resourceEditorRef.value?.getModel()
-      && version === model?.getVersionId(),
+      && editorInstance === resourceEditorRef.value
+      && version === editorInstance?.getVersionId(),
   };
 };
 
@@ -525,7 +526,7 @@ const updateIsEditorMsgCollapsed = (collapsed: boolean) => {
 
 onMounted(() => {
   // 设置拉伸区高度范围
-  const editorViewportHeight = resizeLayoutRef.value?.$el.clientHeight - 92;
+  const editorViewportHeight = Math.max((resizeLayoutRef.value?.$el?.clientHeight ?? 0) - 92, 100);
   resizeLayoutAsideMax.value = Math.floor(editorViewportHeight * 0.8);
   resizeLayoutAsideMin.value = Math.ceil(editorViewportHeight * 0.2);
   // 更改编辑器主题和行号左边的提示列(glyph margin)
@@ -538,12 +539,18 @@ defineExpose({ getSourceSnapshot });
 
 <style scoped lang="scss">
 .import-container {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   padding: 20px 24px 18px;
   margin: 20px 24px;
   background-color: var(--ag-bg-surface);
   box-shadow: var(--ag-shadow-card);
 
   .import-header {
+    flex-shrink: 0;
+
     .icon-ag-add-small {
       font-size: var(--ag-font-size-md);
     }
@@ -553,11 +560,23 @@ defineExpose({ getSourceSnapshot });
       font-size: var(--ag-font-size-xs);
       color: var(--ag-text-muted);
     }
+
+    :deep(.bk-form) {
+      .bk-checkbox-label,
+      .bk-form-label {
+        font-size: var(--ag-font-size-xs);
+      }
+
+      .bk-form-content {
+        height: 32px;
+      }
+    }
   }
 
   .import-editor {
+    flex: 1;
     width: 100%;
-    height: calc(100vh - 330px);
+    min-height: 0;
     margin-top: 10px;
     overflow: hidden;
     border-radius: var(--ag-radius-sm);
@@ -602,10 +621,6 @@ defineExpose({ getSourceSnapshot });
 
         // 100% - 40px(.editor-toolbar高度) - 52px(.editor-footer-bar高度)
         height: calc(100% - 92px);
-
-        :deep(.monaco-editor) {
-          outline: none;
-        }
 
         .editor-side-bar {
           display: flex;
@@ -785,20 +800,7 @@ defineExpose({ getSourceSnapshot });
     }
   }
 
-  // 编辑器错误行高亮样式
-
-  :deep(.line-highlight-error) {
-    background-color: #382322;
-    opacity: 70%;
-  }
-
-  // 行号左侧图标样式
-
-  :deep(.apigateway-icon.icon-ag-exclamation-circle-fill.f14) {
-    color: #b34747;
-  }
-
-  // 让错误消息台的滚动条模仿 monaco editor 风格
+  // 让错误消息台的滚动条模仿代码编辑器风格
   // 整个滚动条
   ::-webkit-scrollbar {
     // 滚动条宽度
@@ -824,17 +826,5 @@ defineExpose({ getSourceSnapshot });
   ::-webkit-scrollbar-thumb:active {
     background: #5e5e5e;
   }
-}
-
-:deep(.import-container .import-header .bk-form .bk-checkbox-label) {
-  font-size: var(--ag-font-size-xs);
-}
-
-:deep(.import-container .import-header .bk-form .bk-form-label) {
-  font-size: var(--ag-font-size-xs);
-}
-
-:deep(.import-container .import-header .bk-form .bk-form-content) {
-  height: 32px;
 }
 </style>

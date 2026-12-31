@@ -104,7 +104,7 @@ export default defineConfig(({ mode, command }) => {
         },
         output: {
           codeSplitting: {
-            // 关闭递归吞并依赖：防止高优先级异步分组（如 monaco / tdesign-table）吞入
+            // 关闭递归吞并依赖：防止高优先级异步分组（如 codemirror / tdesign-table）吞入
             // vite/preload-helper 或 lodash-es 等公共模块，导致首屏反向静态依赖重型异步 chunk
             includeDependenciesRecursively: false,
             groups: [
@@ -116,8 +116,8 @@ export default defineConfig(({ mode, command }) => {
               },
               // 2. 重型按需能力：显式命名并保持异步按需加载，避免与业务页混名或反复缓存失效
               {
-                name: 'vendor-monaco',
-                test: /node_modules[\\/]monaco-editor[\\/]/,
+                name: 'vendor-codemirror',
+                test: /node_modules[\\/](?:@codemirror|@lezer|@marijn|style-mod|w3c-keyname|crelt)[\\/]/,
                 priority: 35,
               },
               {

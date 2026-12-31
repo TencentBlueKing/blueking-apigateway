@@ -30,7 +30,7 @@
 - **模板引用**：仅在聚焦、校验、`fetchData()` 等命令式操作时使用，子组件通过 `defineExpose` 仅暴露必要 API。强制使用 `useTemplateRef('refName')`：
   - 泛型组件（如 `AgTable`）必须显式传入实例接口 `useTemplateRef<IAgTableInstance<IRow>>('tableRef')`，禁止 `InstanceType<typeof AgTable>`；
   - `v-for` 列表引用保留 `ref<(HTMLElement | null)[]>([])` 并配 `// eslint-disable-next-line vue/prefer-use-template-ref -- v-for 列表引用保留 ref`。
-- **响应式与异步**：原始值或仅整体替换的大数据优先用 `shallowRef`，第三方实例（ECharts、Monaco）用 `markRaw`；非模板引用不加 `Ref` 后缀。派生状态优先用 `computed`（排序/反转前先浅拷贝）；异步 `watch` 须通过 `onWatcherCleanup` / `AbortController` 或请求序号防止旧响应覆盖新结果。
+- **响应式与异步**：原始值或仅整体替换的大数据优先用 `shallowRef`，第三方实例（ECharts、CodeMirror 等）用 `markRaw` 或非响应式变量持有；非模板引用不加 `Ref` 后缀。派生状态优先用 `computed`（排序/反转前先浅拷贝）；异步 `watch` 须通过 `onWatcherCleanup` / `AbortController` 或请求序号防止旧响应覆盖新结果。
 
 ### 标准 SFC 骨架
 

@@ -45,7 +45,6 @@
         v-model="editorText"
         theme="Visual Studio"
         language="json"
-        :minimap="false"
         show-format
         show-copy
         show-full-screen

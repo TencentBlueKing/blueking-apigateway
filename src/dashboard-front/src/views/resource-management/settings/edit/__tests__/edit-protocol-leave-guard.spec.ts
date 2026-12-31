@@ -308,7 +308,7 @@ vi.mock('@/views/resource-management/components/BackConfig.vue', () => ({
   },
 }));
 
-// 避免加载 Monaco 重型依赖，保留 source 透传以复现 JSON 导入与编辑往返
+// 避免加载代码编辑器重型依赖，保留 source 透传以复现 JSON 导入与编辑往返
 vi.mock('@/components/resource-protocol/request-params/components/RequestParamsJsonSlider.vue', () => ({
   default: {
     name: 'RequestParamsJsonSlider',

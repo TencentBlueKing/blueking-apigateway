@@ -57,12 +57,12 @@ async function fillQuery(page, value) {
 
 async function fillBody(page, body) {
   await page.locator('.request-payload .tab-label').filter({ hasText: 'Body' }).click();
-  const editor = page.locator('.request-payload .raw-content .monaco-editor textarea');
+  const editor = page.locator('.request-payload .raw-content .cm-editor .cm-content');
   await editor.focus();
   await editor.press('ControlOrMeta+A');
   await editor.press('Backspace');
   await page.keyboard.insertText(body);
-  await expect(page.locator('.request-payload .raw-content .view-lines')).toHaveText(body);
+  await expect(editor).toHaveText(body);
 }
 
 async function send(page, fixture) {

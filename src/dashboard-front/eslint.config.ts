@@ -45,14 +45,14 @@ const STAFF_SELECTOR_INTERNAL_PATTERN: IRestrictedPattern = {
   message: '业务代码禁止直接导入内部 staff-selector，请使用 @/components/user/user-selector/Index.vue（需独立定制选择器时可直接引入 @blueking/bk-user-selector）。',
 };
 
-const MONACO_DIRECT_PATTERN: IRestrictedPattern = {
-  regex: '^monaco-editor(/|$)',
+const CODE_EDITOR_DIRECT_PATTERN: IRestrictedPattern = {
+  regex: '^(?:@codemirror|@lezer)(/|$)',
   allowTypeImports: true,
-  message: '禁止在业务层直接运行时导入 monaco-editor，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
+  message: '禁止在业务层直接运行时导入 @codemirror/* 或 @lezer/*，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
 };
 
 const HEAVY_EDITOR_PATTERNS: IRestrictedPattern[] = [
-  MONACO_DIRECT_PATTERN,
+  CODE_EDITOR_DIRECT_PATTERN,
 ];
 
 const BKUI_RESTRICTED_PATHS: IRestrictedPath[] = [
@@ -264,9 +264,9 @@ const RESTRICTED_SYNTAX_BASE_NO_AG_REQUEST = {
   message: '基础组件（src/components/base）禁止直接调用 useAgRequest 发起请求，请通过 props/events 由外部注入数据。',
 };
 
-const RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT = {
-  selector: ':matches(ImportExpression[source.type="Literal"][source.value=/^monaco-editor(\\/|$)/], ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0][source.quasis.0.value.raw=/^monaco-editor(\\/|$)/])',
-  message: '禁止在业务层直接动态导入 monaco-editor，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
+const RESTRICTED_SYNTAX_DYNAMIC_CODE_EDITOR_IMPORT = {
+  selector: ':matches(ImportExpression[source.type="Literal"][source.value=/^(?:@codemirror|@lezer)(\\/|$)/], ImportExpression[source.type="TemplateLiteral"][source.expressions.length=0][source.quasis.0.value.raw=/^(?:@codemirror|@lezer)(\\/|$)/])',
+  message: '禁止在业务层直接动态导入 @codemirror/* 或 @lezer/*，请统一按需使用 @/components/base/ag-code-editor/Index.vue 以保护首屏体积。',
 };
 
 const RESTRICTED_SYNTAX_DYNAMIC_REGEXP_ARG = {
@@ -311,7 +311,7 @@ const BASE_NON_TEST_SYNTAX = [
 
 const DEFAULT_NON_TEST_SYNTAX = [
   ...BASE_NON_TEST_SYNTAX,
-  RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT,
+  RESTRICTED_SYNTAX_DYNAMIC_CODE_EDITOR_IMPORT,
 ];
 
 const HOOKS_COMPOSABLE_SYNTAX = [
@@ -726,7 +726,7 @@ export default [
       },
     },
 
-    // AgCodeEditor 内部允许静态与动态按需引入 monaco-editor，仍保持 base 隔离约束
+    // AgCodeEditor 内部允许静态与动态按需引入 @codemirror/* / @lezer/*，仍保持 base 隔离约束
     {
       name: 'app/ag-code-editor-restricted-imports',
       files: ['src/components/base/ag-code-editor/**/*.{ts,mts,tsx,vue}'],

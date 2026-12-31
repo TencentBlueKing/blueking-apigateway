@@ -20,6 +20,7 @@
   <div
     v-show="!importResult"
     class="import-wrapper"
+    :class="{ 'is-editor-step': curView === 'import' }"
   >
     <header class="steps-indicator-wrap">
       <main class="steps-indicator">
@@ -425,13 +426,22 @@ onBeforeRouteLeave(() => {
   position: relative;
   min-height: 100%;
 
+  &.is-editor-step {
+    display: flex;
+    flex-direction: column;
+    height: var(--ag-content-view-height, 100%);
+    min-height: 540px;
+  }
+
   .steps-indicator-wrap,
   .page-actions-wrap {
     z-index: 100;
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     height: 52px;
     background: var(--ag-bg-surface);
+    border-top: 1px solid var(--ag-border-color);
   }
 
   .steps-indicator-wrap {
@@ -451,7 +461,6 @@ onBeforeRouteLeave(() => {
     bottom: 0;
     left: 0;
     padding-left: 48px;
-    border-top: 1px solid var(--ag-border-color);
 
     .page-actions {
       display: flex;

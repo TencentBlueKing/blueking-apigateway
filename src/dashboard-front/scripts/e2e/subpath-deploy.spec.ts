@@ -67,7 +67,6 @@ interface IPageDiagnostics {
   httpErrors: string[]
   unexpectedExternalRequests: string[]
   backendPaths: string[]
-  workerUrls: string[]
 }
 
 const MOCK_GATEWAY_LIST_ITEM = {
@@ -326,7 +325,6 @@ const setupInstrumentedContext = async (
       httpErrors: [],
       unexpectedExternalRequests: [],
       backendPaths: [],
-      workerUrls: [],
     };
 
     const mockBackendOrigin = new URL(MOCK_BACKEND_URL).origin;
@@ -401,9 +399,6 @@ const setupInstrumentedContext = async (
         diagnostics.httpErrors.push(`${res.status()} ${res.url()}`);
       }
     });
-    page.on('worker', (worker) => {
-      diagnostics.workerUrls.push(worker.url());
-    });
 
     return {
       context,
@@ -418,22 +413,10 @@ const setupInstrumentedContext = async (
   }
 };
 
-interface IRuntimeWorker {
-  addEventListener: (event: string, listener: (ev: {
-    data?: unknown
-    message?: string
-  }) => void) => void
-  postMessage: (message: unknown) => void
-  terminate: () => void
-}
-
 interface IRuntimeGlobals {
   BK_DASHBOARD_URL?: string
   BK_SITE_PATH?: string
   BK_STATIC_URL?: string
-  MonacoEnvironment?: {
-    getWorker: (moduleId: string, label: string) => IRuntimeWorker
-  }
   document?: {
     fonts?: {
       ready: Promise<unknown>
@@ -459,163 +442,6 @@ const readModulePreloadUrls = (page: Page) => page.evaluate(() => {
     .map(el => el.href || el.getAttribute('href') || '')
     .filter(Boolean);
 });
-
-/**
- * 通过页面注册的 MonacoEnvironment.getWorker 拉起指定 Worker 并完成真实的 Monaco SimpleWorkerProtocol
- * 双向握手校验（确保脚本非空、注册了 onmessage 且能处理 $initialize 请求并回传 ReplyMessage），
- * 任何加载错误/协议错误均在宿主侧即时 reject，finally 中无条件清理监听与 terminate Worker。
- */
-const verifyMonacoWorkerInSubpath = async (
-  page: Page,
-  label: string,
-  expectedPrefixUrl: string,
-) => {
-  const handleKey = `__subpathBaselineWorker_${label}`;
-  const workerPromise = page.waitForEvent('worker', { timeout: 10_000 });
-  // 防止外层提前失败时 workerPromise 超时触发未处理 rejection
-  workerPromise.catch(() => undefined);
-
-  let cleanupListeners = () => undefined as void;
-  const failFastPromise = new Promise<never>((_resolve, reject) => {
-    const onPageError = (err: Error) => {
-      cleanupListeners();
-      reject(new Error(`Monaco ${label} worker 触发页面异常: ${err.message}`));
-    };
-    const onResponse = (res: {
-      status: () => number
-      url: () => string
-    }) => {
-      if (res.status() >= 400 && /\.worker/i.test(res.url())) {
-        cleanupListeners();
-        reject(new Error(`Monaco ${label} worker 脚本响应异常 (${res.status()}): ${res.url()}`));
-      }
-    };
-    cleanupListeners = () => {
-      page.off('pageerror', onPageError);
-      page.off('response', onResponse);
-    };
-    page.on('pageerror', onPageError);
-    page.on('response', onResponse);
-  });
-  failFastPromise.catch(() => undefined);
-
-  try {
-    // 1. 通过页面真实工厂创建 Worker，并将 error/messageerror 绑定到页面内状态供后续握手直接回传
-    await page.evaluate(({ workerLabel, workerHandleKey }) => {
-      const g = globalThis as unknown as IRuntimeGlobals & Record<string, unknown>;
-      const env = g.MonacoEnvironment;
-      if (!env) {
-        throw new Error('MonacoEnvironment 未注册');
-      }
-      const worker = env.getWorker('', workerLabel);
-      const state: {
-        worker: IRuntimeWorker
-        error: string | null
-        onError: (msg: string) => void
-      } = {
-        worker,
-        error: null,
-        onError: () => undefined,
-      };
-      worker.addEventListener('error', (ev) => {
-        const msg = ev?.message || 'worker error';
-        state.error = msg;
-        state.onError(msg);
-      });
-      worker.addEventListener('messageerror', () => {
-        const msg = 'worker messageerror';
-        state.error = msg;
-        state.onError(msg);
-      });
-      g[workerHandleKey] = state;
-    }, {
-      workerLabel: label,
-      workerHandleKey: handleKey,
-    });
-
-    const worker = await Promise.race([workerPromise, failFastPromise]);
-    expect(worker.url().startsWith(expectedPrefixUrl)).toBe(true);
-
-    // 2. 校验 Worker 顶层脚本已真实执行并注册 onmessage（空脚本为 null，无法通过）
-    const hasMessageHandler = await worker.evaluate(
-      () => typeof (globalThis as unknown as { onmessage?: unknown }).onmessage === 'function',
-    );
-    expect(hasMessageHandler, `Monaco ${label} worker 应完成脚本初始化并注册 onmessage`).toBe(true);
-
-    // 3. 发送 Monaco SimpleWorkerProtocol 唤醒消息 + $initialize 请求，验证 Worker 真实处理并返回 ReplyMessage
-    const handshakeReply = await page.evaluate(({ workerLabel, workerHandleKey }) => new Promise<{
-      vsWorker?: number
-      seq?: string
-      type?: number
-      err?: unknown
-    }>((resolve, reject) => {
-      const g = globalThis as unknown as Record<string, {
-        worker: IRuntimeWorker
-        error: string | null
-        onError: (msg: string) => void
-      } | undefined>;
-      const state = g[workerHandleKey];
-      if (!state) {
-        reject(new Error(`Monaco ${workerLabel} worker 状态丢失`));
-        return;
-      }
-      if (state.error) {
-        reject(new Error(`Monaco ${workerLabel} worker 加载失败: ${state.error}`));
-        return;
-      }
-
-      const timer = globalThis.setTimeout(() => {
-        reject(new Error(`Monaco ${workerLabel} worker $initialize 握手超时`));
-      }, 8_000);
-
-      const finish = (cb: () => void) => {
-        globalThis.clearTimeout(timer);
-        cb();
-      };
-
-      state.onError = (msg: string) => {
-        finish(() => reject(new Error(`Monaco ${workerLabel} worker 运行异常: ${msg}`)));
-      };
-
-      state.worker.addEventListener('message', (ev) => {
-        const data = ev?.data as {
-          vsWorker?: number
-          seq?: string
-          type?: number
-          err?: unknown
-        } | undefined;
-        if (data && data.vsWorker === 1 && data.seq === '1') {
-          finish(() => resolve(data));
-        }
-      });
-
-      // 首条消息触发 Monaco worker 顶层 initialize()，次条消息发送标准 $initialize RequestMessage (type=0)
-      state.worker.postMessage('ignore');
-      state.worker.postMessage({
-        vsWorker: 1,
-        req: '1',
-        channel: 'default',
-        method: '$initialize',
-        args: [1, {}, ''],
-        type: 0,
-      });
-    }), {
-      workerLabel: label,
-      workerHandleKey: handleKey,
-    });
-
-    expect(handshakeReply.type, `Monaco ${label} worker 应返回 ReplyMessage (type=1)`).toBe(1);
-    expect(handshakeReply.err, `Monaco ${label} worker $initialize 不应返回错误`).toBeUndefined();
-  }
-  finally {
-    cleanupListeners();
-    await page.evaluate((workerHandleKey) => {
-      const g = globalThis as unknown as Record<string, { worker?: IRuntimeWorker } | undefined>;
-      g[workerHandleKey]?.worker?.terminate?.();
-      delete g[workerHandleKey];
-    }, handleKey).catch(() => undefined);
-  }
-};
 
 const assertCleanSubpathSession = (
   server: ISubpathStaticServer,
@@ -670,7 +496,7 @@ describe('生产构建产物（dist/）子路径部署端到端基线', () => {
   });
 
   for (const item of SUBPATH_MATRIX) {
-    it(`[${item.label}] 首屏挂载、静态资源、深层路由刷新与 Monaco Worker 均正常`, async () => {
+    it(`[${item.label}] 首屏挂载、静态资源、深层路由刷新与代码编辑器按需分包均正常`, async () => {
       const server = await startSubpathStaticServer({
         distDir: DIST_DIR,
         dashboardUrl: MOCK_BACKEND_URL,
@@ -739,39 +565,26 @@ describe('生产构建产物（dist/）子路径部署端到端基线', () => {
           await page.getByText('JWT 解析').first().waitFor({ state: 'visible' });
           expect(new URL(page.url()).pathname).toBe(`${item.expectedPrefix}/platform-tools/toolbox`);
 
-          // 3. 直达三级网关路由（含角色守卫 + Monaco Editor + Web Worker）并再次刷新验证
+          // 3. 直达三级网关路由（含角色守卫 + CodeMirror 6 代码编辑器）并再次刷新验证
           const importUrl = `${server.origin}${item.expectedPrefix}/1/resource/import`;
           await page.goto(importUrl, { waitUntil: 'networkidle' });
-          await page.locator('.monaco-editor').first().waitFor({
+          await page.locator('.cm-editor').first().waitFor({
             state: 'visible',
             timeout: 15_000,
           });
 
           await page.reload({ waitUntil: 'networkidle' });
-          await page.locator('.monaco-editor').first().waitFor({
+          await page.locator('.cm-editor').first().waitFor({
             state: 'visible',
             timeout: 15_000,
           });
           expect(new URL(page.url()).pathname).toBe(`${item.expectedPrefix}/1/resource/import`);
 
-          // 通过页面真实注册的 MonacoEnvironment.getWorker 拉起 editor / json Worker，验证 Worker 脚本在子路径下可加载且完成协议握手
-          const expectedPrefixUrl = `${server.origin}${item.expectedPrefix}/`;
-          for (const workerLabel of ['editor', 'json']) {
-            await verifyMonacoWorkerInSubpath(page, workerLabel, expectedPrefixUrl);
-          }
-
-          // 校验 Monaco 异步 chunk（对应 vite.config.ts codeSplitting.groups 中的 vendor-monaco）与 Worker 脚本在子路径下正常加载
+          // 校验 CodeMirror 6 异步 chunk（对应 vite.config.ts codeSplitting.groups 中的 vendor-codemirror）在子路径下正常加载
           const allServedFiles = server.requests
             .filter(req => req.status === 200 && req.servedFile)
             .map(req => req.servedFile as string);
-          expect(allServedFiles.some(file => /vendor-monaco.*\.js$/i.test(file))).toBe(true);
-          expect(allServedFiles.some(file => /editor\.worker.*\.js$/i.test(file))).toBe(true);
-          expect(allServedFiles.some(file => /json\.worker.*\.js$/i.test(file))).toBe(true);
-          expect(diagnostics.workerUrls.length, '应捕获到 Monaco Web Worker 实例').toBeGreaterThan(0);
-          expect(
-            diagnostics.workerUrls.every(url => url.startsWith(expectedPrefixUrl)),
-            '所有 Monaco Web Worker 均应从目标子路径加载',
-          ).toBe(true);
+          expect(allServedFiles.some(file => /vendor-codemirror.*\.js$/i.test(file))).toBe(true);
 
           assertCleanSubpathSession(server, diagnostics);
         }

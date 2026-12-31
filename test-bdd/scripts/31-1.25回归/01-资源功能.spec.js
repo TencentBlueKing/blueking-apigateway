@@ -164,7 +164,7 @@ test.describe('功能: 1.25 资源功能回归', () => {
     await page.getByRole('button', { name: /导入参数/ }).click();
     await page.getByText('从 JSON 示例生成 Body', { exact: true }).click();
     const slider = getActiveSideslider(page);
-    const editor = slider.locator('.monaco-editor textarea');
+    const editor = slider.locator('.cm-editor .cm-content');
     await editor.focus();
     await editor.press('ControlOrMeta+A');
     await editor.press('Backspace');

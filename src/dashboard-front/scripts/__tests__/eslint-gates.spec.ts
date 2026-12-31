@@ -61,39 +61,39 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
     });
   }, 30_000);
 
-  describe('重型编辑器静态与动态导入限制（monaco-editor）', () => {
+  describe('代码编辑器底层依赖静态与动态导入限制（@codemirror / @lezer）', () => {
     it('业务层拦截静态与动态导入，但放行纯类型导入', async () => {
       const staticErrors = await lintSnippet(
-        'import * as monaco from \'monaco-editor\';\nexport const m = monaco;\n',
-        'src/views/demo/static-monaco.ts',
+        'import { EditorView } from \'@codemirror/view\';\nexport const V = EditorView;\n',
+        'src/views/demo/static-codemirror.ts',
       );
-      expect(staticErrors.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('monaco-editor'))).toBe(true);
+      expect(staticErrors.some(msg => msg.ruleId === 'no-restricted-imports' && msg.message.includes('@codemirror'))).toBe(true);
 
-      const dynamicMonacoErrors = await lintSnippet(
-        'export const load = () => import(\'monaco-editor/esm/vs/editor/editor.api\');\n',
-        'src/views/demo/dynamic-monaco.ts',
+      const dynamicErrors = await lintSnippet(
+        'export const load = () => import(\'@codemirror/state\');\n',
+        'src/views/demo/dynamic-codemirror.ts',
       );
-      expect(dynamicMonacoErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
+      expect(dynamicErrors.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('@codemirror'))).toBe(true);
 
       const typeOnlyErrors = await lintSnippet(
-        'import type { editor } from \'monaco-editor\';\nexport type IEditor = editor.IStandaloneCodeEditor;\n',
-        'src/views/demo/type-only-monaco.ts',
+        'import type { Extension } from \'@codemirror/state\';\nexport type IExt = Extension;\n',
+        'src/views/demo/type-only-codemirror.ts',
       );
       expect(typeOnlyErrors.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
     });
 
-    it('放行 ag-code-editor 目录内部静态/动态导入，其他基础组件仍拦截 monaco-editor', async () => {
+    it('放行 ag-code-editor 目录内部静态/动态导入，其他基础组件仍拦截 @codemirror / @lezer', async () => {
       const codeEditorValid = await lintSnippet(
-        'export const load = () => import(\'monaco-editor/esm/vs/editor/editor.api\');\n',
+        'export const load = () => import(\'@codemirror/view\');\n',
         'src/components/base/ag-code-editor/loader.ts',
       );
       expect(codeEditorValid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
 
       const markdownEditorCross = await lintSnippet(
-        'export const load = () => import(\'monaco-editor\');\n',
+        'export const load = () => import(\'@lezer/highlight\');\n',
         'src/components/base/ag-markdown-editor/loader.ts',
       );
-      expect(markdownEditorCross.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('monaco-editor'))).toBe(true);
+      expect(markdownEditorCross.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('@lezer'))).toBe(true);
     });
   });
 
