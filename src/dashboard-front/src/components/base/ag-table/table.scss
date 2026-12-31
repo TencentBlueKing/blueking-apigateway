@@ -158,6 +158,12 @@
     th {
       border-bottom: 0;
       box-shadow: inset 0 -1px 0 var(--ag-border-color);
+
+      // 横向滚动时 TDesign 固定列边界的 ::before 遮罩默认 inset: 0，会盖住底部 1px 内阴影边框
+      &.t-table__cell--fixed-left-last::before,
+      &.t-table__cell--fixed-right-first::before {
+        bottom: 1px;
+      }
     }
   }
 

@@ -110,11 +110,13 @@ describe('components/mcp/mcp-server-card 浏览器交互与溢出回归', () => 
     const checkboxEl = screen.container.querySelector<HTMLElement>('.ag-mcp-card-checkbox')!;
     const checkboxInput = checkboxEl.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
 
-    // 初始未选中时复选框透明隐藏
+    // 初始未选中时复选框透明隐藏（等待 0.2s opacity 淡出过渡收敛，避免前序测试指针位置触发瞬时 hover 竞态）
     await userEvent.hover(outsideEl);
     expect(cardEl.classList.contains('is-open')).toBe(true);
     expect(cardEl.classList.contains('is-checked')).toBe(false);
-    expect(getComputedStyle(checkboxEl).opacity).toBe('0');
+    await vi.waitFor(() => {
+      expect(getComputedStyle(checkboxEl).opacity).toBe('0');
+    });
 
     // 真实 hover 卡片后：复选框显形（opacity: 1）且卡片呈现 hover 渐变背景
     await userEvent.hover(cardEl);

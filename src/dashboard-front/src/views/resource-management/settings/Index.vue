@@ -297,6 +297,7 @@
                 :show-first-full-row="selectedRows.length > 0"
                 :filter-value="tableFilterValue"
                 :sort="tableSort"
+                :row-class-name="getRowClassName"
                 @filter-change="handleFilterChange"
                 @sort-change="handleSortChange"
                 @selection-change="handleSelectionChange"
@@ -587,7 +588,6 @@ interface IResourceRow extends IResourceListPageOutput {
   tagOrder?: number
   labelText?: string[]
   isEditLabel?: boolean
-  highlight?: boolean
 }
 
 interface IProps { gatewayId?: number }
@@ -1420,19 +1420,22 @@ const handleDeprecationConfirm = async () => {
   }
 };
 
+// 分栏展开时按当前查看的资源 ID 派生选中行类名，避免刷新/翻页后选中态丢失
+const getRowClassName = computed(() => {
+  const activeResourceId = isCollapsed.value ? 0 : resourceId.value;
+  return ({ row }: { row: TableRow<IResourceRow> }) => (
+    activeResourceId && row.id === activeResourceId ? 'resource-row-selected' : ''
+  );
+});
+
 // 展示右边内容
 const handleShowInfo = (id: number, curActive = 'resourceInfo') => {
   resourceId.value = id;
   handleOutBatch();
-  tableData.value?.forEach((item) => {
-    if (item.id === id) {
-      curResource.value = item;
-      item.highlight = true;
-    }
-    else {
-      item.highlight = false;
-    }
-  });
+  const target = tableData.value?.find(item => item.id === id);
+  if (target) {
+    curResource.value = target;
+  }
 
   isCollapsed.value = false;
   tableRef.value!.setPaginationTheme({
@@ -1840,6 +1843,17 @@ onMounted(() => {
 
 .resize-layout-wrapper {
   height: 100%;
+
+  :deep(.primary-table-wrapper .t-table__body) {
+    tr.resource-row-selected,
+    tr.resource-row-selected:hover {
+      background-color: var(--ag-color-primary-light) !important;
+
+      > td {
+        background-color: var(--ag-color-primary-light) !important;
+      }
+    }
+  }
 }
 
 :deep(.auth-config-col) {
