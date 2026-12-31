@@ -160,8 +160,7 @@ const getApplicableAppList = async () => {
     const res = await getUserApplicationList();
     applicableApps.value = dedupedApps(res ?? []);
   }
-  catch (error) {
-    console.error(error);
+  catch {
     applicableApps.value = [];
   }
 };
@@ -228,8 +227,8 @@ const handleConfirm = async () => {
       ),
     });
   }
-  catch (error) {
-    console.error(error);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
   finally {
     isSubmitting.value = false;

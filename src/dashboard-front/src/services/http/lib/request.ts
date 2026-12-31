@@ -49,11 +49,6 @@ if (axios.interceptors.response.handlers.length < 1) {
 }
 
 axios.defaults.headers.common['X-Requested-With'] = 'XMLHttpRequest';
-// if (CSRFToken !== undefined) {
-//   axios.defaults.headers.common['X-CSRFToken'] = CSRFToken;
-// } else {
-//   console.warn('Can not find csrftoken in document.cookie');
-// }
 const defaultConfig: IInternalAxiosConfig = {
   timeout: 120000,
   headers: {},

@@ -241,6 +241,38 @@ const EmptyStub = defineComponent({
   },
 });
 
+const BkDropdownStub = defineComponent({
+  name: 'BkDropdownStub',
+
+  setup(_, { slots }) {
+    return () => h('div', { class: 'bk-dropdown-stub' }, [
+      slots.default?.(),
+      slots.content?.(),
+    ]);
+  },
+});
+
+const BkDropdownItemStub = defineComponent({
+  name: 'BkDropdownItemStub',
+
+  props: {
+    extCls: {
+      type: String,
+      default: '',
+    },
+  },
+
+  emits: ['click'],
+
+  setup(props, { slots, emit }) {
+    return () => h('li', {
+      'class': ['bk-dropdown-item-stub', props.extCls],
+      'data-ext-cls': props.extCls,
+      'onClick': (event: MouseEvent) => emit('click', event),
+    }, slots.default?.());
+  },
+});
+
 const createDetail = (overrides: Record<string, unknown> = {}) => ({
   id: 1,
   name: 'demo',
@@ -328,9 +360,9 @@ const mountBasicInfo = async (options: {
           template: '<div><slot name="header" /><slot name="content" /></div>',
         },
         BkDialog: BkDialogStub,
-        BkDropdown: EmptyStub,
-        BkDropdownItem: true,
-        BkDropdownMenu: true,
+        BkDropdown: BkDropdownStub,
+        BkDropdownItem: BkDropdownItemStub,
+        BkDropdownMenu: EmptyStub,
         BkForm: BkFormStub,
         BkFormItem: {
           props: ['label', 'property', 'required'],
@@ -487,5 +519,31 @@ describe('basic-info/Index 弃用说明', () => {
 
     expect(wrapper.find('.deprecated-alert').exists()).toBe(true);
     expect(wrapper.find('.deprecated-alert-actions').exists()).toBe(false);
+  });
+
+  it('更多菜单项向 BkDropdownItem 传入字符串类型的 extCls，启用与停用态均不触发 prop 类型告警', async () => {
+    const warnSpy = vi.spyOn(console, 'warn');
+
+    const { wrapper: activeWrapper } = await mountBasicInfo({
+      detail: createDetail({
+        status: 1,
+        is_deprecated: false,
+      }),
+    });
+    const activeItems = activeWrapper.findAll('.bk-dropdown-item-stub');
+    expect(activeItems.map(item => item.attributes('data-ext-cls'))).toEqual(['', 'is-disabled']);
+
+    const { wrapper: inactiveWrapper } = await mountBasicInfo({
+      detail: createDetail({
+        status: 0,
+        is_deprecated: false,
+      }),
+    });
+    const inactiveItems = inactiveWrapper.findAll('.bk-dropdown-item-stub');
+    expect(inactiveItems.map(item => item.attributes('data-ext-cls'))).toEqual(['is-disabled', '']);
+
+    expect(
+      warnSpy.mock.calls.filter(args => args.some(arg => String(arg).includes('extCls'))),
+    ).toHaveLength(0);
   });
 });

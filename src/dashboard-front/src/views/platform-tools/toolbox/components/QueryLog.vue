@@ -211,8 +211,7 @@ const getDetailData = async () => {
     details.value.result = (res.results?.[0] as unknown as IQueryLogDetails['result']) || {};
     details.value.fields = res.fields ?? [];
   }
-  catch (error) {
-    console.error(error);
+  catch {
     details.value = {
       fields: [],
       result: {},

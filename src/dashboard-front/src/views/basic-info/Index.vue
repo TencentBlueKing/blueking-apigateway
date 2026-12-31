@@ -156,7 +156,7 @@
                       disabled: item.value !== 'delete' || basicInfoData.status <= 0,
                     }"
                     :disabled="dropdownItemDisabled(item)"
-                    :ext-cls="{ 'is-disabled': dropdownItemDisabled(item) }"
+                    :ext-cls="dropdownItemDisabled(item) ? 'is-disabled' : ''"
                     @click="handleDropdownClick(item)"
                   >
                     {{ item.name }}
@@ -1083,8 +1083,7 @@ const handleDeleteApigw = async () => {
       gatewayStore.setApigwName('');
     }, 200);
   }
-  catch (e) {
-    console.error(e);
+  catch {
     Message({
       theme: 'error',
       message: t('删除失败'),
@@ -1113,8 +1112,8 @@ const handleChangeApigwStatus = async () => {
     startReleasingStatusPolling();
     await getBasicInfo();
   }
-  catch (e) {
-    console.error(e);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
   finally {
     statusChanging.value = false;
