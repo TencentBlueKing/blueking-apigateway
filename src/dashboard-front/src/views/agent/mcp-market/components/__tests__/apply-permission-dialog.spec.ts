@@ -222,4 +222,43 @@ describe('ApplyPermissionDialog 申请结果文案', () => {
     await contentWrapper.get('div.cursor-pointer').trigger('click');
     expect(openExternalLink).toHaveBeenCalledWith('https://itsm.example.com/ticket/2', '_blank');
   });
+
+  it('表单校验不通过时不提交且不输出 console.error', async () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(getUserApplicationList).mockResolvedValue([]);
+    vi.mocked(marketplacePermissionApply).mockClear();
+
+    const wrapper = mount(ApplyPermissionDialog, {
+      props: {
+        isShow: true,
+        mcpId: 1,
+        mcpName: 'demo-mcp',
+      },
+      global: {
+        stubs: {
+          BkDialog: { template: '<div><slot /><slot name="footer" /></div>' },
+          BkForm: {
+            template: '<div><slot /></div>',
+            methods: {
+              validate: () => Promise.reject(new Error('校验未通过')),
+            },
+          },
+          BkFormItem: { template: '<div><slot name="label" /><slot /></div>' },
+          BkSelect: SelectStub,
+          BkOption: true,
+          BkButton: ButtonStub,
+          PermissionApplyAlert: true,
+          AgIcon: true,
+        },
+      },
+    });
+
+    const confirmButton = wrapper.findAll('button')
+      .find(button => button.text() === '确定')!;
+    await confirmButton.trigger('click');
+    await flushPromises();
+
+    expect(marketplacePermissionApply).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });

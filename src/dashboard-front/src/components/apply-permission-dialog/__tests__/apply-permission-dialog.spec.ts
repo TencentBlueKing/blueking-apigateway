@@ -158,10 +158,11 @@ describe('components/apply-permission-dialog', () => {
     await flushPromises();
     expect(getOptions(wrapper)).toEqual(['demo-app (demo-app)', 'new-app (new-app)']);
 
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.mocked(getUserApplicationList).mockRejectedValueOnce(new RequestError(500, '服务异常'));
     await refreshApps(wrapper);
     expect(getOptions(wrapper)).toEqual([]);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
   it('提交成功后关闭弹窗，提示所选应用并可查看审批进度', async () => {
@@ -214,7 +215,7 @@ describe('components/apply-permission-dialog', () => {
   });
 
   it('提交失败时保留弹窗与所选应用，可直接重试', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     submitPermission.mockRejectedValueOnce(new RequestError(500, '服务异常'));
     const wrapper = await mountDialog();
     await selectApp(wrapper, 'demo-app');
@@ -223,6 +224,7 @@ describe('components/apply-permission-dialog', () => {
     expect(wrapper.emitted('update:isShow')).toBeUndefined();
     expect(getSelect(wrapper).props('modelValue')).toBe('demo-app');
     expect(InfoBox).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledTimes(1);
 
     await confirm(wrapper);
     expect(submitPermission).toHaveBeenCalledTimes(2);

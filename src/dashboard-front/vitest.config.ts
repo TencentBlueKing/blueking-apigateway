@@ -146,6 +146,7 @@ export default defineConfig({
             '@codemirror/view',
             '@lezer/highlight',
             '@vueuse/components',
+            '@vueuse/core',
             'axios',
             'bkui-vue',
             'dayjs',

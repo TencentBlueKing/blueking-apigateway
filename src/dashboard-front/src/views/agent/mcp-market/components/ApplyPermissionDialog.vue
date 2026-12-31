@@ -227,9 +227,6 @@ const {
         ),
       });
     },
-    onError: (e) => {
-      console.error(e);
-    },
   },
 );
 
@@ -267,8 +264,7 @@ const handleApplyConfirm = async () => {
   try {
     await formRef.value?.validate();
   }
-  catch (e) {
-    console.error(e);
+  catch {
     return;
   }
   submitApplyPermission(permissionFormData.value.application, selectedAppName.value);

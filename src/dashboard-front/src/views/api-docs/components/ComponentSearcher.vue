@@ -123,11 +123,9 @@ const { t } = useI18n();
 const router = useRouter();
 
 const curVersionList = ref<IBoard[]>([]);
-const resultList = ref<ISearchResult[]>([]);
 const keyword = ref('');
 const contentMaxHeight = ref(410);
 const selectIndex = ref(0);
-const isLoading = ref(false);
 const dropdown = useTemplateRef<{ hide?: () => void }>('dropdown');
 const searchListContainer = useTemplateRef<HTMLElement>('searchListContainer');
 const curVersion = ref<IBoard>({
@@ -139,6 +137,26 @@ const popoverOptions = {
   boundary: 'body',
   placement: 'bottom-start',
 };
+
+// 组件远程搜索：复用 useAgRequest latest 策略防竞态并自动中止过期请求
+const {
+  data: resultList,
+  loading: isLoading,
+  run: runSearch,
+  reset: resetSearch,
+} = useAgRequest(
+  (board: string, searchKeyword: string) => searchAPI(board, '-', { keyword: searchKeyword }),
+  {
+    immediate: false,
+    initialData: () => [] as ISearchResult[],
+    onBefore: () => {
+      selectIndex.value = 0;
+    },
+    onError: () => {
+      // 请求失败由全局 HTTP 拦截器统一提示
+    },
+  },
+);
 
 watch(
   () => versionList,
@@ -184,19 +202,13 @@ const handleShowDoc = (version: ISearchResult, board: string) => {
   });
 };
 // 搜索
-const handleSearch = async () => {
-  try {
-    isLoading.value = true;
-    selectIndex.value = 0;
-    const curKeyword = keyword.value || '';
-    const curBoard = curVersion.value.board;
-    const res = await searchAPI(curBoard, '-', { keyword: curKeyword });
-    isLoading.value = false;
-    resultList.value = res;
+const handleSearch = () => {
+  const curKeyword = keyword.value || '';
+  if (!curKeyword) {
+    resetSearch();
+    return;
   }
-  catch (error) {
-    console.log('error', error);
-  }
+  runSearch(curVersion.value.board, curKeyword);
 };
 const handleKeyup = (e: KeyboardEvent) => {
   const curKeyCode = e.keyCode;

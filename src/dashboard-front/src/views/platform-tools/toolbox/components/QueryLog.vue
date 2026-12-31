@@ -186,8 +186,7 @@ const {
   {
     immediate: false,
     initialData: createEmptyDetails,
-    onError: (error) => {
-      console.error(error);
+    onError: () => {
       details.value = createEmptyDetails();
     },
     onFinally: updateTableEmptyConfig,

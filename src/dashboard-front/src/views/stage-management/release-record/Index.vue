@@ -50,6 +50,7 @@
 
     <AgTable
       ref="tableRef"
+      table-row-key="rowKey"
       cache-identifier="StageReleaseRecord"
       show-settings
       show-cell-empty-content
@@ -92,7 +93,9 @@ import AgCopyButton from '@/components/base/ag-copy-button/Index.vue';
 import type { ITimeRangeFilter } from '@/types/common';
 import { DatePicker as BkDatePicker } from 'bkui-vue';
 
-type IReleaseRecordRow = IReleaseHistoryListOutput | IDeployHistoryListOutput;
+type IReleaseRecordRow = (IReleaseHistoryListOutput | IDeployHistoryListOutput) & {
+  rowKey: string | number
+};
 
 interface IReleaseRecordFilter extends ITimeRangeFilter {
   keyword: string
@@ -335,10 +338,38 @@ watch(filterData, () => {
   tableRef.value!.fetchData(filterData.value);
 }, { deep: true });
 
-const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IReleaseRecordRow>> =>
-  (isProgrammableGateway.value
-    ? getDeployHistories(apigwId.value, params)
-    : getReleaseHistories(apigwId.value, params)) as Promise<ICountAndResults<IReleaseRecordRow>>;
+// 可编程网关发布记录接口不含 id 字段，且 deploy_id / history_id 均可能为空；按稳定业务字段生成唯一行键
+const resolveDeployHistoryRowKey = (row: IDeployHistoryListOutput, index: number) => {
+  if (row.deploy_id) {
+    return `deploy:${row.deploy_id}`;
+  }
+  if (row.history_id !== null && row.history_id !== undefined) {
+    return `history:${row.history_id}`;
+  }
+  return `fallback:${row.stage?.id ?? ''}-${row.source ?? ''}-${row.version ?? ''}-${row.created_time ?? ''}-${index}`;
+};
+
+const getTableData = async (params: ITableQuery): Promise<ICountAndResults<IReleaseRecordRow>> => {
+  if (isProgrammableGateway.value) {
+    const response = await getDeployHistories(apigwId.value, params);
+    return {
+      ...response,
+      results: (response.results ?? []).map((item, index) => ({
+        ...item,
+        rowKey: resolveDeployHistoryRowKey(item, index),
+      })),
+    };
+  }
+
+  const response = await getReleaseHistories(apigwId.value, params);
+  return {
+    ...response,
+    results: (response.results ?? []).map(item => ({
+      ...item,
+      rowKey: item.id,
+    })),
+  };
+};
 
 const showLogs = (id: number | string, row?: IReleaseRecordRow) => {
   // 可编程网关

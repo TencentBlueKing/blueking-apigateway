@@ -276,16 +276,26 @@ const setPresuppose = () => {
 const handleConfirm = async () => {
   try {
     await formRef.value?.validate();
+  }
+  catch {
+    dialogData.loading = false;
+    return;
+  }
 
-    if (!newHeaders.value?.length) return;
+  if (!newHeaders.value?.length) return;
 
-    const current: IPresetHeaderGroup[] = [{
+  const nextHeaders: IPresetHeaderGroup[] = [
+    ...localHeaders.value,
+    {
       name: dialogData.name,
       id: String(+new Date()),
       list: newHeaders.value.map(item => ({ ...item })),
-    }];
-    localHeaders.value = [...localHeaders.value, ...current];
-    savePresetHeaders(localHeaders.value);
+    },
+  ];
+
+  try {
+    savePresetHeaders(nextHeaders);
+    localHeaders.value = nextHeaders;
     handleClosed();
 
     Message({
@@ -293,8 +303,9 @@ const handleConfirm = async () => {
       theme: 'success',
     });
   }
-  catch (err) {
-    console.error(err);
+  catch (error) {
+    // 本地存储写入异常不走全局 HTTP 拦截器，保留不含请求头内容的告警并避免假成功
+    console.warn('[online-debugging] 保存预设请求头失败：', error);
     dialogData.loading = false;
   }
 };
@@ -342,11 +353,12 @@ const handleEditOptionItem = (option: IPresetHeaderOption) => {
 
 // 删除
 const handleDeleteOptionItemConfirm = async (option: IPresetHeaderOption) => {
-  try {
-    const { value } = option;
+  const { value } = option;
+  const nextHeaders = localHeaders.value.filter(item => item.id !== value);
 
-    localHeaders.value = localHeaders.value.filter(item => item.id !== value);
-    savePresetHeaders(localHeaders.value);
+  try {
+    savePresetHeaders(nextHeaders);
+    localHeaders.value = nextHeaders;
 
     if (presuppose.value === value) {
       presuppose.value = '';
@@ -358,7 +370,7 @@ const handleDeleteOptionItemConfirm = async (option: IPresetHeaderOption) => {
     });
   }
   catch (error) {
-    console.error(error);
+    console.warn('[online-debugging] 删除预设请求头失败：', error);
   }
 };
 
@@ -371,28 +383,39 @@ const updateOption = async (option: IPresetHeaderOption) => {
   }
 
   const { name, value } = option;
-  try {
-    if (name.trim()) {
-      isUpdatingOption.value = true;
-
-      const found = localHeaders.value.find(item => item.id === value);
-      if (found) {
-        found.name = name;
-      }
-      savePresetHeaders(localHeaders.value);
-
-      Message({
-        message: t('修改成功'),
-        theme: 'success',
-      });
-
-      localHeadersNames.value.forEach((item) => {
-        item.isEdited = false;
-      });
-    }
+  if (!name.trim()) {
+    return;
   }
-  catch (err) {
-    console.error('修改失败', err);
+
+  isUpdatingOption.value = true;
+  const nextHeaders = localHeaders.value.map(item => (
+    item.id === value
+      ? {
+        ...item,
+        name,
+      }
+      : item
+  ));
+
+  try {
+    savePresetHeaders(nextHeaders);
+    localHeaders.value = nextHeaders;
+
+    Message({
+      message: t('修改成功'),
+      theme: 'success',
+    });
+
+    localHeadersNames.value.forEach((item) => {
+      item.isEdited = false;
+    });
+  }
+  catch (error) {
+    console.warn('[online-debugging] 修改预设请求头失败：', error);
+    const persisted = localHeaders.value.find(item => item.id === value);
+    if (persisted) {
+      option.name = persisted.name;
+    }
   }
   finally {
     setTimeout(() => {
