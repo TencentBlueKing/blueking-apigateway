@@ -16,6 +16,7 @@
  * to the current version of the project delivered to anyone in the future.
  */
 
+import { effectScope } from 'vue';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,8 +59,10 @@ vi.mock('js-cookie', () => ({
 vi.mock('@/services/http/middleware/response', () => ({ default: vi.fn() }));
 
 import * as httpModule from '@/services/http';
+import { useAgRequest } from '@/hooks/use-ag-request';
 import { registerHttpEnvProvider } from '@/services/http/lib/env-provider';
 import Request from '@/services/http/lib/request';
+import { getActiveRequestSignal, runWithRequestSignal } from '@/services/http/lib/request-signal';
 import { useEnv } from '@/stores/useEnv';
 
 describe('services/http/lib/request', () => {
@@ -212,5 +215,77 @@ describe('services/http/lib/request', () => {
       method: 'post',
     }).run();
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it('在 runWithRequestSignal 上下文内自动为 GET 注入 AbortSignal，不覆盖显式配置且不自动中止写请求与文件下载', async () => {
+    const http = httpModule.default;
+    const outerController = new AbortController();
+    const innerController = new AbortController();
+    const explicitController = new AbortController();
+    axiosMock.mockResolvedValue({ data: 'ok' });
+
+    // 1. GET 请求未显式传 signal 时，自动挂载当前上下文 signal，并支持嵌套恢复
+    await runWithRequestSignal(outerController.signal, async () => {
+      const p1 = http.get<string>('/gateways/1/members/');
+      const p2 = runWithRequestSignal(innerController.signal, () => http.get<string>('/gateways/2/members/'));
+      const p3 = http.get<string>('/gateways/3/members/', undefined, { signal: explicitController.signal });
+      // 写方法与文件下载（GET + responseType: 'blob'）不自动挂载上下文 signal
+      const pPost = http.post<string>('/gateways/1/members/', { username: 'alice' });
+      const pDownload = http.get<void>('/gateways/1/logs/export/', {}, { responseType: 'blob' });
+      await Promise.all([p1, p2, p3, pPost, pDownload]);
+    });
+
+    // 退出上下文后自动清空
+    expect(getActiveRequestSignal()).toBeUndefined();
+
+    expect(axiosMock).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      url: '/gateways/1/members/',
+      method: 'get',
+      signal: outerController.signal,
+    }));
+    expect(axiosMock).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      url: '/gateways/2/members/',
+      method: 'get',
+      signal: innerController.signal,
+    }));
+    expect(axiosMock).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      url: '/gateways/3/members/',
+      method: 'get',
+      signal: explicitController.signal,
+    }));
+    expect(axiosMock.mock.calls[3]?.[0]).not.toHaveProperty('signal');
+    expect(axiosMock.mock.calls[4]?.[0]).not.toHaveProperty('signal');
+
+    // 上下文外发起的普通 GET 不携带 signal
+    await http.get<string>('/gateways/4/members/');
+    expect(axiosMock.mock.calls[5]?.[0]).not.toHaveProperty('signal');
+  });
+
+  it('与 useAgRequest 联动时，新 GET 请求顶替或 cancel/作用域销毁自动中止底层 axios signal', async () => {
+    const http = httpModule.default;
+    const signals: AbortSignal[] = [];
+
+    axiosMock.mockImplementation((config: { signal?: AbortSignal }) => {
+      if (config.signal) {
+        signals.push(config.signal);
+      }
+      return new Promise(() => undefined);
+    });
+
+    const scope = effectScope();
+    const state = scope.run(() => useAgRequest(
+      (page: number) => http.get<string>('/gateways/1/members/', { page }),
+      { immediate: false },
+    ))!;
+
+    state.run(1);
+    state.run(2);
+
+    expect(signals).toHaveLength(2);
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+
+    scope.stop();
+    expect(signals[1].aborted).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getReleasedResourceDoc } from '@/services/source/gateway/release';
 import { getServerToolDoc, getServerTools } from '@/services/source/gateway/mcp-server/server';
+import { getMcpServerToolDoc } from '@/services/source/mcp-marketplace';
 import type {
   IMCPServerRetrieveOutput,
   IMCPServerToolOutput,
@@ -129,13 +130,16 @@ const mountServerTools = async (props: {
   server?: IMCPServerRetrieveOutput
   page?: string
 } = {}) => {
-  vi.mocked(getServerTools).mockResolvedValue([createTool()]);
-  vi.mocked(getServerToolDoc).mockResolvedValue({
+  const toolDoc = {
     type: 'markdown',
     content: '工具文档',
     updated_time: '2026-12-14 08:00:00',
     schema: undefined,
-  });
+  };
+  vi.mocked(getServerTools).mockResolvedValue([createTool()]);
+  vi.mocked(getServerToolDoc).mockResolvedValue(toolDoc);
+  // page="market" 时改走市场接口
+  vi.mocked(getMcpServerToolDoc).mockResolvedValue(toolDoc);
 
   const wrapper = mount(ServerTools, {
     props: {

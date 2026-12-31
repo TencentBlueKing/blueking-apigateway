@@ -209,7 +209,26 @@ const envStore = useEnv();
 const formRef = useTemplateRef<InstanceType<typeof Form> & IFormMethod>('formRef');
 const defaultFormData = ref(toGatewayFormData(initData));
 const formData = ref(cloneDeep(defaultFormData.value));
-const submitLoading = ref(false);
+
+const {
+  loading: submitLoading,
+  run: submitGatewayUpdate,
+} = useAgRequest(
+  patchGateway,
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: () => {
+      Message({
+        message: t('编辑成功'),
+        theme: 'success',
+        width: 'auto',
+      });
+      handleCancel();
+      emit('done');
+    },
+  },
+);
 
 const { checkDisplayName } = useGatewayDisplayNameCheck({
   gatewayId: () => formData.value.id,
@@ -283,33 +302,27 @@ watch(
 );
 
 const handleConfirmCreate = async () => {
+  if (submitLoading.value) {
+    return;
+  }
   try {
     await formRef.value?.validate();
-
-    const data = cloneDeep(formData.value);
-    if (!data.id) {
-      return;
-    }
-
-    submitLoading.value = true;
-    const payload = toGatewayUpdatePayload(
-      data,
-      defaultFormData.value,
-      featureFlagStore.flags.GATEWAY_APP_BINDING_ENABLED ?? false,
-    );
-    await patchGateway(data.id, payload);
-
-    Message({
-      message: t('编辑成功'),
-      theme: 'success',
-      width: 'auto',
-    });
-    handleCancel();
-    emit('done');
   }
-  finally {
-    submitLoading.value = false;
+  catch {
+    return;
   }
+
+  const data = cloneDeep(formData.value);
+  if (!data.id) {
+    return;
+  }
+
+  const payload = toGatewayUpdatePayload(
+    data,
+    defaultFormData.value,
+    featureFlagStore.flags.GATEWAY_APP_BINDING_ENABLED ?? false,
+  );
+  submitGatewayUpdate(data.id, payload);
 };
 
 const handleCancel = () => {

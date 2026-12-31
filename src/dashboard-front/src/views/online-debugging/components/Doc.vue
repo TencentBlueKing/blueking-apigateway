@@ -307,6 +307,55 @@ const resolvedGatewayId = computed(() => gatewayId ?? gatewayStore.currentGatewa
 const resolvedStageId = computed(() => stageId ?? 0);
 const resolvedResourceId = computed(() => resourceId ?? resource?.id ?? 0);
 
+// 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开
+const { md } = createMarkdownRenderer();
+
+const {
+  run: fetchResourceDoc,
+  cancel: cancelResourceDoc,
+} = useAgRequest(
+  () => getReleasedResourceDoc(
+    resolvedGatewayId.value,
+    resolvedStageId.value,
+    resolvedResourceId.value,
+  ),
+  {
+    immediate: false,
+    onSuccess: (res) => {
+      const {
+        content,
+        method,
+        resource_url,
+        auth_content,
+        body_content,
+      } = res;
+      // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
+      const isSplitDoc = Boolean(resource_url || auth_content || body_content);
+      curComponent.value = {
+        ...curComponent.value,
+        content,
+        method: method || curComponent.value.method,
+        resource_url: resource_url || '',
+        authMarkdownHtml: md.render(auth_content || ''),
+        markdownHtml: md.render(isSplitDoc ? (body_content || '') : (content || '')),
+      };
+      curDocUpdated.value = res.updated_time ?? '';
+      renderHtmlIndex.value += 1;
+    },
+    onError: () => {
+      curComponent.value = {
+        ...curComponent.value,
+        content: '',
+        resource_url: '',
+        authMarkdownHtml: '',
+        markdownHtml: '',
+      };
+      curDocUpdated.value = '';
+      renderHtmlIndex.value += 1;
+    },
+  },
+);
+
 // 请求方法统一大写，用于调用地址徽标展示
 const curMethod = computed(() => (curComponent.value.method || '').toUpperCase());
 
@@ -340,9 +389,6 @@ const isAppPermRequired = computed(() => {
   return Boolean(curComponent.value.allow_apply_permission);
 });
 
-// 统一 Markdown 渲染：代码块带复制按钮、链接新窗口打开
-const { md } = createMarkdownRenderer();
-
 // 事件委托：点击复制按钮时复制对应 pre 内的文本
 const handleCopyClick = (e: MouseEvent) => {
   const btn = (e.target as HTMLElement).closest('.ag-copy-btn');
@@ -359,59 +405,14 @@ onUnmounted(() => {
   componentContentRef.value?.removeEventListener('click', handleCopyClick);
 });
 
-let requestSeq = 0;
-
-const getApigwResourceDoc = async (seq: number) => {
+const init = () => {
+  cancelResourceDoc();
+  curComponent.value = createComponentState(resource);
+  curDocUpdated.value = '';
   if (!resolvedGatewayId.value || !resolvedStageId.value || !resolvedResourceId.value) {
     return;
   }
-  try {
-    const res = await getReleasedResourceDoc(
-      resolvedGatewayId.value,
-      resolvedStageId.value,
-      resolvedResourceId.value,
-    );
-    if (seq !== requestSeq) return;
-    const {
-      content,
-      method,
-      resource_url,
-      auth_content,
-      body_content,
-    } = res;
-    // 拆分后的资源文档：调用地址、认证方式、正文分别展示，不再渲染完整 content
-    const isSplitDoc = Boolean(resource_url || auth_content || body_content);
-    curComponent.value = {
-      ...curComponent.value,
-      content,
-      method: method || curComponent.value.method,
-      resource_url: resource_url || '',
-      authMarkdownHtml: md.render(auth_content || ''),
-      markdownHtml: md.render(isSplitDoc ? (body_content || '') : (content || '')),
-    };
-    curDocUpdated.value = res.updated_time ?? '';
-    renderHtmlIndex.value += 1;
-  }
-  catch {
-    if (seq === requestSeq) {
-      curComponent.value = {
-        ...curComponent.value,
-        content: '',
-        resource_url: '',
-        authMarkdownHtml: '',
-        markdownHtml: '',
-      };
-      curDocUpdated.value = '';
-      renderHtmlIndex.value += 1;
-    }
-  }
-};
-
-const init = () => {
-  const seq = ++requestSeq;
-  curComponent.value = createComponentState(resource);
-  curDocUpdated.value = '';
-  getApigwResourceDoc(seq);
+  fetchResourceDoc();
 };
 
 defineExpose({ init });

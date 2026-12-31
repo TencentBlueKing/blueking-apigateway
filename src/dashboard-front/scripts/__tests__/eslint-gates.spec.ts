@@ -113,6 +113,20 @@ describe('eslint.config.ts 关键边界门禁回归', () => {
       expect(valid.filter(msg => msg.ruleId === 'no-restricted-imports' || msg.ruleId === 'no-restricted-syntax')).toEqual([]);
     });
 
+    it('src/utils/ 与 src/components/base/ 拦截自动导入的 useAgRequest 调用', async () => {
+      const utilsCall = await lintSnippet(
+        'export const load = () => useAgRequest(() => Promise.resolve(1));\n',
+        'src/utils/bad-request.ts',
+      );
+      expect(utilsCall.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('useAgRequest'))).toBe(true);
+
+      const baseCall = await lintSnippet(
+        'export const load = () => useAgRequest(() => Promise.resolve(1));\n',
+        'src/components/base/ag-demo/loader.ts',
+      );
+      expect(baseCall.some(msg => msg.ruleId === 'no-restricted-syntax' && msg.message.includes('useAgRequest'))).toBe(true);
+    });
+
     it('业务层拦截内部 staff-selector，但允许按需直引官方 @blueking/bk-user-selector', async () => {
       const staffErr = await lintSnippet(
         'import StaffSelector from \'@/components/user/staff-selector/Index.vue\';\nexport const S = StaffSelector;\n',

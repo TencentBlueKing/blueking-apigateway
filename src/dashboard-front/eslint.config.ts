@@ -85,6 +85,10 @@ const BASE_ISOLATION_PATTERNS = [
     regex: '^vue-router(/|$)',
     message: '基础组件（src/components/base）禁止直接依赖 vue-router，请通过 props/events 与外层页面交互。',
   },
+  {
+    regex: '^(?:@/hooks/use-ag-request|\\.\\.?/(?:.+/)?hooks/use-ag-request)(/|$)',
+    message: '基础组件（src/components/base）禁止直接调用 useAgRequest 发起请求，请通过 props/events 由外部注入数据。',
+  },
 ];
 
 const DIRECT_HTTP_PATTERNS = [
@@ -110,6 +114,11 @@ const UTILS_PURE_PATTERNS: IRestrictedPattern[] = [
     regex: '^(?:@/services/(?:source|http)|\\.\\.?/(?:.+/)?services/(?:source|http)|axios)(/|$)',
     allowTypeImports: true,
     message: 'src/utils/ 禁止运行时导入业务接口或 http/axios，请保持工具函数纯无状态。',
+  },
+  {
+    regex: '^(?:@/hooks/use-ag-request|\\.\\.?/(?:.+/)?hooks/use-ag-request)(/|$)',
+    allowTypeImports: true,
+    message: 'src/utils/ 禁止运行时导入 useAgRequest，请保持工具函数纯无状态。',
   },
 ];
 
@@ -246,8 +255,13 @@ const RESTRICTED_SYNTAX_HOOK_RETURN_REACTIVE = {
 };
 
 const RESTRICTED_SYNTAX_UTILS_NO_VUE_REACTIVITY = {
-  selector: 'CallExpression[callee.name=/^(ref|shallowRef|reactive|shallowReactive|computed|watch|watchEffect|watchPostEffect|watchSyncEffect|onMounted|onUnmounted|onBeforeMount|onBeforeUnmount|onScopeDispose|provide|inject|useTemplateRef|useRoute|useRouter)$/]',
-  message: 'src/utils/ 仅存放纯无状态函数，禁止调用 Vue 响应式、生命周期或路由 API；请改放至 src/hooks/。',
+  selector: 'CallExpression[callee.name=/^(ref|shallowRef|reactive|shallowReactive|computed|watch|watchEffect|watchPostEffect|watchSyncEffect|onMounted|onUnmounted|onBeforeMount|onBeforeUnmount|onScopeDispose|provide|inject|useTemplateRef|useRoute|useRouter|useAgRequest)$/]',
+  message: 'src/utils/ 仅存放纯无状态函数，禁止调用 Vue 响应式、生命周期、路由或 useAgRequest API；请改放至 src/hooks/。',
+};
+
+const RESTRICTED_SYNTAX_BASE_NO_AG_REQUEST = {
+  selector: 'CallExpression[callee.name="useAgRequest"]',
+  message: '基础组件（src/components/base）禁止直接调用 useAgRequest 发起请求，请通过 props/events 由外部注入数据。',
 };
 
 const RESTRICTED_SYNTAX_DYNAMIC_MONACO_IMPORT = {
@@ -683,6 +697,11 @@ export default [
       files: ['src/components/base/**/*.{ts,mts,tsx,vue}'],
       ignores: TEST_IGNORES,
       rules: {
+        'no-restricted-syntax': [
+          'error',
+          ...DEFAULT_NON_TEST_SYNTAX,
+          RESTRICTED_SYNTAX_BASE_NO_AG_REQUEST,
+        ],
         'no-restricted-imports': buildRestrictedImportsRule([
           ...GLOBAL_RESTRICTED_PATTERNS,
           ...BASE_ISOLATION_PATTERNS,
@@ -716,6 +735,7 @@ export default [
         'no-restricted-syntax': [
           'error',
           ...BASE_NON_TEST_SYNTAX,
+          RESTRICTED_SYNTAX_BASE_NO_AG_REQUEST,
         ],
         'no-restricted-imports': buildRestrictedImportsRule([
           ECHARTS_PATTERN,

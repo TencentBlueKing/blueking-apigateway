@@ -107,6 +107,9 @@ const mountServerTools = async (
             el.dataset.tooltip = String((binding.value as { content?: string } | undefined)?.content ?? '');
           },
         },
+        'bk-xss-html': (el: HTMLElement, binding: { value?: string }) => {
+          el.innerHTML = binding.value ?? '';
+        },
         'bkloading': {},
       },
       components: {
@@ -118,6 +121,7 @@ const mountServerTools = async (
           props: ['name'],
           template: '<div><slot name="header" /><slot name="content" /></div>',
         },
+        BkException: { template: '<div />' },
         BkInput: {
           props: ['modelValue'],
           emits: ['update:modelValue'],
@@ -183,6 +187,52 @@ describe('ServerTools 工具搜索与高亮', () => {
 
     expect(getLoadingState(wrapper)).toBe('false');
     expect(getToolItemNames(wrapper)).toEqual(['get_user']);
+  });
+
+  it('切换到没有工具的 Server 时取消在途的文档请求，迟到的正文不再展示', async () => {
+    let resolveDoc!: (doc: IToolDoc) => void;
+    const wrapper = await mountServerTools([createTool()], new Promise<IToolDoc>((resolve) => {
+      resolveDoc = resolve;
+    }));
+
+    vi.mocked(getServerTools).mockResolvedValue([]);
+    await wrapper.setProps({
+      server: {
+        id: 13,
+        name: 'empty-mcp',
+        description: '',
+      } as unknown as IMCPServerRetrieveOutput,
+    });
+    await flushPromises();
+
+    resolveDoc({
+      ...createToolDoc(),
+      content: '上一个 Server 的工具正文',
+    });
+    await flushPromises();
+    expect(getToolItemNames(wrapper)).toEqual([]);
+    expect(wrapper.find('.ag-markdown-view').exists()).toBe(false);
+  });
+
+  it('上一个 Server 的文档已加载完成后，切换到没有工具的 Server 时清空旧正文', async () => {
+    const wrapper = await mountServerTools([createTool()], Promise.resolve({
+      ...createToolDoc(),
+      content: '上一个 Server 已加载的工具正文',
+    }));
+    expect(wrapper.get('.ag-markdown-view').text()).toContain('上一个 Server 已加载的工具正文');
+
+    vi.mocked(getServerTools).mockResolvedValue([]);
+    await wrapper.setProps({
+      server: {
+        id: 14,
+        name: 'empty-mcp-after-loaded',
+        description: '',
+      } as unknown as IMCPServerRetrieveOutput,
+    });
+    await flushPromises();
+
+    expect(getToolItemNames(wrapper)).toEqual([]);
+    expect(wrapper.find('.ag-markdown-view').exists()).toBe(false);
   });
 
   it('关键字含方括号时按字面量匹配，并高亮全部命中位置', async () => {

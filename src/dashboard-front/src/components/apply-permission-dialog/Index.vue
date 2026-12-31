@@ -121,14 +121,71 @@ const { t } = useI18n();
 const envStore = useEnv();
 
 const formRef = useTemplateRef<InstanceType<typeof Form>>('formRef');
-const applicableApps = ref<IUserApplicationOutput[]>([]);
-const isSubmitting = ref(false);
-const isRefreshingApps = ref(false);
 const formData = ref<{
   application: string
 }>({
   application: '',
 });
+
+// 弹窗打开时自动拉取可申请应用列表，支持手动刷新（新建应用后无需关闭弹窗），关闭/卸载自动中止过期请求
+const {
+  data: applicableApps,
+  loading: isRefreshingApps,
+  refresh: refreshApplicableApps,
+} = useAgRequest(
+  async () => dedupedApps((await getUserApplicationList()) ?? []),
+  {
+    initialData: () => [] as IUserApplicationOutput[],
+    enabled: isShow,
+    onError: (error) => {
+      console.error(error);
+      applicableApps.value = [];
+    },
+  },
+);
+
+const {
+  loading: isSubmitting,
+  run: submitApplyPermission,
+} = useAgRequest(
+  async (bkAppCode: string, appName: string) => ({
+    appName,
+    ticketUrl: await submitPermission(bkAppCode),
+  }),
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: ({ appName, ticketUrl }) => {
+      handleClose();
+      InfoBox({
+        type: 'success',
+        title: t('权限申请已提交'),
+        confirmText: t('完成'),
+        content: () => (
+          <div>
+            <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
+              {getSuccessMessage(appName)}
+            </div>
+            {
+              ticketUrl && (
+                <div
+                  class="color-#3a84ff font-size-14px cursor-pointer"
+                  onClick={() => openExternalLink(ticketUrl, '_blank')}
+                >
+                  {t('查看审批进度')}
+                  <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />
+                </div>
+              )
+            }
+          </div>
+        ),
+      });
+    },
+    onError: (error) => {
+      console.error(error);
+    },
+  },
+);
 
 const rules = {
   application: [
@@ -146,36 +203,19 @@ const selectedAppName = computed(() => {
 });
 
 // 重复的 bk_app_code 会让 BkOption 以 id 为键的注册互相覆盖，未被注册的选项在搜索时不会被隐藏，导致搜索结果混入无关项
-const dedupedApps = (apps: IUserApplicationOutput[]) => {
+function dedupedApps(apps: IUserApplicationOutput[]) {
   const seen = new Set<string>();
   return apps.filter((app) => {
     if (seen.has(app.bk_app_code)) return false;
     seen.add(app.bk_app_code);
     return true;
   });
-};
-
-const getApplicableAppList = async () => {
-  try {
-    const res = await getUserApplicationList();
-    applicableApps.value = dedupedApps(res ?? []);
-  }
-  catch (error) {
-    console.error(error);
-    applicableApps.value = [];
-  }
-};
+}
 
 // 手动刷新应用列表：新建应用后无需关闭弹窗即可拉取最新列表
-const handleRefreshApps = async () => {
+const handleRefreshApps = () => {
   if (isRefreshingApps.value) return;
-  isRefreshingApps.value = true;
-  try {
-    await getApplicableAppList();
-  }
-  finally {
-    isRefreshingApps.value = false;
-  }
+  refreshApplicableApps();
 };
 
 const handleCreateNewApp = () => {
@@ -185,13 +225,16 @@ const handleCreateNewApp = () => {
   }
 };
 
-const handleClose = () => {
+function handleClose() {
   isShow.value = false;
   formData.value.application = '';
   formRef.value?.clearValidate?.();
-};
+}
 
 const handleConfirm = async () => {
+  if (isSubmitting.value) {
+    return;
+  }
   try {
     await formRef.value?.validate();
   }
@@ -199,48 +242,8 @@ const handleConfirm = async () => {
     return;
   }
 
-  isSubmitting.value = true;
-  try {
-    const appName = selectedAppName.value;
-    const ticketUrl = await submitPermission(formData.value.application);
-    handleClose();
-    InfoBox({
-      type: 'success',
-      title: t('权限申请已提交'),
-      confirmText: t('完成'),
-      content: () => (
-        <div>
-          <div class="py-12px px-16px text-align-left bg-#f5f7fa mb-16px">
-            {getSuccessMessage(appName)}
-          </div>
-          {
-            ticketUrl && (
-              <div
-                class="color-#3a84ff font-size-14px cursor-pointer"
-                onClick={() => openExternalLink(ticketUrl, '_blank')}
-              >
-                {t('查看审批进度')}
-                <AgIcon name="jump" color="#3A84FF" size="16" class="ml-6px" />
-              </div>
-            )
-          }
-        </div>
-      ),
-    });
-  }
-  catch (error) {
-    console.error(error);
-  }
-  finally {
-    isSubmitting.value = false;
-  }
+  submitApplyPermission(formData.value.application, selectedAppName.value);
 };
-
-watch(isShow, (visible) => {
-  if (visible) {
-    getApplicableAppList();
-  }
-});
 </script>
 
 <style lang="scss" scoped>

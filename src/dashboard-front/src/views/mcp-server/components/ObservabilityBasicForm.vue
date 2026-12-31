@@ -145,7 +145,7 @@
 </template>
 
 <script lang="ts" setup>
-import { cloneDeep, debounce, uniq } from 'lodash-es';
+import { uniq } from 'lodash-es';
 import { DatePicker } from 'bkui-vue';
 import { Funnel } from 'bkui-vue/lib/icon';
 import { useStorage } from '@vueuse/core';
@@ -191,19 +191,88 @@ const emit = defineEmits<IEmits>();
 const route = useRoute();
 const queryHistory = useStorage<string[]>('observability-flow-log-query-history', []);
 
-const scrollLoading = ref(false);
-const mcpServerName = ref('');
-const dateKey = ref('dateKey');
-const defaultPagination = ref({
+interface IMcpServerPageState {
+  list: IMCPServerListOutput[]
+  limit: number
+  current: number
+  count: number
+  hasNoMore: boolean
+}
+
+const createDefaultMcpServerState = (): IMcpServerPageState => ({
+  list: [],
   limit: 10,
   current: 1,
   count: 0,
   hasNoMore: false,
 });
-const mcpServerPagination = ref(cloneDeep(defaultPagination.value));
 
-const mcpServerList = shallowRef<IMCPServerListOutput[]>([]);
-const appCodeList = shallowRef<string[]>([]);
+const mcpServerName = ref('');
+const dateKey = ref('dateKey');
+
+// 获取 MCP Server 列表（防抖合并搜索/滚动翻页，在 onSuccess/onError 原子更新分页状态并丢弃过期响应）
+const mcpServerState = shallowRef<IMcpServerPageState>(createDefaultMcpServerState());
+const mcpServerList = computed(() => mcpServerState.value.list);
+// 标记是否存在待落地（防抖等待或请求在途）的搜索重置，仅在对应的 reset 请求落地后清除
+let isMcpServerSearchPending = false;
+
+const {
+  loading: scrollLoading,
+  run: runMcpServerList,
+} = useAgRequest(
+  async (reset: boolean = false): Promise<IMcpServerPageState> => {
+    const baseState = reset ? createDefaultMcpServerState() : mcpServerState.value;
+    if (!reset && baseState.hasNoMore) {
+      return baseState;
+    }
+
+    const { current, limit } = baseState;
+    const params = {
+      limit,
+      offset: limit * (current - 1),
+      keyword: mcpServerName.value,
+    };
+    const res = await getServers(apiGatewayId as number, filterSimpleEmpty(params));
+    const { results = [], count = 0 } = res ?? {};
+    const list = reset ? results : [...baseState.list, ...results];
+    return {
+      list,
+      limit,
+      count,
+      hasNoMore: list.length >= count,
+      current: current + 1,
+    };
+  },
+  {
+    defaultParams: () => [true] as const,
+    watch: () => apiGatewayId,
+    debounceMs: 200,
+    onSuccess: (nextState, [isReset]) => {
+      if (isReset) {
+        isMcpServerSearchPending = false;
+      }
+      mcpServerState.value = nextState;
+    },
+    onError: (_err, [isReset]) => {
+      if (isReset) {
+        isMcpServerSearchPending = false;
+      }
+      mcpServerState.value = createDefaultMcpServerState();
+    },
+  },
+);
+
+// 获取 AppCode 列表（切网关自动刷新并在卸载时自动取消过期响应）
+const { data: appCodeList } = useAgRequest(
+  async () => (await getMcpAppPermissionAppCodes(apiGatewayId as number))?.bk_app_codes ?? [],
+  {
+    initialData: () => [] as string[],
+    watch: () => apiGatewayId,
+    onError: () => {
+      appCodeList.value = [];
+    },
+  },
+);
 
 const {
   dateValue,
@@ -233,52 +302,6 @@ const searchConditions = computed(() => {
   });
   return results;
 });
-
-// 获取MCP Server列表
-const fetchMcpServerList = async () => {
-  const { hasNoMore, current, limit } = mcpServerPagination.value;
-  scrollLoading.value = true;
-
-  if (hasNoMore) {
-    scrollLoading.value = false;
-    return;
-  }
-
-  try {
-    const params = {
-      limit,
-      offset: limit * (current - 1),
-      keyword: mcpServerName.value,
-    };
-    const res = await getServers(apiGatewayId as number, filterSimpleEmpty(params));
-    const { results = [], count = 0 } = res ?? {};
-    mcpServerList.value = current === 1 ? results : [...mcpServerList.value, ...results];
-    mcpServerPagination.value = {
-      ...mcpServerPagination.value,
-      count,
-      hasNoMore: mcpServerList.value.length >= count,
-      current: current + 1,
-    };
-  }
-  catch {
-    mcpServerPagination.value = cloneDeep(defaultPagination.value);
-    mcpServerList.value = [];
-  }
-  finally {
-    scrollLoading.value = false;
-  }
-};
-
-// 获取AppCode列表
-const fetchMcpAppCodeList = async () => {
-  try {
-    const res = await getMcpAppPermissionAppCodes(apiGatewayId as number);
-    appCodeList.value = res?.bk_app_codes ?? [];
-  }
-  catch {
-    appCodeList.value = [];
-  }
-};
 
 const renderMcpDisplayName = (option: Pick<IMCPServerListOutput, 'name' | 'title'>) => {
   return option?.title ? `${option.title} (${option.name})` : option.name;
@@ -316,19 +339,18 @@ const handleQuery = () => {
   fetchSearchData();
 };
 
-// 搜索McpServer列表
-const handleMcpServerSearch = debounce((value: string) => {
+// 搜索 MCP Server 列表（经 useAgRequest 内置 200ms 防抖与竞态保护）
+const handleMcpServerSearch = (value: string) => {
   mcpServerName.value = value;
-  mcpServerPagination.value = cloneDeep(defaultPagination.value);
-  fetchMcpServerList();
-}, 200);
+  isMcpServerSearchPending = true;
+  runMcpServerList(true);
+};
 
-// 滚动加载MCP Server
-const handleMcpServerScrollEnd = debounce(() => {
-  const { hasNoMore } = mcpServerPagination.value;
-  if (hasNoMore) return;
-  fetchMcpServerList();
-}, 200);
+// 滚动加载 MCP Server：搜索重置待落地或请求在途时忽略触底翻页，避免覆盖 reset 意图或跨关键词混排
+const handleMcpServerScrollEnd = () => {
+  if (isMcpServerSearchPending || scrollLoading.value || mcpServerState.value.hasNoMore) return;
+  runMcpServerList(false);
+};
 
 const handlePickerConfirm = () => {
   if (!handleConfirm()) {
@@ -429,7 +451,6 @@ watch(
 
 onMounted(() => {
   handleSearchTimeRange();
-  Promise.allSettled([fetchMcpAppCodeList(), fetchMcpServerList()]);
 });
 
 defineExpose({

@@ -120,7 +120,6 @@ const route = useRoute();
 const gatewayStore = useGateway();
 const { initSidebarFormData, isSidebarClosed } = useSidebar();
 
-const submitting = ref(false);
 const formData = ref<{
   usernames: string[]
   role: MemberRole
@@ -131,6 +130,33 @@ const formData = ref<{
 
 const apigwId = computed(() => Number(route.params.id));
 const isAIGateway = computed(() => gatewayStore.isAIGateway);
+
+const {
+  loading: submitting,
+  run: submitMembers,
+} = useAgRequest(
+  (data: {
+    username: string
+    role: MemberRole
+  }[]) => createGatewayMembers(apigwId.value, data),
+  {
+    immediate: false,
+    concurrency: 'drop',
+    onSuccess: ({ created, skipped }) => {
+      Message({
+        theme: skipped.length ? 'warning' : 'success',
+        message: skipped.length
+          ? t('已添加 {created} 名成员，以下成员已存在，已跳过并保留原角色：{usernames}', {
+            created: created.length,
+            usernames: skipped.map(member => member.username).join(', '),
+          })
+          : t('添加成功'),
+      });
+      isShow.value = false;
+      emit('done');
+    },
+  },
+);
 
 const summaryText = computed(() => {
   if (formData.value.role === 'administrator') {
@@ -166,7 +192,7 @@ const handleCancel = async () => {
   }
 };
 
-const handleConfirm = async () => {
+const handleConfirm = () => {
   if (submitting.value) {
     return;
   }
@@ -178,31 +204,12 @@ const handleConfirm = async () => {
     return;
   }
 
-  submitting.value = true;
-  try {
-    const data = [...new Set(formData.value.usernames)].map(username => ({
-      username,
-      role: formData.value.role,
-    }));
-    const { created, skipped } = await createGatewayMembers(apigwId.value, data);
-    Message({
-      theme: skipped.length ? 'warning' : 'success',
-      message: skipped.length
-        ? t('已添加 {created} 名成员，以下成员已存在，已跳过并保留原角色：{usernames}', {
-          created: created.length,
-          usernames: skipped.map(member => member.username).join(', '),
-        })
-        : t('添加成功'),
-    });
-    isShow.value = false;
-    emit('done');
-  }
-  catch {
-    // 错误由统一 HTTP 封装提示，保留表单以便重试。
-  }
-  finally {
-    submitting.value = false;
-  }
+  const data = [...new Set(formData.value.usernames)].map(username => ({
+    username,
+    role: formData.value.role,
+  }));
+  // 错误由统一 HTTP 封装提示，保留表单以便重试。
+  submitMembers(data);
 };
 
 </script>
