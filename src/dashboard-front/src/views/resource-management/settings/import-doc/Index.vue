@@ -537,7 +537,6 @@ const handleImportDoc = async () => {
 
 // 没有资源不能导入
 const isRowSelectEnable = (data: { row?: IImportDocRow }) => {
-  // console.log('row', data);
   if (docType.value === 'swagger') return true; // 如果是swagger 则可以选择
   return !!data?.row?.resource;
 };

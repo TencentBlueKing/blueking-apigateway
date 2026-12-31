@@ -788,7 +788,9 @@ const progressList = computed(() => {
             {
               theme: 'info',
             },
-            'AI',
+            {
+              default: () => 'AI',
+            },
           ),
         ],
       ),

@@ -259,8 +259,8 @@ const getStages = async () => {
       searchParams.stage_id = stageList.value[0]?.id;
     }
   }
-  catch (err) {
-    console.log(err);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
 };
 
@@ -287,8 +287,8 @@ const getCallersData = async () => {
     const res = await getMetricsSummaryCallers(apigwId.value, pageParams);
     callerOptions.value = res?.app_codes || [];
   }
-  catch (err) {
-    console.log(err);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
 };
 
@@ -304,8 +304,8 @@ const getResources = async () => {
     const res = await getResourceList(apigwId.value, pageParams);
     resourceList.value = res.results;
   }
-  catch (err) {
-    console.log(err);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
 };
 
@@ -336,8 +336,8 @@ const handleRefresh = async (metrics: SummaryMetrics) => {
 
     chartData.value[metrics] = res;
   }
-  catch (e) {
-    console.log(e);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
   finally {
     chartLoading.value[metrics] = false;
@@ -396,8 +396,8 @@ const getChartData = async () => {
       chartData.value[metrics] = res[index];
     });
   }
-  catch (err) {
-    console.log(err);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
   finally {
     metricsList.value?.forEach((metrics) => {

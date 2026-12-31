@@ -134,15 +134,7 @@ const mltUrlEncode = (str: string) => {
  * @param {string} str - 需要解码的字符串
  * @returns {string} - 解码后的字符串
 */
-const mltUrlDecode = (str: string) => {
-  try {
-    return decodeURIComponent(str.replace(/\+/g, '%20'));
-  }
-  catch (e) {
-    console.error('Invalid URL encoding:', (e as Error).message);
-    return str;
-  }
-};
+const mltUrlDecode = (str: string) => decodeURIComponent(str.replace(/\+/g, '%20'));
 
 const handleInputClick = () => {
   urlInputRef.value?.focus?.();

@@ -200,6 +200,12 @@ const handleCreateNewApp = () => {
 const handleApplyConfirm = async () => {
   try {
     await formRef.value?.validate();
+  }
+  catch {
+    return;
+  }
+
+  try {
     const name = selectedAppName.value;
     isSubmitting.value = true;
 
@@ -239,8 +245,8 @@ const handleApplyConfirm = async () => {
       ),
     });
   }
-  catch (e) {
-    console.error(e);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
   }
   finally {
     isSubmitting.value = false;

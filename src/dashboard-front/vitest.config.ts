@@ -135,6 +135,7 @@ export default defineConfig({
             '@blueking/platform-config',
             '@blueking/xss-filter',
             '@vueuse/components',
+            '@vueuse/core',
             'axios',
             'bkui-vue',
             'dayjs',

@@ -132,8 +132,8 @@ const formatJSON = (source: unknown): string => {
     try {
       return JSON.stringify(JSON.parse(source), null, 4);
     }
-    catch (error) {
-      console.warn((error as Error).message || 'Error in formating JSON');
+    catch {
+      // 非 JSON 字符串直接按原文本展示
       return source;
     }
   }
@@ -141,8 +141,7 @@ const formatJSON = (source: unknown): string => {
     try {
       return JSON.stringify(source, null, 4);
     }
-    catch (error) {
-      console.warn((error as Error).message || 'Error in formating JSON');
+    catch {
       return defaultJson;
     }
   }

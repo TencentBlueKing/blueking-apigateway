@@ -303,7 +303,6 @@ export default defineComponent({
         // const itemKey = node?.getAttribute('data-item-key');
         const itemKey = node.nextElementSibling?.getAttribute('data-item-key');
         if (!itemKey) {
-          // console.warn('itemKey not found');
           continue;
         }
         // measure the first child, if it's available, otherwise the node itself

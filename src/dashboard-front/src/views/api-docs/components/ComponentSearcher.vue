@@ -183,19 +183,35 @@ const handleShowDoc = (version: ISearchResult, board: string) => {
     },
   });
 };
+// 记录最新搜索请求序号，避免过期请求成功或失败覆盖当前结果与 loading 状态
+let searchSeq = 0;
+
 // 搜索
 const handleSearch = async () => {
+  const curKeyword = keyword.value || '';
+  const seq = ++searchSeq;
+  if (!curKeyword) {
+    isLoading.value = false;
+    resultList.value = [];
+    return;
+  }
+
   try {
     isLoading.value = true;
     selectIndex.value = 0;
-    const curKeyword = keyword.value || '';
     const curBoard = curVersion.value.board;
     const res = await searchAPI(curBoard, '-', { keyword: curKeyword });
-    isLoading.value = false;
-    resultList.value = res;
+    if (seq === searchSeq) {
+      resultList.value = res;
+    }
   }
-  catch (error) {
-    console.log('error', error);
+  catch {
+    // 请求失败由全局 HTTP 拦截器统一提示
+  }
+  finally {
+    if (seq === searchSeq) {
+      isLoading.value = false;
+    }
   }
 };
 const handleKeyup = (e: KeyboardEvent) => {
