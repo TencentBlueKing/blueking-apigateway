@@ -19,6 +19,7 @@
 <template>
   <BkSideslider
     v-model:is-show="isShow"
+    ext-cls="publish-event-slider"
     :width="960"
     quick-close
   >
@@ -75,10 +76,10 @@
             />
           </div>
         </div>
-        <div class="flex-1 h-full">
+        <div class="main-editor">
           <AgCodeEditor
             v-if="isShow"
-            v-model="logBody"
+            :model-value="logBody"
             read-only
           />
         </div>
@@ -257,6 +258,12 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+.publish-event-slider {
+  @include flex-sideslider;
+}
+
 .log-details-title {
   display: flex;
   align-items: center;
@@ -275,12 +282,14 @@ defineExpose({ showSideslider });
 .log-details-main {
   box-sizing: border-box;
   display: flex;
+  flex: 1;
   align-items: stretch;
-  height: calc(100vh - var(--ag-header-height));
+  min-height: 0;
   padding: 24px 8px 24px 24px;
 
   .main-process {
     box-sizing: border-box;
+    flex-shrink: 0;
     width: 270px;
     height: 100%;
     padding: 16px;
@@ -330,6 +339,12 @@ defineExpose({ showSideslider });
         height: 9px;
       }
     }
+  }
+
+  .main-editor {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
   }
 }
 </style>

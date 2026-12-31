@@ -765,8 +765,7 @@ const getResources = async () => {
     const res = await getResourceList(apigwId.value, pageParams);
     resourceList.value = res.results;
   }
-  catch (err) {
-    console.error(err);
+  catch {
     isDataLoading.value = false;
   }
 };
@@ -1013,8 +1012,7 @@ const getSearchData = async () => {
     ]);
     updateTableEmptyConfig();
   }
-  catch (err) {
-    console.error(err);
+  catch {
     tableEmptyConf.value.isAbnormal = true;
   }
   finally {

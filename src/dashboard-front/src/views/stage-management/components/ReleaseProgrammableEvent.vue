@@ -19,6 +19,7 @@
 <template>
   <BkSideslider
     v-model:is-show="isShow"
+    ext-cls="release-programmable-event-slider"
     :width="1100"
     quick-close
   >
@@ -79,7 +80,7 @@
             <div class="action">
               <div class="divider" />
               <BkButton
-                class="h-26px text-12px"
+                size="small"
                 @click="handleRetry"
               >
                 {{ t('失败重试') }}
@@ -105,7 +106,7 @@
             <div class="action">
               <div class="divider" />
               <BkButton
-                class="h-26px text-12px"
+                size="small"
                 @click="handleGoDebug"
               >
                 {{ t('去调试') }}
@@ -133,11 +134,11 @@
             />
           </div>
         </div>
-        <div class="flex-1 h-full">
+        <div class="main-editor">
           <AgCodeEditor
             v-if="isShow"
             ref="editorRef"
-            v-model="eventOutputLines"
+            :model-value="eventOutputLines"
             read-only
           />
         </div>
@@ -169,20 +170,17 @@ import { sumBy } from 'lodash-es';
 import { useStage } from '@/stores/useStage';
 import type { IExtractApiReturn } from '@/services/types/utils.ts';
 
+// 对齐 bkui-vue Timeline list 的严格 PropTypes.shape 契约，避免携带业务字段触发控制台告警
 interface ITimelineItem {
-  description?: string
-  step?: number
-  size?: string
-  color?: string
-  filled?: boolean
   tag?: string | VNode
   content?: string
+  type?: string
+  size?: string
+  color?: string
   icon?: typeof Spinner
-  status?: 'doing' | 'success' | 'failure'
-  duration?: number
-  isParent?: boolean
-  rawType?: string
-  nodeType?: string
+  filled?: boolean
+  border?: boolean
+  nodeType?: 'template' | 'vnode'
 }
 
 type IPaasInfo = Awaited<ReturnType<typeof getProgrammableStageDetail>>;
@@ -294,8 +292,10 @@ watch(editorRef, (instance) => {
 
 const apigwId = computed(() => +route.params?.id);
 
-const paasTimelineLists = computed(() => {
-  const list: ITimelineItem[][] = [];
+const paasTimelineData = computed(() => {
+  const lists: ITimelineItem[][] = [];
+  let totalDuration = 0;
+
   paasEventInstances.value.forEach((instance: IPaasEventInstance) => {
     const subList: ITimelineItem[] = [];
     let instanceDuration = 0;
@@ -311,8 +311,6 @@ const paasTimelineLists = computed(() => {
         instance.display_name,
       ),
       content: '',
-      rawType: instance.type,
-      isParent: true,
       nodeType: 'vnode',
       ...getDotStyles(instance.status),
     });
@@ -324,53 +322,58 @@ const paasTimelineLists = computed(() => {
         subList.push({
           tag: step.display_name,
           content: getDotDurationText(stepDuration),
-          rawType: step.name,
-          isParent: false,
           ...getDotStyles(step.status),
         });
       });
     }
 
     subList[0].content = `${instanceDuration}s`;
-    subList[0].duration = instanceDuration;
-    list.push(subList);
+    totalDuration += instanceDuration;
+    lists.push(subList);
   });
-  return list;
+
+  return {
+    lists,
+    totalDuration,
+  };
 });
 
-// 网关发布的时间线数据
-const gatewayPublishTimeline = computed(() => {
-  let list: ITimelineItem[] = [];// 整理步骤
+const paasTimelineLists = computed(() => paasTimelineData.value.lists);
 
-  // 生成步骤节点
-  list = gatewayEventTemplates.value.map((eventTemplate: IGatewayEventTemplate) => {
-    const step: ITimelineItem = {
-      // size: 'large',
+// 网关发布的时间线数据
+const gatewayPublishData = computed(() => {
+  // 生成步骤节点（状态与耗时仅用于内部统计，不透传给 BkTimeline）
+  const stepItems: Array<{
+    item: ITimelineItem
+    status: 'doing' | 'success' | 'failure'
+    duration: number
+  }> = gatewayEventTemplates.value.map((eventTemplate: IGatewayEventTemplate) => {
+    const item: ITimelineItem = {
       tag: eventTemplate.description,
-      isParent: false,
     };
     const currentEvents = gatewayEvents.value.filter((event: IGatewayEvent) => event.step === eventTemplate.step);
+    let stepStatus: 'doing' | 'success' | 'failure';
 
     // 根据步骤状态赋予不同的图标样式
     if (currentEvents.some((event: IGatewayEvent) => event.status === 'failure')) {
-      step.color = 'red';
-      step.status = 'failure';
+      item.color = 'red';
+      stepStatus = 'failure';
     }
     else if (currentEvents.some((event: IGatewayEvent) => event.status === 'success')) {
-      step.color = 'green';
-      step.filled = true;
-      step.status = 'success';
+      item.color = 'green';
+      item.filled = true;
+      stepStatus = 'success';
     }
     else {
-      step.status = 'doing';
+      stepStatus = 'doing';
       stageStore.setDoing(true);
       // 整个发布任务在进行中时才处理图标样式
       if (deployStatus.value === 'pending' || deployStatus.value === 'doing') {
         // 给已结束步骤的下一个在 doing 状态的步骤显示加载图标
         const prevEvents = gatewayEvents.value.filter((event: IGatewayEvent) => event.step === eventTemplate.step - 1);
         if (prevEvents.find((event: IGatewayEvent) => event.status === 'success' || event.status === 'failure')) {
-          step.color = 'blue';
-          step.icon = Spinner;
+          item.color = 'blue';
+          item.icon = Spinner;
         }
       }
     }
@@ -381,7 +384,7 @@ const gatewayPublishTimeline = computed(() => {
     const nextEvents = gatewayEvents.value.filter((event: IGatewayEvent) => event.step === eventTemplate.step + 1);
 
     // 当前步骤未完成，则计算当前步骤已使用的时间
-    if (step.status === 'doing') {
+    if (stepStatus === 'doing') {
       duration = dayjs().diff(startTime, 's', true) || 0;
     }
     else {
@@ -399,21 +402,21 @@ const gatewayPublishTimeline = computed(() => {
 
     // 步骤展示文本
     const fixedDuration = +duration.toFixed(2);
-    step.content = `<span style="font-size: 12px;">${fixedDuration}s</span>`;
-    step.duration = fixedDuration;
+    item.content = `<span style="font-size: 12px;">${fixedDuration}s</span>`;
 
-    return step;
+    return {
+      item,
+      status: stepStatus,
+      duration: fixedDuration,
+    };
   });
 
-  const allStepDuration = sumBy(list, (step: ITimelineItem) => step.duration || 0);
+  const allStepDuration = sumBy(stepItems, step => step.duration || 0);
 
   const parentNode: ITimelineItem = {
     color: 'green',
     content: `${allStepDuration}s`,
-    duration: allStepDuration,
     filled: true,
-    status: 'success',
-    isParent: true,
     tag: h(
       'div',
       {
@@ -432,38 +435,30 @@ const gatewayPublishTimeline = computed(() => {
     delete parentNode.color;
     parentNode.filled = false;
   }
-  else if (list.some((step: ITimelineItem) => step.status === 'doing')) {
-    parentNode.status = 'doing';
+  else if (stepItems.some(step => step.status === 'doing')) {
     parentNode.color = 'blue';
     parentNode.icon = Spinner;
     parentNode.filled = false;
   }
-  else if (list.some((step: ITimelineItem) => step.status === 'failure')) {
+  else if (stepItems.some(step => step.status === 'failure')) {
     parentNode.color = 'red';
-    parentNode.status = 'failure';
     parentNode.filled = false;
   }
 
-  return [
-    parentNode,
-    ...list,
-  ];
+  return {
+    items: [
+      parentNode,
+      ...stepItems.map(step => step.item),
+    ],
+    totalDuration: allStepDuration,
+  };
 });
 
-const gatewayPublishTotalDuration = computed(() => {
-  return gatewayPublishTimeline.value?.[0].duration || 0;
-});
+const gatewayPublishTimeline = computed(() => gatewayPublishData.value.items);
 
-const paasDeployTotalDuration = computed(() => {
-  return paasTimelineLists.value.reduce((duration: number, timelineList: ITimelineItem[]) => {
-    timelineList.forEach((node: ITimelineItem) => {
-      if (node.isParent) {
-        duration += node.duration || 0;
-      }
-    });
-    return duration;
-  }, 0);
-});
+const gatewayPublishTotalDuration = computed(() => gatewayPublishData.value.totalDuration);
+
+const paasDeployTotalDuration = computed(() => paasTimelineData.value.totalDuration);
 
 const totalDuration = computed(() => {
   return paasDeployTotalDuration.value + gatewayPublishTotalDuration.value;
@@ -723,7 +718,14 @@ defineExpose({ showSideslider });
 </script>
 
 <style lang="scss" scoped>
+@use '@/styles/mixins' as *;
+
+.release-programmable-event-slider {
+  @include flex-sideslider;
+}
+
 .deploy-status-alert-wrapper {
+  flex-shrink: 0;
   padding: 16px 16px 0;
   margin-bottom: 16px;
 
@@ -767,12 +769,14 @@ defineExpose({ showSideslider });
 .log-details-main {
   box-sizing: border-box;
   display: flex;
+  flex: 1;
   align-items: stretch;
-  height: calc(100vh - 128px);
-  padding: 0 16px;
+  min-height: 0;
+  padding: 0 16px 16px;
 
   .main-process {
     box-sizing: border-box;
+    flex-shrink: 0;
     width: 270px;
     height: 100%;
     padding: 16px;
@@ -847,6 +851,12 @@ defineExpose({ showSideslider });
         }
       }
     }
+  }
+
+  .main-editor {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
   }
 }
 </style>

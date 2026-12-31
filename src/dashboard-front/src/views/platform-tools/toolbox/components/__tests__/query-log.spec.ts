@@ -160,7 +160,7 @@ describe('platform-tools/QueryLog 按 Request ID 查询日志', () => {
   });
 
   it('查询失败时清空上一次的结果，并提示搜索结果为空', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     vi.mocked(queryAccessLogByRequestId)
       .mockResolvedValueOnce(createLog('demo-app'))
       .mockRejectedValueOnce(new RequestError(404, '日志不存在'));
@@ -172,5 +172,6 @@ describe('platform-tools/QueryLog 按 Request ID 查询日志', () => {
     expect(getValues(wrapper)).toEqual([]);
     expect(getEmptyType(wrapper)).toBe('searchEmpty');
     expect(isLoading(wrapper)).toBe(false);
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 });

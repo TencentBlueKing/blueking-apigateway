@@ -295,7 +295,8 @@ const fetchConflicts = async () => {
   }
   catch (error) {
     conflictRows.value = [];
-    console.log(error);
+    // 该接口启用了 catchError 跳过全局提示，保留告警便于排查静默降级原因
+    console.warn('[resource-path-conflicts] 获取资源路径冲突提示失败：', error);
   }
 };
 

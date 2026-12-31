@@ -137,8 +137,7 @@ const {
   {
     initialData: () => [] as IUserApplicationOutput[],
     enabled: isShow,
-    onError: (error) => {
-      console.error(error);
+    onError: () => {
       applicableApps.value = [];
     },
   },
@@ -180,9 +179,6 @@ const {
           </div>
         ),
       });
-    },
-    onError: (error) => {
-      console.error(error);
     },
   },
 );

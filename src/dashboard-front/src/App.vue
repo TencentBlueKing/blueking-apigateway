@@ -191,24 +191,18 @@ const gateway = useGateway();
 // 接入访问统计逻辑，只在上云版执行
 if (envStore.env.BK_ANALYSIS_SCRIPT_SRC) {
   try {
-    const src = envStore.env.BK_ANALYSIS_SCRIPT_SRC;
-    if (src) {
-      useScriptTag(
-        src,
-        // script loaded 后的回调
-        () => {
-          window.BKANALYSIS?.init({ siteName: 'custom:bk-apigateway:default:default' });
-        },
-        // script 标签的 attrs
-        { attrs: { charset: 'utf-8' } },
-      );
-    }
-    else {
-      console.log('BKANALYSIS script not found');
-    }
+    useScriptTag(
+      envStore.env.BK_ANALYSIS_SCRIPT_SRC,
+      // script loaded 后的回调
+      () => {
+        window.BKANALYSIS?.init({ siteName: 'custom:bk-apigateway:default:default' });
+      },
+      // script 标签的 attrs
+      { attrs: { charset: 'utf-8' } },
+    );
   }
-  catch {
-    console.log('BKANALYSIS init fail');
+  catch (error) {
+    console.warn('BKANALYSIS init fail', error);
   }
 }
 

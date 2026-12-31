@@ -131,21 +131,15 @@ const mltBase64Encode = (str: string) => {
  * @returns {string} - 解码后的字符串
 */
 const mltBase64Decode = (str: string) => {
-  try {
-    // 还原为标准 Base64 格式
-    let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  // 还原为标准 Base64 格式
+  let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
 
-    // 添加缺失的填充字符
-    while (base64.length % 4) {
-      base64 += '=';
-    }
+  // 添加缺失的填充字符
+  while (base64.length % 4) {
+    base64 += '=';
+  }
 
-    return decodeURIComponent(Array.prototype.map.call(atob(base64), code => '%' + ('00' + code.charCodeAt(0).toString(16)).slice(-2)).join(''));
-  }
-  catch (e) {
-    console.error('Invalid MLT Base64 encoding:', (e as Error).message);
-    return str;
-  }
+  return decodeURIComponent(Array.prototype.map.call(atob(base64), code => '%' + ('00' + code.charCodeAt(0).toString(16)).slice(-2)).join(''));
 };
 
 const handleInputClick = () => {
